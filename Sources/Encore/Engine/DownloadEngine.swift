@@ -27,21 +27,32 @@ struct DownloadEngine: Sendable {
         case .song(let track, let match, let format, let bitrate):
             result = try await song(request, track, match, format, bitrate, staging, report)
         }
-        try Task.checkCancellation()
-        try? FileManager.default.removeItem(at: staging)
+        // The file is in its place now, so a pause that comes this late changes nothing.
+        Places.clear(staging: staging)
         return result
     }
 
     // MARK: Video
 
     private func video(_ request: DownloadRequest, _ options: VideoOptions, _ staging: URL, _ report: @escaping Report) async throws -> EngineResult {
-        if options.clip != nil { report(.stage("Cutting your clip", fraction: nil)) }
-        var file = try await fetch(request.page, selection: EngineArguments.video(options, isYouTube: request.isYouTube), staging: staging, report: report)
+        if options.clip != nil { report(.stage(Self.cutting, fraction: nil)) }
+        let exact = Self.details(for: request.page, in: staging)?.stream(for: options)
+        let selection = EngineArguments.video(options, isYouTube: request.isYouTube, exact: exact)
+        var file: URL
+        do {
+            file = try await fetch(request.page, selection: selection, clip: options.clip, staging: staging, report: report)
+        } catch let problem as Problem where options.subtitles && problem.details.contains("video subtitles") {
+            // YouTube limits subtitles more strictly than video. The video is still worth having.
+            report(.stage("No subtitles from YouTube right now. Saving without them", fraction: nil))
+            file = try await fetch(request.page, selection: EngineArguments.withoutSubtitles(selection), clip: options.clip,
+                                   staging: staging, report: report)
+        }
 
         if options.gif {
-            report(.stage("Making the GIF", fraction: 0))
+            let step = "Making the GIF"
+            report(.stage(step, fraction: 0))
             let output = staging.appending(path: "finished.gif")
-            try await kit.gif(file, to: output, length: options.clip?.length ?? request.duration) { report(.stage("Making the GIF", fraction: $0)) }
+            try await kit.gif(file, to: output, length: options.clip?.length ?? request.duration) { report(.stage(step, fraction: $0)) }
             file = output
         } else if options.convertForApple, options.container == .mp4 {
             let facts = try await kit.facts(file)
@@ -59,11 +70,20 @@ struct DownloadEngine: Sendable {
         return EngineResult(files: [try deliver(file, named: name, to: request.folder)])
     }
 
+    private static let cutting = "Cutting your clip"
+
+    /// What was read about this page before. It stays with the download, so a paused one carries on
+    /// with the same version even days later.
+    private static func details(for page: URL, in staging: URL) -> MediaInfo? {
+        guard let data = try? Data(contentsOf: savedPage(for: page, in: staging)), let json = try? JSON(data: data) else { return nil }
+        return MediaInfo(json: json, asked: page)
+    }
+
     // MARK: Sound
 
     private func audio(_ request: DownloadRequest, _ options: AudioOptions, _ staging: URL, _ report: @escaping Report) async throws -> EngineResult {
         let wantsCover = options.extras || options.splitChapters
-        async let loadingCover = wantsCover ? self.cover(request.artwork, page: request.page, staging: staging) : nil
+        async let loadingCover = wantsCover ? self.cover([request.artwork], page: request.page, staging: staging) : nil
         let file = try await fetch(request.page, selection: EngineArguments.audio(options.format, skipSponsors: options.skipSponsors, isYouTube: request.isYouTube),
                                    staging: staging, report: report)
         let facts = try await kit.facts(file)
@@ -90,26 +110,30 @@ struct DownloadEngine: Sendable {
         return EngineResult(files: [try deliver(output, named: name, to: request.folder)], cover: picture.flatMap { try? Data(contentsOf: $0) })
     }
 
-    /// Turns a long mix or full album into one tagged song per chapter.
+    /// Turns a long mix or full album into one tagged song per chapter. The folder appears in one go
+    /// when every song is ready, so stopping halfway leaves nothing behind.
     private func split(_ request: DownloadRequest, _ options: AudioOptions, _ file: URL, _ facts: MediaKit.Facts, _ cover: URL?,
                        _ staging: URL, _ report: @escaping Report) async throws -> [URL] {
-        let folder = FileNaming.freeFolder(FileNaming.clean(request.title), in: request.folder)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var files: [URL] = []
+        let work = staging.appending(path: "songs", directoryHint: .isDirectory)
+        try? FileManager.default.removeItem(at: work)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        var names: [String] = []
         let total = request.chapters.count
         for (index, chapter) in request.chapters.enumerated() {
             try Task.checkCancellation()
             report(.stage("Saving song \(index + 1) of \(total)", fraction: Double(index) / Double(total)))
-            let output = staging.appending(path: "chapter-\(index + 1).\(options.format.fileExtension)")
-            let tags = SoundTags(title: chapter.title, artist: request.subtitle, albumArtist: request.subtitle, album: request.title,
-                                 number: index + 1, total: total, source: request.page.absoluteString)
             let end = min(chapter.end, facts.duration ?? chapter.end)
             guard end > chapter.start else { continue }
+            let output = FileNaming.free(FileNaming.song(title: chapter.title, artists: [], number: index + 1), ext: options.format.fileExtension, in: work)
+            let tags = SoundTags(title: chapter.title, artist: request.subtitle, albumArtist: request.subtitle, album: request.title,
+                                 number: index + 1, total: total, source: request.page.absoluteString)
             try await kit.sound(file, codec: facts.soundCodec, to: output, format: options.format, bitrate: options.bitrate, tags: tags,
                                 cover: cover, range: ClipRange(start: chapter.start, end: end), length: nil)
-            files.append(try deliver(output, named: FileNaming.song(title: chapter.title, artists: [], number: index + 1), to: folder))
+            names.append(output.lastPathComponent)
         }
-        return files
+        guard !names.isEmpty else { throw Problem(.converting, details: "The chapters don't match this file.") }
+        let folder = try move(work, into: request.folder) { FileNaming.freeFolder(FileNaming.clean(request.title), in: request.folder) }
+        return names.map { folder.appending(path: $0) }
     }
 
     // MARK: Spotify songs
@@ -133,7 +157,7 @@ struct DownloadEngine: Sendable {
         let full = await details
         report(.stage("Adding song details", fraction: nil))
         if let address = full.artwork { report(.artwork(address)) }
-        let picture = await cover(full.artwork ?? match.candidate.artwork, page: nil, staging: staging)
+        let picture = await cover([full.artwork, match.candidate.artwork], page: nil, staging: staging)
         let tags = SoundTags(title: full.title, artist: full.artistLine, albumArtist: full.albumArtist ?? full.artists.first,
                              album: full.album ?? match.candidate.album, number: full.number, total: full.total, date: full.date)
         let output = staging.appending(path: "finished.\(format.fileExtension)")
@@ -146,29 +170,80 @@ struct DownloadEngine: Sendable {
 
     // MARK: Fetching
 
-    /// Runs yt-dlp. The first try reuses the saved page and fetches several parts at once.
-    /// If the site doesn't accept that, a second try does everything the plain way.
-    private func fetch(_ page: URL, selection: [String], staging: URL, report: @escaping Report) async throws -> URL {
-        let saved = staging.appending(path: "page.json")
-        if !FileManager.default.fileExists(atPath: saved.path), let fresh = PageStore.fresh(for: page) {
-            try? FileManager.default.copyItem(at: fresh, to: saved)
+    private static let pageFile = "page.json"
+    /// Present while yt-dlp writes. Finding it at the start means the last run was cut off.
+    private static let busyFile = "busy"
+    /// Present once the quick way didn't work, so resuming doesn't mix two kinds of partial file.
+    private static let plainFile = "plain"
+
+    /// Runs yt-dlp. The quick way reuses the page that was read earlier and fetches several parts at
+    /// once. If its addresses no longer work, the page is read again and the download carries on. If
+    /// the site doesn't accept that either, a last try does everything the plain way.
+    private func fetch(_ page: URL, selection: [String], clip: ClipRange? = nil, staging: URL, report: @escaping Report) async throws -> URL {
+        func once(info: URL?, fast: Bool) async throws -> URL {
+            try await fetchOnce(page, info: info, selection: selection, clip: clip, staging: staging, fast: fast, report: report)
         }
-        let hasPage = FileManager.default.fileExists(atPath: saved.path)
-        do {
-            return try await fetchOnce(page, info: hasPage ? saved : nil, selection: selection, staging: staging, fast: true, report: report)
-        } catch let problem as Problem where problem.mayWorkPlainly {
-            for item in (try? FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil)) ?? []
-            where item.lastPathComponent.hasPrefix(EngineArguments.fileStem) || item == saved {
-                try? FileManager.default.removeItem(at: item)
+        let manager = FileManager.default
+        let plain = staging.appending(path: Self.plainFile)
+        if !manager.fileExists(atPath: plain.path) {
+            let saved = Self.savedPage(for: page, in: staging)
+            if PageStore.isFresh(saved) {
+                do { return try await once(info: saved, fast: true) } catch let problem as Problem where problem.mayWorkPlainly {}
+                PageStore.expire(saved)
             }
-            return try await fetchOnce(page, info: nil, selection: selection, staging: staging, fast: false, report: report)
+            do { return try await once(info: nil, fast: true) } catch let problem as Problem where problem.mayWorkPlainly {}
+            Self.removePartialFiles(in: staging)
+            manager.createFile(atPath: plain.path, contents: nil)
+        }
+        do {
+            return try await once(info: nil, fast: false)
+        } catch let problem as Problem where problem.mayWorkPlainly {
+            // Trying again later should start with the quick way.
+            Self.removePartialFiles(in: staging)
+            try? manager.removeItem(at: plain)
+            throw problem
+        }
+    }
+
+    private static func savedPage(for page: URL, in staging: URL) -> URL {
+        let saved = staging.appending(path: pageFile)
+        if !FileManager.default.fileExists(atPath: saved.path) { PageStore.copy(for: page, to: saved) }
+        return saved
+    }
+
+    private static func files(in staging: URL) -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil)) ?? []
+    }
+
+    private static func removePartialFiles(in staging: URL) {
+        for item in files(in: staging) where item.lastPathComponent.hasPrefix(EngineArguments.fileStem + ".") { try? FileManager.default.removeItem(at: item) }
+    }
+
+    /// A crash or a forced stop can cut off yt-dlp while it adds a part to the file. Carrying on from
+    /// there would break the video, so a file that doesn't add up starts again. Its loose parts are
+    /// whole files and get used again.
+    static func mend(_ staging: URL, isYouTube: Bool) {
+        /// YouTube's files come in parts of 10 MB. Other sites use any size, which can't be checked.
+        let part: Int64 = 10 << 20
+        for note in files(in: staging) where note.pathExtension == "ytdl" {
+            let file = note.deletingPathExtension().appendingPathExtension("part")
+            let index = (try? JSON(data: Data(contentsOf: note)))?["downloader"]["current_fragment"]["index"].int
+            if isYouTube, let index, Places.size(of: file) == Int64(index) * part { continue }
+            try? FileManager.default.removeItem(at: note)
+            try? FileManager.default.removeItem(at: file)
         }
     }
 
     private final class Progress: @unchecked Sendable {
         private let lock = NSLock()
         private var meter = ProgressMeter()
-        private(set) var file: String?
+        private var path: String?
+
+        var file: String? {
+            lock.lock()
+            defer { lock.unlock() }
+            return path
+        }
 
         func handle(_ line: EngineLine) -> EngineReport? {
             lock.lock()
@@ -178,23 +253,31 @@ struct DownloadEngine: Sendable {
             case .progress(let sample): return .progress(meter.add(sample))
             case .stage(let step, true): return EngineLine.stageName(step).map { .stage($0, fraction: nil) }
             case .stage: break
-            case .file(let path): file = path
+            case .file(let place): path = place
             }
             return nil
         }
     }
 
-    private func fetchOnce(_ page: URL, info: URL?, selection: [String], staging: URL, fast: Bool, report: @escaping Report) async throws -> URL {
+    private func fetchOnce(_ page: URL, info: URL?, selection: [String], clip: ClipRange?, staging: URL, fast: Bool,
+                           report: @escaping Report) async throws -> URL {
         let progress = Progress()
         let complaints = LineLog(limit: 200)
         let arguments = EngineArguments.download(page, info: info, selection: selection, staging: staging, tools: tools, settings: settings, fast: fast)
+        let busy = staging.appending(path: Self.busyFile)
+        if FileManager.default.fileExists(atPath: busy.path) { Self.mend(staging, isYouTube: LinkParser.first(in: page.absoluteString)?.isYouTube == true) }
+        FileManager.default.createFile(atPath: busy.path, contents: nil)
         let exit = try await HelperProcess().run(tools.ytdlp, arguments, environment: tools.environment, output: { text in
             if let line = EngineLine.parse(text) {
                 if let update = progress.handle(line) { report(update) }
             } else if text.hasPrefix("ERROR:") {
                 complaints.add(text)
             }
-        }, errors: { complaints.add($0) })
+        }, errors: { text in
+            guard let done = EngineLine.clock(inStatus: text) else { return complaints.add(text) }
+            if let clip, clip.length > 0 { report(.stage(Self.cutting, fraction: min(1, done / clip.length))) }
+        })
+        if exit.signal == 0 { try? FileManager.default.removeItem(at: busy) }
         try Task.checkCancellation()
         if exit.isSuccess, let path = progress.file, FileManager.default.fileExists(atPath: path) { return URL(filePath: path) }
         throw Problem.classify(complaints.lines)
@@ -202,8 +285,9 @@ struct DownloadEngine: Sendable {
 
     // MARK: Small pieces
 
-    private func cover(_ address: URL?, page: URL?, staging: URL) async -> URL? {
-        var options = [address].compactMap { $0 }
+    /// The first of these pictures that loads, square and ready to embed.
+    private func cover(_ addresses: [URL?], page: URL?, staging: URL) async -> URL? {
+        var options = addresses.compactMap { $0 }
         if let page, case .video(let id, _, _)? = LinkParser.first(in: page.absoluteString) { options.insert(YouTubeArtwork.large(id), at: 0) }
         let output = staging.appending(path: "cover.jpg")
         for option in options {
@@ -214,11 +298,23 @@ struct DownloadEngine: Sendable {
     }
 
     private func deliver(_ file: URL, named name: String, to folder: URL) throws -> URL {
+        try move(file, into: folder) { FileNaming.free(name, ext: file.pathExtension, in: folder) }
+    }
+
+    /// Moves something finished into the person's folder, under a name that's still free.
+    private func move(_ item: URL, into folder: URL, as freeName: () -> URL) throws -> URL {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let target = FileNaming.free(name, ext: file.pathExtension, in: folder)
-            try FileManager.default.moveItem(at: file, to: target)
-            return target
+            for _ in 0..<20 {
+                let target = freeName()
+                do {
+                    try FileManager.default.moveItem(at: item, to: target)
+                    return target
+                } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                    // Another download took the same name in the meantime.
+                }
+            }
+            throw Problem(.folder, details: "Too many files share this name.")
         } catch {
             let problem = Problem.wrap(error)
             throw problem.kind == .unknown ? Problem(.folder, details: error.localizedDescription) : problem

@@ -28,12 +28,14 @@ enum EngineLine: Equatable {
     static func parse(_ line: String) -> EngineLine? {
         guard line.hasPrefix("@@") else { return nil }
         if let body = line.after(EngineArguments.Mark.progress) {
-            guard let json = try? JSON(text: body) else { return nil }
+            // Subtitles arrive before the video and carry no version. Counting them would fill the bar at once.
+            guard let json = try? JSON(text: body), let stream = json["i"]["format_id"].string, !stream.isEmpty else { return nil }
             let p = json["p"]
+            let finished = p["status"].string == "finished"
             let total = p["total_bytes"].number ?? (p["fragment_count"].exists ? nil : p["total_bytes_estimate"].number)
-            return .progress(Sample(stream: json["i"]["format_id"].string ?? "",
-                                    finished: p["status"].string == "finished",
-                                    received: p["downloaded_bytes"].number ?? 0,
+            return .progress(Sample(stream: stream,
+                                    finished: finished,
+                                    received: p["downloaded_bytes"].number ?? (finished ? total ?? 0 : 0),
                                     total: total,
                                     speed: p["speed"].number,
                                     partIndex: p["fragment_index"].number,
@@ -68,10 +70,16 @@ enum EngineLine: Equatable {
         case "Merger": return "Joining picture and sound"
         case "VideoRemuxer", "VideoConvertor": return "Packing the file"
         case "ModifyChapters": return "Cutting out sponsors"
-        case "Metadata", "EmbedThumbnail", "EmbedSubtitle", "ThumbnailsConvertor", "FFmpegMetadata": return "Adding details"
+        case "Metadata", "EmbedThumbnail", "EmbedSubtitle", "FFmpegMetadata": return "Adding details"
         case "ExtractAudio": return "Converting the sound"
         default: return nil
         }
+    }
+
+    /// How far FFmpeg is, in seconds, from the status lines it prints while it cuts a clip.
+    static func clock(inStatus line: String) -> Double? {
+        guard line.hasPrefix("frame=") || line.hasPrefix("size="), let mark = line.range(of: "time=") else { return nil }
+        return Wording.seconds(from: String(line[mark.upperBound...].prefix { $0 != " " }))
     }
 }
 
@@ -101,6 +109,8 @@ struct ProgressMeter {
     mutating func plan(_ streams: [EngineLine.Planned]) {
         order = streams.map(\.id)
         expected = [:]
+        received = [:]
+        share = [:]
         for stream in streams { if let bytes = stream.bytes, bytes > 0 { expected[stream.id] = bytes } }
     }
 

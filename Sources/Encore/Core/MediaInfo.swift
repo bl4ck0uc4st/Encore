@@ -198,6 +198,13 @@ extension MediaInfo {
         return best?.0
     }
 
+    /// The row for a saved preference: that size, or the closest smaller one this video has.
+    /// It goes by the name people know, since a widescreen film at 1080p has only about 800 lines.
+    func quality(upTo lines: Int) -> VideoQuality? {
+        let all = qualities
+        return lines <= 0 ? all.first : (all.first { $0.nominal <= lines } ?? all.last)
+    }
+
     /// Resolutions from best to smallest, one row each.
     var qualities: [VideoQuality] {
         let pictures = streams.filter { $0.hasPicture && $0.shortSide != nil }
@@ -217,10 +224,16 @@ extension MediaInfo {
         .sorted { $0.shortSide > $1.shortSide }
     }
 
-    /// The version yt-dlp picks for an MP4: H.264 where it exists, AV1 above 1080p.
+    /// The version behind a row of the quality list, so the file matches the size shown there.
+    /// Nil when the choice names a version itself or doesn't come from this list.
+    func stream(for options: VideoOptions) -> MediaStream? {
+        guard options.container == .mp4, options.streamID == nil, options.clip == nil, let side = options.shortSide else { return nil }
+        return recommended(in: streams.filter { $0.hasPicture && $0.shortSide == side })
+    }
+
+    /// The version for an MP4: one every Mac app opens where it exists, or else AV1, which newer Macs play.
     private func recommended(in group: [MediaStream]) -> MediaStream? {
-        let order: [VideoCodec] = (group.first?.shortSide ?? 0) > 1080 ? [.av1, .vp9, .hevc, .h264, .other] : [.h264, .hevc, .av1, .vp9, .other]
-        for codec in order {
+        for codec in [VideoCodec.h264, .hevc, .av1, .vp9, .other] {
             let matches = group.filter { $0.video == codec }
             if let best = matches.max(by: { ($0.fps ?? 0, $0.kbps ?? 0) < ($1.fps ?? 0, $1.kbps ?? 0) }) { return best }
         }
@@ -265,9 +278,13 @@ extension MediaStream {
         width = json["width"].int
         height = json["height"].int
         fps = json["fps"].number
-        video = VideoCodec(ytdlp: json["vcodec"].string) ?? (json["vcodec"].exists ? nil : (height == nil ? nil : .other))
+        // A plain file on a website comes without codecs. Then the kind of file says what's in it.
+        func holds(_ key: String) -> Bool { (json[key].string ?? "none") != "none" }
+        video = VideoCodec(ytdlp: json["vcodec"].string)
+        if !json["vcodec"].exists, height != nil || holds("video_ext") { video = .other }
         let sound = json["acodec"].string
-        audio = sound == "none" ? nil : (sound ?? (video == nil && json["abr"].exists ? "unknown" : nil))
+        audio = sound == "none" ? nil : sound
+        if sound == nil, video == nil, json["abr"].exists || holds("audio_ext") { audio = "unknown" }
         guard video != nil || audio != nil else { return nil }
         let range = json["dynamic_range"].string
         isHDR = range != nil && range != "SDR" && video != nil
@@ -286,10 +303,13 @@ extension PlaylistInfo {
         let title = json["title"].string ?? "Playlist"
         let channel = json["channel"].string ?? json["uploader"].string ?? ""
         self.init(id: json["id"].string ?? asked.absoluteString, page: asked, title: title, channel: channel, entries: [])
+        let source = json["extractor_key"].string ?? ""
         entries = json["entries"].array.compactMap { item in
             guard let id = item["id"].string else { return nil }
-            let isYouTube = (item["ie_key"].string ?? "Youtube").lowercased().hasPrefix("youtube") && LinkParser.isVideoID(id)
-            let page = isYouTube ? Link.video(id: id, list: nil, music: false).url : item["url"].string.flatMap(URL.init(string:))
+            let isYouTube = (item["ie_key"].string ?? item["extractor_key"].string ?? source).lowercased().hasPrefix("youtube") && LinkParser.isVideoID(id)
+            // Entries that were read in full carry a media address that expires, so the page comes first.
+            let page = isYouTube ? Link.video(id: id, list: nil, music: false).url
+                : (item["webpage_url"].string ?? item["url"].string).flatMap(URL.init(string:))
             guard let page else { return nil }
             let name = item["title"].string ?? "Untitled"
             let hidden = ["[Private video]", "[Deleted video]"].contains(name)

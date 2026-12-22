@@ -10,7 +10,7 @@ final class HelperProcess: @unchecked Sendable {
         var isSuccess: Bool { code == 0 && signal == 0 }
     }
 
-    private static let workers = DispatchQueue(label: "Encore.HelperProcess", qos: .userInitiated, attributes: .concurrent)
+    private static let timers = DispatchQueue(label: "Encore.HelperProcess", qos: .userInitiated)
 
     private let lock = NSLock()
     private var pid: pid_t = 0
@@ -47,21 +47,21 @@ final class HelperProcess: @unchecked Sendable {
     /// Asks politely first so partial files are left in a state that can resume.
     func stop() {
         lock.lock()
-        let target = pid
         let first = !stopRequested
         stopRequested = true
-        let running = target > 0 && !ended
+        let running = pid > 0 && !ended
+        if first, running { killpg(pid, SIGINT) }
         lock.unlock()
-        guard running, first else { return }
-        killpg(target, SIGINT)
-        for (delay, signal) in [(3.0, SIGTERM), (6.0, SIGKILL)] {
-            Self.workers.asyncAfter(deadline: .now() + delay) { [self] in
-                lock.lock()
-                let stillRunning = !ended
-                lock.unlock()
-                if stillRunning { killpg(target, signal) }
-            }
+        guard first, running else { return }
+        for (delay, signal) in [(2.0, SIGTERM), (4.0, SIGKILL)] {
+            Self.timers.asyncAfter(deadline: .now() + delay) { self.send(signal) }
         }
+    }
+
+    private func send(_ signal: Int32) {
+        lock.lock()
+        defer { lock.unlock() }
+        if !ended { killpg(pid, signal) }
     }
 
     private func start(_ program: URL, _ arguments: [String], _ environment: [String: String],
@@ -85,8 +85,16 @@ final class HelperProcess: @unchecked Sendable {
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
         posix_spawnattr_setpgroup(&attributes, 0)
+        // Programs inherit which signals are blocked, and the threads that start them block nearly all.
+        // Without this reset, asking yt-dlp to stop would do nothing.
+        var blocked = sigset_t(), restored = sigset_t()
+        sigemptyset(&blocked)
+        sigemptyset(&restored)
+        for signal in [SIGHUP, SIGINT, SIGQUIT, SIGPIPE, SIGALRM, SIGTERM, SIGCHLD] { sigaddset(&restored, signal) }
+        posix_spawnattr_setsigmask(&attributes, &blocked)
+        posix_spawnattr_setsigdefault(&attributes, &restored)
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF))
 
         let argv: [UnsafeMutablePointer<CChar>?] = ([program.path] + arguments).map { strdup($0) } + [nil]
         let envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
@@ -110,26 +118,42 @@ final class HelperProcess: @unchecked Sendable {
             throw Problem(.toolMissing, details: "\(program.lastPathComponent) couldn't start: \(String(cString: strerror(status)))")
         }
 
-        let group = DispatchGroup()
-        let readOutput = outPipe[0], readErrors = errPipe[0]
-        let box = ExitBox()
-        Self.workers.async(group: group) { Self.read(readOutput, output) }
-        Self.workers.async(group: group) { Self.read(readErrors, errors) }
-        Self.workers.async(group: group) { [self] in
-            var status: Int32 = 0
-            while waitpid(child, &status, 0) == -1 && errno == EINTR {}
-            lock.lock()
-            ended = true
-            lock.unlock()
-            // A leftover grandchild would keep the pipes open forever.
-            killpg(child, SIGTERM)
-            let signal = status & 0x7f
-            box.value = Exit(code: signal == 0 ? (status >> 8) & 0xff : -1, signal: signal)
-        }
-        group.notify(queue: Self.workers) { completion(box.value) }
+        let readers = DispatchGroup()
+        let number = child, readOutput = outPipe[0], readErrors = errPipe[0]
+        Self.onThread(in: readers) { Self.read(readOutput, output) }
+        Self.onThread(in: readers) { Self.read(readErrors, errors) }
+        Self.onThread { completion(self.waitForEnd(of: number, readers)) }
     }
 
-    private final class ExitBox: @unchecked Sendable { var value = Exit(code: -1, signal: 0) }
+    /// These jobs do nothing but wait, so each gets its own thread. A shared queue runs out of
+    /// threads when many downloads wait at once.
+    private static func onThread(in group: DispatchGroup? = nil, _ work: @escaping @Sendable () -> Void) {
+        group?.enter()
+        Thread.detachNewThread {
+            work()
+            group?.leave()
+        }
+    }
+
+    private func waitForEnd(of child: pid_t, _ readers: DispatchGroup) -> Exit {
+        // This looks without collecting. Until the program is collected its number stays taken, so
+        // the signals below can't reach a stranger.
+        var details = siginfo_t()
+        while waitid(P_PID, id_t(child), &details, WEXITED | WNOWAIT) == -1 && errno == EINTR {}
+        // Anything it left running would keep the pipes open forever.
+        killpg(child, SIGTERM)
+        if readers.wait(timeout: .now() + 2) == .timedOut {
+            killpg(child, SIGKILL)
+            _ = readers.wait(timeout: .now() + 60)
+        }
+        lock.lock()
+        ended = true
+        lock.unlock()
+        var status: Int32 = 0
+        while waitpid(child, &status, 0) == -1 && errno == EINTR {}
+        let signal = status & 0x7f
+        return Exit(code: signal == 0 ? (status >> 8) & 0xff : -1, signal: signal)
+    }
 
     private static func read(_ descriptor: Int32, _ line: (String) -> Void) {
         defer { close(descriptor) }
@@ -139,7 +163,7 @@ final class HelperProcess: @unchecked Sendable {
             let count = Darwin.read(descriptor, &buffer, buffer.count)
             if count < 0 && errno == EINTR { continue }
             if count <= 0 { break }
-            splitter.add(buffer[0..<count], line)
+            autoreleasepool { splitter.add(buffer[0..<count], line) }
         }
         splitter.finish(line)
     }

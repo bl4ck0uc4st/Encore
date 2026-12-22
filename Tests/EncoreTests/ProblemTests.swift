@@ -1,0 +1,92 @@
+import Foundation
+import Testing
+@testable import Encore
+
+struct ProblemTests {
+    /// Messages as yt-dlp 2026.12.12 prints them.
+    @Test(arguments: [
+        ("ERROR: [youtube] aaaaaaaaaaa: Sign in to confirm you\u{2019}re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies", Problem.Kind.signIn),
+        ("ERROR: [youtube] aaaaaaaaaaa: Sign in to confirm your age. This video may be inappropriate for some users. Use --cookies-from-browser or --cookies for the authentication.", .age),
+        ("ERROR: [youtube] aaaaaaaaaaa: Private video. Sign in if you've been granted access to this video. Use --cookies-from-browser", .privateVideo),
+        ("ERROR: [youtube] aaaaaaaaaaa: Video unavailable. This video is private", .privateVideo),
+        ("ERROR: [youtube] aaaaaaaaaaa: Join this channel to get access to members-only content like this video, and other exclusive perks.", .members),
+        ("ERROR: [youtube] aaaaaaaaaaa: This video is available to this channel's members on level: Fan (or any higher level). Join this channel to get access.", .members),
+        ("ERROR: [youtube] aaaaaaaaaaa: Video unavailable. This video has been removed by the uploader", .removed),
+        ("ERROR: [youtube] aaaaaaaaaaa: Video unavailable. This video is no longer available because the YouTube account associated with this video has been terminated.", .removed),
+        ("ERROR: [youtube] aaaaaaaaaaa: Video unavailable", .removed),
+        ("ERROR: [youtube:tab] PL1: YouTube said: The playlist does not exist.", .removed),
+        ("ERROR: [youtube] aaaaaaaaaaa: The uploader has not made this video available in your country\nYou might want to use a VPN or a proxy server (with --proxy) to workaround.", .region),
+        ("ERROR: [youtube] aaaaaaaaaaa: Video unavailable. This video contains content from Someone, who has blocked it in your country on copyright grounds", .region),
+        ("ERROR: [vimeo] 1: This video is not available from your location due to geo restriction", .region),
+        ("ERROR: [youtube] aaaaaaaaaaa: This live event will begin in 3 hours.", .upcoming),
+        ("ERROR: [youtube] aaaaaaaaaaa: Premieres in 2 hours", .upcoming),
+        ("ERROR: [youtube] aaaaaaaaaaa: Video unavailable. This content isn't available, try again later. The current session has been rate-limited by YouTube for up to an hour.", .slowDown),
+        ("ERROR: [youtube] aaaaaaaaaaa: Unable to download API page: HTTP Error 429: Too Many Requests (caused by <HTTPError 429: Too Many Requests>)", .slowDown),
+        ("ERROR: unable to download video data: HTTP Error 403: Forbidden", .refused),
+        ("ERROR: [youtube] aaaaaaaaaaa: Requested format is not available. Use --list-formats for a list of available formats", .versionGone),
+        ("ERROR: [youtube] aaaaaaaaaaa: No video formats found!; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues", .siteChanged),
+        ("ERROR: [youtube] aaaaaaaaaaa: This video is DRM protected", .protected),
+        ("ERROR: [DRM] The requested site is known to use DRM protection. It will NOT be supported.", .protected),
+        ("ERROR: Unsupported URL: https://example.com/", .unsupported),
+        ("ERROR: [generic] 'hello' is not a valid URL. Set --default-search \"ytsearch\" (or run  yt-dlp \"ytsearch:hello\" ) to search YouTube", .unsupported),
+        ("ERROR: [generic] x: Unable to download webpage: HTTPSConnection(host='www.youtube.com', port=443): Failed to resolve 'www.youtube.com' ([Errno 8] nodename nor servname provided, or not known) (caused by TransportError(...))", .offline),
+        ("ERROR: unable to download video data: The read operation timed out", .offline),
+        ("ERROR: unable to write data: [Errno 28] No space left on device", .diskFull),
+        ("ERROR: unable to open for writing: [Errno 13] Permission denied: '/Volumes/Disk/media.mp4.part'", .folder),
+        ("ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location", .toolMissing),
+        ("ERROR: Postprocessing: Conversion failed!", .converting),
+        ("ERROR: could not find safari cookies database", .cookies),
+        ("ERROR: [Errno 1] Operation not permitted: '/Users/me/Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies'", .cookies),
+        ("ERROR: could not find brave cookies database in \"/Users/me/Library/Application Support/BraveSoftware/Brave-Browser\"", .cookies),
+        ("ERROR: [instagram] x: Requested content is not available, rate-limit reached or login required. Use --cookies", .age),
+        ("ERROR: something nobody has seen before", .unknown),
+    ])
+    func recognises(_ line: String, _ kind: Problem.Kind) {
+        let problem = Problem.classify([line])
+        #expect(problem.kind == kind)
+        #expect(problem.details == line)
+    }
+
+    @Test func putsErrorsBeforeWarnings() {
+        let problem = Problem.classify(["WARNING: [youtube] Falling back to generic n function search", "WARNING: HTTP Error 429: Too Many Requests. Retrying (1/3)...",
+                                        "ERROR: unable to download video data: HTTP Error 403: Forbidden"])
+        #expect(problem.kind == .refused)
+        #expect(problem.details == "ERROR: unable to download video data: HTTP Error 403: Forbidden")
+    }
+
+    @Test func readsReasonsHiddenInWarnings() {
+        // Asked to describe a video it can't get, yt-dlp only warns.
+        let problem = Problem.classify(["WARNING: [youtube] aaaaaaaaaaa: Sign in to confirm you\u{2019}re not a bot. Use --cookies-from-browser"])
+        #expect(problem.kind == .signIn)
+        #expect(problem.details.contains("not a bot"))
+    }
+
+    @Test func joinsAnErrorThatContinuesOnTheNextLine() {
+        let problem = Problem.classify(["ERROR: ", "[download] Got error: HTTP Error 403: Forbidden. Giving up after 3 retries", "Traceback (most recent call last):",
+                                        "ValueError: write to closed file"])
+        #expect(problem.kind == .refused)
+        #expect(problem.details == "ERROR: [download] Got error: HTTP Error 403: Forbidden. Giving up after 3 retries")
+    }
+
+    @Test func survivesSilence() {
+        #expect(Problem.classify([]) == Problem(.unknown))
+        #expect(Problem.classify(["ERROR:"]).kind == .unknown)
+    }
+
+    @Test func wrapsSystemErrors() {
+        #expect(Problem.wrap(CancellationError()).kind == .cancelled)
+        #expect(Problem.wrap(URLError(.cancelled)).kind == .cancelled)
+        #expect(Problem.wrap(URLError(.notConnectedToInternet)).kind == .offline)
+        #expect(Problem.wrap(CocoaError(.fileWriteOutOfSpace)).kind == .diskFull)
+        #expect(Problem.wrap(CocoaError(.fileWriteNoPermission)).kind == .folder)
+        #expect(Problem.wrap(Problem(.live)).kind == .live)
+    }
+
+    @Test(arguments: Problem.Kind.allCases)
+    func speaksPlainly(_ kind: Problem.Kind) {
+        let message = Problem(kind).message
+        #expect(message.hasSuffix("."))
+        #expect(!message.contains("\u{2014}"))
+        #expect(message.first?.isUppercase == true)
+    }
+}

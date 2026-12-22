@@ -95,7 +95,11 @@ enum MusicResults {
         var section = 0
         for run in columns.dropFirst().joined() {
             let text = run["text"].string ?? ""
-            if text.trimmingCharacters(in: .whitespaces) == "•" { section += 1; continue }
+            if text.trimmingCharacters(in: .whitespaces) == "•" {
+                // Some lists start with "Video" or "Song". The channel comes after that.
+                if !(artists.isEmpty && loose.isEmpty) { section += 1 }
+                continue
+            }
             let target = run["navigationEndpoint"]["browseEndpoint"]["browseId"].string ?? ""
             if target.hasPrefix("MPRE") {
                 album = text

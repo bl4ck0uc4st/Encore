@@ -1,0 +1,18 @@
+{"id": "aaaaaaaaaaa", "title": "A walk: part 1/2", "channel": "Somebody", "uploader": "Somebody Else", "duration": 600, "webpage_url": "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+ "extractor_key": "Youtube", "live_status": "not_live", "_type": "video", "epoch": 1766300000, "thumbnail": "https://i.ytimg.com/vi/aaaaaaaaaaa/maxresdefault.jpg",
+ "chapters": [{"start_time": 0, "end_time": 200, "title": "Opening"}, {"start_time": 200, "end_time": 600, "title": "The walk"}, {"start_time": 600, "end_time": 600, "title": "Empty"}],
+ "subtitles": {"en-GB": [{"ext": "vtt"}], "hi": [{"ext": "vtt"}], "live_chat": [{"ext": "json"}]},
+ "formats": [
+  {"format_id": "sb0", "ext": "mhtml", "vcodec": "none", "acodec": "none", "width": 160, "height": 90, "format_note": "storyboard"},
+  {"format_id": "139", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.5", "tbr": 48.8, "abr": 48.8, "filesize": 3660000, "format_note": "low"},
+  {"format_id": "140", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2", "tbr": 129.5, "abr": 129.5, "filesize": 9712000, "format_note": "medium"},
+  {"format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "tbr": 135.2, "abr": 135.2, "filesize": 10140000, "format_note": "medium"},
+  {"format_id": "18", "ext": "mp4", "width": 640, "height": 360, "fps": 30, "vcodec": "avc1.42001E", "acodec": "mp4a.40.2", "tbr": 500, "format_note": "360p"},
+  {"format_id": "134", "ext": "mp4", "width": 640, "height": 360, "fps": 30, "vcodec": "avc1.4d401e", "acodec": "none", "tbr": 600, "filesize": 45000000, "format_note": "360p"},
+  {"format_id": "299", "ext": "mp4", "width": 1920, "height": 1080, "fps": 60, "vcodec": "avc1.64002a", "acodec": "none", "tbr": 5800, "filesize": 435000000, "format_note": "1080p60", "dynamic_range": "SDR"},
+  {"format_id": "303", "ext": "webm", "width": 1920, "height": 1080, "fps": 60, "vcodec": "vp09.00.41.08", "acodec": "none", "tbr": 3900, "filesize": 292500000, "format_note": "1080p60", "dynamic_range": "SDR"},
+  {"format_id": "399", "ext": "mp4", "width": 1920, "height": 1080, "fps": 60, "vcodec": "av01.0.09M.08", "acodec": "none", "tbr": 2600, "filesize": 195000000, "format_note": "1080p60", "dynamic_range": "SDR"},
+  {"format_id": "315", "ext": "webm", "width": 3840, "height": 2160, "fps": 60, "vcodec": "vp09.00.51.08", "acodec": "none", "tbr": 26000, "filesize": 1950000000, "format_note": "2160p60", "dynamic_range": "SDR"},
+  {"format_id": "401", "ext": "mp4", "width": 3840, "height": 2160, "fps": 60, "vcodec": "av01.0.13M.08", "acodec": "none", "tbr": 15000, "filesize": 1125000000, "format_note": "2160p60", "dynamic_range": "SDR"},
+  {"format_id": "701", "ext": "mp4", "width": 3840, "height": 2160, "fps": 60, "vcodec": "av01.0.13M.10", "acodec": "none", "tbr": 19000, "filesize": 1425000000, "format_note": "2160p60 HDR", "dynamic_range": "HDR10"}
+ ]}

@@ -34,8 +34,8 @@ final class HistoryStore: ObservableObject {
         isTemporary = items != nil
         if let items {
             self.items = items
-        } else if let data = try? Data(contentsOf: Places.history), let saved = try? JSONDecoder().decode([HistoryItem].self, from: data) {
-            self.items = saved
+        } else if let data = try? Data(contentsOf: Places.history), let saved = try? JSONDecoder().decode([Lenient<HistoryItem>].self, from: data) {
+            self.items = saved.compactMap(\.value)
         }
     }
 

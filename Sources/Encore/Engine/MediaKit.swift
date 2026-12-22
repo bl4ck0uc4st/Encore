@@ -36,6 +36,8 @@ struct MediaKit: Sendable {
         var height: Int?
         var fps: Double?
         var isHDR = false
+        /// Where an embedded cover sits among the pictures.
+        var coverIndex: Int?
     }
 
     // MARK: Running FFmpeg
@@ -70,11 +72,15 @@ struct MediaKit: Sendable {
         }
         var facts = Facts()
         facts.duration = json["format"]["duration"].string.flatMap(Double.init)
+        var pictures = 0
         for stream in json["streams"].array {
+            defer { if stream["codec_type"].string == "video" { pictures += 1 } }
             switch stream["codec_type"].string {
             case "audio" where facts.soundCodec == nil:
                 facts.soundCodec = stream["codec_name"].string
-            case "video" where facts.pictureCodec == nil && stream["disposition"]["attached_pic"].int != 1:
+            case "video" where stream["disposition"]["attached_pic"].int == 1:
+                facts.coverIndex = facts.coverIndex ?? pictures
+            case "video" where facts.pictureCodec == nil:
                 facts.pictureCodec = stream["codec_name"].string
                 facts.width = stream["width"].int
                 facts.height = stream["height"].int
@@ -195,24 +201,39 @@ struct MediaKit: Sendable {
         try await run(["-i", input.path, "-filter_complex", filter, "-an", "-loop", "0", output.path], length: length, progress: progress)
     }
 
-    /// Re-encodes the picture as HEVC with the Mac's own video chip, so QuickTime and Photos can open it.
+    /// Converts the picture so QuickTime and Photos can open it. The Mac's own video chip does this
+    /// quickly. Where there is none, as on a virtual Mac, the processor does the same more slowly.
     func convertForApple(_ input: URL, to output: URL, facts: Facts, progress: @escaping @Sendable (Double) -> Void) async throws {
-        let lines = min(facts.width ?? 3840, facts.height ?? 2160)
-        let base: Double
-        switch lines {
-        case 2160...: base = 26
-        case 1440...: base = 14
-        case 1080...: base = 8
-        default: base = 4
+        do {
+            try await run(Self.appleArguments(input, output, facts, onChip: true), length: facts.duration, progress: progress)
+        } catch let problem as Problem where problem.kind == .converting {
+            try await run(Self.appleArguments(input, output, facts, onChip: false), length: facts.duration, progress: progress)
         }
-        let rate = Int(base * ((facts.fps ?? 30) > 40 ? 1.5 : 1) * 1000)
-        var list = ["-i", input.path, "-map", "0:v:0", "-map", "0:a?", "-map_metadata", "0",
-                    "-c:v", "hevc_videotoolbox", "-b:v", "\(rate)k", "-maxrate", "\(rate * 3 / 2)k", "-bufsize", "\(rate * 3)k",
-                    "-tag:v", "hvc1", "-allow_sw", "1"]
-        if facts.isHDR { list += ["-profile:v", "main10", "-pix_fmt", "p010le"] } else { list += ["-pix_fmt", "nv12"] }
+    }
+
+    static func appleArguments(_ input: URL, _ output: URL, _ facts: Facts, onChip: Bool) -> [String] {
+        var list = ["-i", input.path, "-map", "0:V:0", "-map", "0:a?", "-map", "0:s?"]
+        if let cover = facts.coverIndex { list += ["-map", "0:v:\(cover)", "-c:v:1", "copy", "-disposition:v:1", "attached_pic"] }
+        if onChip {
+            let lines = min(facts.width ?? 3840, facts.height ?? 2160)
+            let base: Double
+            switch lines {
+            case 2160...: base = 26
+            case 1440...: base = 14
+            case 1080...: base = 8
+            default: base = 4
+            }
+            let rate = Int(base * ((facts.fps ?? 30) > 40 ? 1.5 : 1) * 1000)
+            list += ["-c:v:0", "hevc_videotoolbox", "-b:v:0", "\(rate)k", "-maxrate:v:0", "\(rate * 3 / 2)k", "-bufsize:v:0", "\(rate * 3)k",
+                     "-allow_sw", "1", "-tag:v:0", "hvc1"]
+            list += facts.isHDR ? ["-profile:v:0", "main10", "-pix_fmt:v:0", "p010le"] : ["-pix_fmt:v:0", "nv12"]
+        } else if facts.isHDR {
+            list += ["-c:v:0", "libx265", "-preset", "veryfast", "-crf", "20", "-pix_fmt:v:0", "yuv420p10le", "-tag:v:0", "hvc1", "-x265-params", "log-level=error"]
+        } else {
+            list += ["-c:v:0", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt:v:0", "yuv420p"]
+        }
         list += facts.soundCodec == "aac" ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "256k"]
-        list += ["-movflags", "+faststart", output.path]
-        try await run(list, length: facts.duration, progress: progress)
+        return list + ["-c:s", "copy", "-map_metadata", "0", "-movflags", "+faststart", output.path]
     }
 
     static func seconds(_ value: Double) -> String { String(format: "%.3f", max(0, value)) }
