@@ -71,9 +71,10 @@ enum EngineArguments {
         list += ["--no-playlist", "-P", staging.path, "-o", "\(fileStem).%(ext)s",
                  "--continue", "--no-overwrites", "--no-mtime",
                  "--retries", "10", "--file-access-retries", "3", "--retry-sleep", "exp=1:20",
-                 "--fragment-retries", fast ? "3" : "10", "--retry-sleep", "fragment:linear=1:5",
+                 "--fragment-retries", fast ? "2" : "5", "--retry-sleep", fast ? "fragment:0.3" : "fragment:linear=1:5",
                  "--concurrent-fragments", String(parts)]
-        // Otherwise yt-dlp leaves out a part it can't get and calls the broken video finished.
+        // Otherwise yt-dlp leaves out a part it can't get and calls the broken video finished. A refused part
+        // isn't asked for many times either, because reading the page again helps more than waiting.
         if fast { list += ["--abort-on-unavailable-fragments"] }
         if settings.speedLimit > 0 { list += ["--limit-rate", "\(Int(settings.speedLimit * 1_000_000))"] }
         list += selection
@@ -165,7 +166,7 @@ enum EngineArguments {
     }
 
     /// Quick settings that look the same as the original at normal viewing size.
-    private static let macClip = "-preset veryfast -crf 18 -pix_fmt yuv420p -b:a 192k"
+    private static let macClip = "-preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k"
     private static let webClip = "-row-mt 1 -cpu-used 5 -crf 30 -b:v 0 -pix_fmt yuv420p"
 
     /// The same choice without subtitles, for when the site refuses to send them.

@@ -72,7 +72,7 @@ struct Problem: Error, Hashable, Codable {
         ("no supported javascript runtime", .toolMissing),
         ("drm protected", .protected), ("drm protection", .protected),
         ("requested format is not available", .versionGone),
-        ("http error 403", .refused), ("page needs to be reloaded", .refused),
+        ("http error 403", .refused), ("page needs to be reloaded", .refused), ("not found, unable to continue", .refused),
         ("challenge solving failed", .siteChanged), ("unable to extract", .siteChanged), ("no video formats found", .siteChanged),
         ("signature extraction failed", .siteChanged), ("only images are available", .siteChanged), ("not available on this app", .siteChanged),
         ("video unavailable", .removed), ("video is unavailable", .removed), ("video is not available", .removed),

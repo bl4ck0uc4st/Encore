@@ -140,20 +140,15 @@ enum Live {
     /// The tone in part of a file, from how often its wave crosses the middle. The test film changes
     /// its tone at every chapter, so this shows whether a piece was cut in the right place.
     static func tone(in file: URL, from start: Double, to end: Double) async throws -> Double {
-        let plain = Sandbox.folder.appending(path: "tone-\(UUID().uuidString).wav")
+        let plain = Sandbox.folder.appending(path: "tone-\(UUID().uuidString).raw"), rate = 48_000
         defer { try? FileManager.default.removeItem(at: plain) }
-        try await MediaKit(tools: try await paths()).run(["-i", file.path(percentEncoded: false), "-vn", "-ac", "1", "-c:a", "pcm_s16le", plain.path(percentEncoded: false)])
-        let sound = try AVAudioFile(forReading: plain)
-        let rate = sound.processingFormat.sampleRate
-        sound.framePosition = min(sound.length, AVAudioFramePosition(start * rate))
-        let count = AVAudioFrameCount(max(1, (end - start) * rate))
-        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: sound.processingFormat, frameCapacity: count))
-        try sound.read(into: buffer, frameCount: count)
-        let samples = try #require(buffer.floatChannelData)[0], length = Int(buffer.frameLength)
-        guard length > 1 else { return 0 }
+        try await MediaKit(tools: try await paths()).run(["-i", file.path(percentEncoded: false), "-vn", "-ac", "1", "-ar", "\(rate)", "-f", "s16le", plain.path(percentEncoded: false)])
+        let all = try Data(contentsOf: plain).withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+        let piece = Array(all.dropFirst(Int(start * Double(rate))).prefix(Int((end - start) * Double(rate))))
+        guard piece.count > 1 else { return 0 }
         var crossings = 0
-        for index in 1..<length where (samples[index - 1] < 0) != (samples[index] < 0) { crossings += 1 }
-        return Double(crossings) / 2 / (Double(length) / rate)
+        for index in 1..<piece.count where (piece[index - 1] < 0) != (piece[index] < 0) { crossings += 1 }
+        return Double(crossings) / 2 / (Double(piece.count) / Double(rate))
     }
 
     /// The labels FFmpeg reads, for the formats Apple's frameworks don't open.
@@ -239,6 +234,9 @@ enum Films {
         try page("web.html", film: "web.webm", picture: cover)
         try page("slow.html", film: "film.mp4?rate=4000000", picture: cover, title: "Slow film")
         try page("relative.html", film: "film.mp4", picture: "/cover.jpg", title: "Picture without a full address")
+        // A stream with a part missing in the middle.
+        let list = try String(contentsOf: site.root.appending(path: "hls/2.m3u8"), encoding: .utf8)
+        try list.replacingOccurrences(of: "2-003.ts", with: "2-gone.ts").write(to: site.root.appending(path: "hls/hole.m3u8"), atomically: true, encoding: .utf8)
         try page("broken.html", film: "film.mp4", picture: site.page("broken.jpg").absoluteString, title: "Picture that isn't one")
     }
 

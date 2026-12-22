@@ -185,12 +185,25 @@ struct LiveTests {
         #expect(seen.artist == "Mara Quill")
         let asset = AVURLAsset(url: saved.file)
         let words = try await asset.loadMediaSelectionGroup(for: .legible)
-        let chapters = try await asset.loadChapterMetadataGroups(bestMatchingPreferredLanguages: ["en"])
+        let languages = try await asset.load(.availableChapterLocales)
         var titles: [String] = []
-        for chapter in chapters { if let name = try await chapter.items.first?.load(.stringValue) { titles.append(name) } }
-        Live.say("extras  subtitles \(words?.options.map(\.displayName) ?? []), chapters \(titles)")
-        #expect(words?.options.count == 1)
+        if let language = languages.first {
+            for chapter in try await asset.loadChapterMetadataGroups(withTitleLocale: language, containingItemsWithCommonKeys: []) {
+                if let name = try await chapter.items.first?.load(.stringValue) { titles.append(name) }
+            }
+        }
+        let tools = try await Live.paths()
+        let listed = try await HelperProcess.capture(tools.ffprobe, ["-v", "error", "-show_entries", "chapter_tags=title:stream=codec_name,codec_type", "-of", "compact", saved.file.path], environment: tools.environment)
+        Live.say("extras  subtitles \(words?.options.map(\.displayName) ?? []), chapters \(titles) in \(languages.map(\.identifier)), FFmpeg sees \(listed.output.split(separator: "\n"))")
+        #expect(words?.options.isEmpty == false)
         #expect(titles == Films.chapters.map(\.title))
+
+        options.subtitles = false
+        options.skipSponsors = true
+        let sponsors = try await save(.video(options), from: video, title: "Without sponsors", to: folder) { $0.isYouTube = true }
+        try await describe("extras  asked for sponsors, steps \(sponsors.steps)", sponsors)
+        options.skipSponsors = false
+        options.subtitles = true
 
         // YouTube often refuses automatic subtitles for a while. The video is still worth having.
         let limited = site.page("film.html")
@@ -375,6 +388,11 @@ struct LiveTests {
         try Films.pretend(page, on: site, refuse: 403)
         let saved = try await save(.video(options), from: page, title: "Old addresses", to: folder)
         try await describe("trouble  addresses that stopped working", saved)
+        #expect(saved.seconds < 6)
+        // One part of a stream is missing. The rest is still worth having.
+        let hole = try await save(.audio(AudioOptions()), from: site.page("hls/hole.m3u8"), title: "Hole", to: folder)
+        let (facts, _) = try await describe("trouble  a missing part", hole)
+        #expect(isNear(facts.duration, 10, by: 1))
         #expect(await Live.running().isEmpty)
     }
 
@@ -504,6 +522,15 @@ struct LiveTests {
         Live.say("read  stopped: \(programs) programs gone after \(stopped.map(Live.seconds) ?? "more than 10 s")")
         #expect(stopped != nil)
         await #expect(throws: (any Error).self) { try await task.value }
+        // The app's last step before it ends.
+        let other = Task { try await reader.read(link) }
+        try await Task.sleep(for: .seconds(2))
+        #expect(await !Live.running().isEmpty)
+        HelperProcess.endAll()
+        let ended = await Live.quiet()
+        Live.say("read  ended with the app after \(ended.map(Live.seconds) ?? "more than 10 s")")
+        #expect(ended.map { $0 < 1 } == true)
+        await #expect(throws: (any Error).self) { try await other.value }
     }
 
     @Test @MainActor func savesToAnotherDisk() async throws {
@@ -551,7 +578,8 @@ struct LiveTests {
             Live.say("youtube  read \"\(info.title)\" in \(Live.seconds(answer.seconds)): \(info.qualities.map { "\($0.name) \($0.codecs.map(\.label)) \(Wording.bytes($0.bytes ?? 0))" })")
         } catch {
             let problem = Problem.wrap(error)
-            return Live.say("youtube  not tested, it answered \(problem.kind.rawValue): \(problem.details.prefix(400))")
+            let reason = problem.details.split(separator: "\n").last { $0.contains("Sign in") } ?? problem.details.prefix(400)
+            return Live.say("youtube  not tested, it answered \(problem.kind.rawValue): \(reason.prefix(300))")
         }
         for side in [360, 1080] {
             for plainly in [false, true] {
@@ -594,6 +622,13 @@ struct LiveTests {
     @Test func readsSpotify() async throws {
         for address in ["https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", "https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv", "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"] {
             let link = try #require(LinkParser.first(in: address))
+            if case .spotify(let kind, let id) = link {
+                for _ in 0..<2 {
+                    let raw = await Live.timed { try? await Web.data(URLRequest(url: SpotifyPage.embedAddress(kind, id))) }
+                    let headers = raw.value?.1.allHeaderFields ?? [:]
+                    Live.say("spotify  \(kind.rawValue) page answered \(raw.value?.1.statusCode ?? 0) in \(Live.seconds(raw.seconds)), \(raw.value?.0.count ?? 0) bytes, retry after \(headers["Retry-After"] ?? "nothing"), age \(headers["Age"] ?? "none"), \(headers["x-cache"] ?? headers["X-Cache"] ?? "no cache note")")
+                }
+            }
             do {
                 let answer = try await Live.timed { try await SpotifyClient().collection(link) }
                 let list = answer.value

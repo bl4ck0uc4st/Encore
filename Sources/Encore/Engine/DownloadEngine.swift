@@ -280,19 +280,28 @@ struct DownloadEngine: Sendable {
         let complaints = LineLog(limit: 200)
         let arguments = EngineArguments.download(page, info: info, selection: selection, staging: staging, tools: tools, settings: settings, fast: fast)
         Self.mend(staging, isYouTube: LinkParser.first(in: page.absoluteString)?.isYouTube == true)
-        let exit = try await HelperProcess().run(tools.ytdlp, arguments, environment: tools.environment, output: { text in
+        let helper = HelperProcess()
+        let exit = try await helper.run(tools.ytdlp, arguments, environment: tools.environment, output: { text in
             if let line = EngineLine.parse(text) {
                 if let update = progress.handle(line) { report(update) }
             } else if text.hasPrefix("ERROR:") {
                 complaints.add(text)
             }
         }, errors: { text in
-            guard let done = EngineLine.clock(inStatus: text) else { return complaints.add(text) }
-            if let clip, clip.length > 0 { report(.stage(Self.cutting, fraction: min(1, done / clip.length))) }
+            if let done = EngineLine.clock(inStatus: text) {
+                if let clip, clip.length > 0 { report(.stage(Self.cutting, fraction: min(1, done / clip.length))) }
+                return
+            }
+            complaints.add(text)
+            // Without this part the file is lost, but yt-dlp would still fetch the ones under way and then the sound.
+            if text.hasPrefix("ERROR: fragment") { helper.stop() }
         })
         try Task.checkCancellation()
         if exit.isSuccess, let path = progress.file, FileManager.default.fileExists(atPath: path) { return URL(filePath: path) }
-        throw Problem.classify(complaints.lines)
+        let problem = Problem.classify(complaints.lines)
+        // yt-dlp only passes on that FFmpeg gave up, not that it ran out of space.
+        if problem.kind == .converting, Places.room(near: staging) < 50_000_000 { throw Problem(.diskFull, details: problem.details) }
+        throw problem
     }
 
     // MARK: Small pieces
