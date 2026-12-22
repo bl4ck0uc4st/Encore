@@ -45,7 +45,7 @@ jobs:
   # Most people build Encore with just the Command Line Tools, so this makes sure that's enough.
   tools-only:
     name: Command Line Tools only, ${{ matrix.system }}
-    if: ${{ !startsWith(github.ref_name, 'screens-') }}
+    if: ${{ github.ref_name == 'main' || github.ref_name == 'dev' || github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
       matrix:

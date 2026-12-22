@@ -293,6 +293,8 @@ struct LitArtwork: View {
                     EmptyView()
                 }
             }
+            // The glow is taller than the picture and must not push it out of its row.
+            .frame(width: width, height: space.size.height, alignment: .leading)
             .animation(reduceMotion ? nil : .linear(duration: 0.25), value: shown)
         }
         .accessibilityHidden(true)

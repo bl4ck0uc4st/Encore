@@ -9,8 +9,9 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             Sidebar()
-                .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 260)
                 .toolbar(removing: .sidebarToggle)
+                // The width only counts when it's the outermost setting of the column.
+                .navigationSplitViewColumnWidth(min: 208, ideal: 216, max: 260)
         } detail: {
             ZStack(alignment: .bottom) {
                 screen
@@ -128,6 +129,7 @@ private struct SidebarRow: View {
                     .foregroundStyle(isSelected ? .white : section.gel.accent)
                 Text(section.title)
                     .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                    .lineLimit(1)
                     .foregroundStyle(isSelected ? .white : .primary)
                 Spacer(minLength: 0)
                 if section == .downloads { QueueBadge(isSelected: isSelected).environmentObject(model.queue) }
@@ -158,6 +160,7 @@ private struct QueueBadge: View {
             Text("\(count)")
                 .font(.system(size: 12, weight: .semibold))
                 .monospacedDigit()
+                .fixedSize()
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
                 .foregroundStyle(isSelected ? Color(hex: 0x33040F) : .primary)
