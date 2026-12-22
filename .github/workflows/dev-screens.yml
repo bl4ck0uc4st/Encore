@@ -4,7 +4,7 @@ name: Development pictures
 # keeps the pictures on a side branch called screens-<branch>.
 on:
   push:
-    branches: [dev, player, phone, search]
+    branches: [dev]
 
 concurrency:
   group: screens-${{ github.ref }}

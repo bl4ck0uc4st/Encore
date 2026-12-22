@@ -70,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return .terminateLater
     }
 
+    func applicationWillTerminate(_ notification: Notification) { HelperProcess.endAll() }
+
     /// encore://add?url=… from a bookmark or Shortcuts. It only opens the link, never downloads by itself.
     func application(_ application: NSApplication, open urls: [URL]) {
         showMain()
@@ -86,7 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: The window
 
     func showMain(_ section: AppSection? = nil) {
-        if let section { model.section = section }
+        if let section {
+            model.leaveStage()
+            model.section = section
+        }
         let window = window ?? makeWindow()
         let isNew = self.window == nil
         self.window = window
@@ -120,6 +125,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return window
     }
 
+    /// Music from a window that's gone would be a riddle.
+    func windowWillClose(_ notification: Notification) { model.leaveStage() }
+
     // MARK: Menu commands
 
     @objc func menuSettings(_ sender: Any?) { SettingsWindow.shared.show() }
@@ -132,10 +140,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openClipboard()
     }
     @objc func menuFocusLink(_ sender: Any?) {
+        model.leaveStage()
         showMain()
         NotificationCenter.default.post(name: .focusLinkField, object: nil)
     }
     @objc func menuPhone(_ sender: Any?) {
+        model.leaveStage()
         showMain()
         model.showPhone = true
     }

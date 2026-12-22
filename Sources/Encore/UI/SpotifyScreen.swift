@@ -23,7 +23,7 @@ struct SpotifyScreen: View {
                    hint: "Encore finds each song on YouTube Music and adds the title, artist, album and cover.",
                    text: $desk.text,
                    problem: problem,
-                   submit: { model.open(text: $0) },
+                   submit: { model.submit($0) },
                    retry: desk.retry)
     }
 
@@ -67,7 +67,7 @@ private struct SpotifyList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ListStage(gel: gel, title: collection.name, line: line, artwork: [collection.artwork], text: $desk.text, submit: { model.open(text: $0) })
+            ListStage(gel: gel, title: collection.name, line: line, artwork: [collection.artwork], text: $desk.text, submit: { model.submit($0) })
             if collection.mayBeCut { cutNotice }
             ListToolbar(count: collection.tracks.count, chosen: desk.chosen.count, note: matchNote, filter: $filter,
                         all: { desk.chosen = Set(collection.tracks.map(\.id)) }, none: { desk.chosen = [] })

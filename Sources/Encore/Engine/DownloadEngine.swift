@@ -38,15 +38,7 @@ struct DownloadEngine: Sendable {
         if options.clip != nil { report(.stage(Self.cutting, fraction: nil)) }
         let exact = Self.details(for: request.page, in: staging)?.stream(for: options)
         let selection = EngineArguments.video(options, isYouTube: request.isYouTube, exact: exact)
-        var file: URL
-        do {
-            file = try await fetch(request.page, selection: selection, clip: options.clip, staging: staging, report: report)
-        } catch let problem as Problem where options.subtitles && problem.details.contains("video subtitles") {
-            // YouTube limits subtitles more strictly than video. The video is still worth having.
-            report(.stage("No subtitles from YouTube right now. Saving without them", fraction: nil))
-            file = try await fetch(request.page, selection: EngineArguments.withoutSubtitles(selection), clip: options.clip,
-                                   staging: staging, report: report)
-        }
+        var file = try await fetchVideo(request.page, selection: selection, clip: options.clip, staging: staging, report: report)
 
         if options.gif {
             let step = "Making the GIF"
@@ -68,6 +60,22 @@ struct DownloadEngine: Sendable {
         if let clip = options.clip { name += " (\(Wording.clock(clip.start).replacingOccurrences(of: ":", with: ".")) to \(Wording.clock(clip.end).replacingOccurrences(of: ":", with: ".")))" }
         if request.numbersFile, let position = request.position { name = String(format: "%02d ", position) + name }
         return EngineResult(files: [try deliver(file, named: name, to: request.folder)])
+    }
+
+    /// Leaves out an extra the site can't deliver. The video is still worth having without it, and
+    /// what has arrived by then is used again.
+    private func fetchVideo(_ page: URL, selection: [String], clip: ClipRange?, staging: URL, report: @escaping Report) async throws -> URL {
+        let simpler: [String]
+        do {
+            return try await fetch(page, selection: selection, clip: clip, staging: staging, report: report)
+        } catch let problem as Problem where selection.contains("--embed-subs") && problem.details.contains("video subtitles") {
+            // YouTube limits subtitles more strictly than video.
+            report(.stage("No subtitles from YouTube right now. Saving without them", fraction: nil))
+            simpler = EngineArguments.withoutSubtitles(selection)
+        } catch let problem as Problem where selection.contains("--embed-thumbnail") && problem.mayComeFromCover {
+            simpler = EngineArguments.withoutCover(selection)
+        }
+        return try await fetchVideo(page, selection: simpler, clip: clip, staging: staging, report: report)
     }
 
     private static let cutting = "Cutting your clip"
@@ -171,8 +179,6 @@ struct DownloadEngine: Sendable {
     // MARK: Fetching
 
     private static let pageFile = "page.json"
-    /// Present while yt-dlp writes. Finding it at the start means the last run was cut off.
-    private static let busyFile = "busy"
     /// Present once the quick way didn't work, so resuming doesn't mix two kinds of partial file.
     private static let plainFile = "plain"
 
@@ -219,16 +225,25 @@ struct DownloadEngine: Sendable {
         for item in files(in: staging) where item.lastPathComponent.hasPrefix(EngineArguments.fileStem + ".") { try? FileManager.default.removeItem(at: item) }
     }
 
-    /// A crash or a forced stop can cut off yt-dlp while it adds a part to the file. Carrying on from
-    /// there would break the video, so a file that doesn't add up starts again. Its loose parts are
-    /// whole files and get used again.
+    /// yt-dlp notes how many parts it has put into the file. That note can be wrong after a forced stop,
+    /// or when another part arrived at that very moment. Carrying on from there would break the video, so
+    /// a file that doesn't add up starts again. Its loose parts are whole files and get used again.
     static func mend(_ staging: URL, isYouTube: Bool) {
-        /// YouTube's files come in parts of 10 MB. Other sites use any size, which can't be checked.
+        /// YouTube's files come in parts of 10 MB. Other sites use any size.
         let part: Int64 = 10 << 20
-        for note in files(in: staging) where note.pathExtension == "ytdl" {
+        let items = files(in: staging)
+        for note in items where note.pathExtension == "ytdl" {
             let file = note.deletingPathExtension().appendingPathExtension("part")
-            let index = (try? JSON(data: Data(contentsOf: note)))?["downloader"]["current_fragment"]["index"].int
-            if isYouTube, let index, Places.size(of: file) == Int64(index) * part { continue }
+            if let count = (try? JSON(data: Data(contentsOf: note)))?["downloader"]["current_fragment"]["index"].int {
+                if isYouTube {
+                    if Places.size(of: file) == Int64(count) * part { continue }
+                } else {
+                    // A part disappears from the folder once it's in the file, and only the next one can be half in.
+                    let names = items.map(\.lastPathComponent).filter { $0.hasPrefix(file.lastPathComponent + "-Frag") }
+                    let loose = names.map { $0.dropFirst(file.lastPathComponent.count + 5) }
+                    if !loose.contains(where: { $0 == "\(count + 1)" || (Int($0.prefix { $0.isNumber }) ?? 0) <= count }) { continue }
+                }
+            }
             try? FileManager.default.removeItem(at: note)
             try? FileManager.default.removeItem(at: file)
         }
@@ -264,23 +279,29 @@ struct DownloadEngine: Sendable {
         let progress = Progress()
         let complaints = LineLog(limit: 200)
         let arguments = EngineArguments.download(page, info: info, selection: selection, staging: staging, tools: tools, settings: settings, fast: fast)
-        let busy = staging.appending(path: Self.busyFile)
-        if FileManager.default.fileExists(atPath: busy.path) { Self.mend(staging, isYouTube: LinkParser.first(in: page.absoluteString)?.isYouTube == true) }
-        FileManager.default.createFile(atPath: busy.path, contents: nil)
-        let exit = try await HelperProcess().run(tools.ytdlp, arguments, environment: tools.environment, output: { text in
+        Self.mend(staging, isYouTube: LinkParser.first(in: page.absoluteString)?.isYouTube == true)
+        let helper = HelperProcess()
+        let exit = try await helper.run(tools.ytdlp, arguments, environment: tools.environment, output: { text in
             if let line = EngineLine.parse(text) {
                 if let update = progress.handle(line) { report(update) }
             } else if text.hasPrefix("ERROR:") {
                 complaints.add(text)
             }
         }, errors: { text in
-            guard let done = EngineLine.clock(inStatus: text) else { return complaints.add(text) }
-            if let clip, clip.length > 0 { report(.stage(Self.cutting, fraction: min(1, done / clip.length))) }
+            if let done = EngineLine.clock(inStatus: text) {
+                if let clip, clip.length > 0 { report(.stage(Self.cutting, fraction: min(1, done / clip.length))) }
+                return
+            }
+            complaints.add(text)
+            // Without this part the file is lost, but yt-dlp would still fetch the ones under way and then the sound.
+            if text.hasPrefix("ERROR: fragment") { helper.stop() }
         })
-        if exit.signal == 0 { try? FileManager.default.removeItem(at: busy) }
         try Task.checkCancellation()
         if exit.isSuccess, let path = progress.file, FileManager.default.fileExists(atPath: path) { return URL(filePath: path) }
-        throw Problem.classify(complaints.lines)
+        let problem = Problem.classify(complaints.lines)
+        // yt-dlp only passes on that FFmpeg gave up, not that it ran out of space.
+        if problem.kind == .converting, Places.room(near: staging) < 50_000_000 { throw Problem(.diskFull, details: problem.details) }
+        throw problem
     }
 
     // MARK: Small pieces

@@ -12,6 +12,8 @@ struct NamingTests {
         ("ends with dots...", "ends with dots"),
         ("🎵 Emoji 👨‍👩‍👧‍👦 stay", "🎵 Emoji 👨‍👩‍👧‍👦 stay"),
         ("夜に駆ける / YOASOBI", "夜に駆ける - YOASOBI"),
+        // These words hold invisible joiners that belong to the spelling.
+        ("می\u{200C}خواهم", "می\u{200C}خواهم"), ("क्\u{200D}ष", "क्\u{200D}ष"),
         ("", "Untitled"), ("///", "---"), ("???", "Untitled"), (" . ", "Untitled"),
         ("a\u{0000}b\u{007F}c", "a b c"),
     ])

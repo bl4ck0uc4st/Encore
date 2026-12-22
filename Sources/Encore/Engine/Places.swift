@@ -58,6 +58,11 @@ enum Places {
         return "\(id)"
     }
 
+    /// Free space on the disk that holds this folder.
+    static func room(near folder: URL) -> Int64 {
+        Int64((try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity) ?? .max)
+    }
+
     static func size(of url: URL) -> Int64 {
         let manager = FileManager.default
         var isFolder: ObjCBool = false

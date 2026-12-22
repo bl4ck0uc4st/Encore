@@ -9,7 +9,8 @@ enum FileNaming {
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: "\\", with: "-")
         name = String(name.unicodeScalars.map { scalar -> Character in
-            if CharacterSet.controlCharacters.contains(scalar) || "\"*<>?|".unicodeScalars.contains(scalar) { return " " }
+            // Older systems also count the invisible joiners in family emoji, Hindi and Persian as control characters.
+            if scalar.properties.generalCategory == .control || "\"*<>?|".unicodeScalars.contains(scalar) { return " " }
             return Character(scalar)
         })
         name = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")

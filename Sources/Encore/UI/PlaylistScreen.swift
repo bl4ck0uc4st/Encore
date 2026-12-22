@@ -24,7 +24,7 @@ struct PlaylistScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             ListStage(gel: gel, title: list.title, line: line, artwork: [list.entries.first?.artwork], isWide: !isAudio, text: $desk.text,
-                      submit: { model.open(text: $0) })
+                      prompt: LinkField.prompt(isAudio: isAudio), submit: { model.submit($0) })
             ListToolbar(count: list.entries.filter(\.isAvailable).count, chosen: desk.chosen.count, filter: $filter,
                         all: { desk.chosen = Set(list.entries.filter(\.isAvailable).map(\.id)) }, none: { desk.chosen = [] })
             ScrollView {
@@ -141,15 +141,12 @@ struct ListStage: View {
     let artwork: [URL?]
     var isWide = false
     @Binding var text: String
+    var prompt = "Paste another link"
     let submit: (String) -> Void
-    @EnvironmentObject private var model: AppModel
 
     var body: some View {
         VStack(spacing: 0) {
-            LinkField(text: $text, prompt: "Paste another link", submit: submit, paste: model.openClipboard)
-                .frame(maxWidth: 620)
-                .padding(.top, 14)
-                .padding(.horizontal, 24)
+            StageBar(text: $text, prompt: prompt, submit: submit)
             HStack(spacing: isWide ? 52 : 84) {
                 Artwork(artwork, symbol: "music.note.list")
                     .frame(width: cover.width, height: cover.height)

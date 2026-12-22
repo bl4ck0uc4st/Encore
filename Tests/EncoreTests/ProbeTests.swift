@@ -35,9 +35,9 @@ struct ProbeTests {
         #expect(rows.map(\.hasMacCodec) == [false, true, true])
         #expect(rows[0].codecs == [.av1, .vp9])
         // H.264 where there is any, AV1 above that, plus the sound that goes with it.
-        #expect(rows[1].bytes == 435_000_000 + 9_712_000)
-        #expect(rows[0].bytes == 1_425_000_000 + 9_712_000)
-        #expect(rows[2].bytes == 45_000_000 + 9_712_000)
+        #expect(rows[1].bytes == Int64(435_000_000 + 9_712_000))
+        #expect(rows[0].bytes == Int64(1_425_000_000 + 9_712_000))
+        #expect(rows[2].bytes == Int64(45_000_000 + 9_712_000))
     }
 
     @Test func downloadsTheVersionBehindTheRow() throws {
@@ -114,6 +114,21 @@ struct ProbeTests {
         #expect(sound.streams.first?.isSoundOnly == true)
         let picture = try media(formats: #"{"format_id":"hd","ext":"mp4","width":1280,"height":720}"#)
         #expect(picture.qualities.map(\.name) == ["720p"])
+    }
+
+    @Test func dropsTheNumberOfASingleFilm() throws {
+        #expect(try media(JSON(text: #"{"id":"walk-1","title":"A walk (1)","extractor_key":"HTML5MediaEmbed"}"#)).title == "A walk")
+        #expect(try media(JSON(text: #"{"id":"x","title":"A walk (1)","extractor_key":"Vimeo"}"#)).title == "A walk (1)")
+    }
+
+    @Test func completesShortPictureAddresses() throws {
+        func picture(_ address: String) throws -> String? {
+            try media(JSON(text: #"{"id":"x","webpage_url":"https://example.com/films/one","thumbnail":"\#(address)"}"#)).artwork?.absoluteString
+        }
+        #expect(try picture("https://cdn.example.com/a.jpg") == "https://cdn.example.com/a.jpg")
+        #expect(try picture("/covers/a.jpg") == "https://example.com/covers/a.jpg")
+        #expect(try picture("//cdn.example.com/a.jpg") == "https://cdn.example.com/a.jpg")
+        #expect(try picture("a.jpg") == "https://example.com/films/a.jpg")
     }
 
     @Test func noticesLiveAndUpcoming() throws {

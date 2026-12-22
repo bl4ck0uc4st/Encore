@@ -5,6 +5,7 @@ struct Problem: Error, Hashable, Codable {
     enum Kind: String, Codable, CaseIterable {
         case offline, privateVideo, removed, region, age, signIn, members, live, upcoming, slowDown, refused, siteChanged
         case toolMissing, versionGone, protected, unsupported, diskFull, folder, converting, noMatch, spotify, cookies
+        case nothingFound, search
         case cancelled, unknown
     }
 
@@ -40,6 +41,8 @@ struct Problem: Error, Hashable, Codable {
         case .noMatch: return "No good match on YouTube Music. Paste a YouTube link for this song."
         case .spotify: return "Couldn't read this from Spotify. Check that the link is public, then try again."
         case .cookies: return "Encore couldn't read your browser's sign-in. For Safari, allow Full Disk Access in System Settings."
+        case .nothingFound: return "Nothing came up for these words. Check the spelling, or try fewer words."
+        case .search: return "YouTube didn't answer this search. Try again in a moment, or paste a link."
         case .cancelled: return "Stopped."
         case .unknown: return "Something went wrong with this download."
         }
@@ -47,9 +50,14 @@ struct Problem: Error, Hashable, Codable {
 
     /// Worth one more go without the parallel parts or the saved page data.
     var mayWorkPlainly: Bool { [.refused, .versionGone, .unknown, .siteChanged].contains(kind) }
+    /// yt-dlp gives up on the whole video when it can't fetch or add the picture a site names for it.
+    var mayComeFromCover: Bool { kind == .converting || details.lowercased().contains("unsupported url scheme") }
     /// Newer download tools often fix these.
     var mayNeedUpdate: Bool { kind == .siteChanged || kind == .refused }
-    var canRetry: Bool { ![.privateVideo, .removed, .region, .protected, .unsupported].contains(kind) }
+    var canRetry: Bool { ![.privateVideo, .removed, .region, .protected, .unsupported, .nothingFound].contains(kind) }
+
+    /// The big words above the message.
+    var headline: String { kind == .nothingFound ? "Nothing found" : "That didn't work" }
 
     /// Checked in order, so specific wording comes before general wording.
     private static let patterns: [(String, Kind)] = [
@@ -70,7 +78,7 @@ struct Problem: Error, Hashable, Codable {
         ("no supported javascript runtime", .toolMissing),
         ("drm protected", .protected), ("drm protection", .protected),
         ("requested format is not available", .versionGone),
-        ("http error 403", .refused), ("page needs to be reloaded", .refused),
+        ("http error 403", .refused), ("page needs to be reloaded", .refused), ("not found, unable to continue", .refused),
         ("challenge solving failed", .siteChanged), ("unable to extract", .siteChanged), ("no video formats found", .siteChanged),
         ("signature extraction failed", .siteChanged), ("only images are available", .siteChanged), ("not available on this app", .siteChanged),
         ("video unavailable", .removed), ("video is unavailable", .removed), ("video is not available", .removed),
