@@ -1,0 +1,49 @@
+name: Development check
+
+# Only for development, delete this file when Encore is finished. These Macs are free sooner than the
+# others, so this answers quickly whether a branch compiles, passes its tests and looks right on macOS 15.
+on:
+  push:
+    branches: [dev, player, phone, search, live]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  check:
+    name: Compile, test and photograph
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          sw_vers
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR=$newest/Contents/Developer swift --version
+      - name: Compile
+        run: swift build --build-tests 2>&1 | tee "$RUNNER_TEMP/compile.log" | grep -vE '^\[[0-9]+/[0-9]+\]' 
+      - name: Test
+        run: swift test --skip-build --disable-xctest
+      - name: Photograph the screens
+        if: ${{ !cancelled() }}
+        run: scripts/snapshots.sh "$RUNNER_TEMP/shots"
+      - name: Keep the pictures on a side branch
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b "screens-15-${GITHUB_REF_NAME//\//-}"
+          git config user.name "Vraj Patel"
+          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
+          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
