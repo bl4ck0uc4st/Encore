@@ -50,8 +50,9 @@ jobs:
     name: Build Encore ${{ needs.version.outputs.version }}
     needs: version
     if: needs.version.outputs.is_new == 'true'
-    runs-on: macos-15
-    timeout-minutes: 40
+    # Intel machines are free when the others are all taken, and they build for both kinds of Mac.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
