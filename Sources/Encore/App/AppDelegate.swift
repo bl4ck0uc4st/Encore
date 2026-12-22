@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Closing the window keeps downloads and the menu bar item going.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !model.queue.isBusy && !UserDefaults.standard.bool(forKey: Pref.menuBar)
+        !model.queue.isBusy && !model.phone.isOn && !UserDefaults.standard.bool(forKey: Pref.menuBar)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -134,6 +134,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func menuFocusLink(_ sender: Any?) {
         showMain()
         NotificationCenter.default.post(name: .focusLinkField, object: nil)
+    }
+    @objc func menuPhone(_ sender: Any?) {
+        showMain()
+        model.showPhone = true
     }
     @objc func menuVideo(_ sender: Any?) { showMain(.video) }
     @objc func menuAudio(_ sender: Any?) { showMain(.audio) }

@@ -55,6 +55,8 @@
 	<string>Encore saves files here because you chose this folder.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>Encore saves files here because you chose this disk.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Encore receives the links you send from your phone. It only listens while you have that switched on.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Encore saves files here because you chose this disk.</string>
 </dict>

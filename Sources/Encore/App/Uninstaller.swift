@@ -41,6 +41,7 @@ enum Uninstaller {
         defer { isRunning = false }
         model.queue.stopForQuit()
         GlobalShortcut.shared.turnOff()
+        model.phone.turnOff()
         try await Task.sleep(for: .seconds(1))
 
         let manager = FileManager.default

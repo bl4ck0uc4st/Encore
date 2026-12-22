@@ -26,6 +26,7 @@ struct RootView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dropping)
         .sheet(isPresented: $model.showSetup) { SetupSheet().environmentObject(model).environmentObject(model.tools) }
         .sheet(isPresented: $model.showUninstall) { UninstallSheet().environmentObject(model) }
+        .sheet(isPresented: $model.showPhone) { PhoneSheet().environmentObject(model).environmentObject(model.phone) }
         .confirmationDialog("You already have this.", isPresented: hasDuplicate, titleVisibility: .visible, presenting: model.duplicate) { item in
             Button("Show in Finder") { model.reveal(item) }
             Button("Download Again") { model.downloadAgain() }
@@ -102,6 +103,7 @@ struct Sidebar: View {
             Spacer().frame(height: 14)
             SidebarRow(section: .downloads)
             Spacer(minLength: 0)
+            PhoneRow().environmentObject(model.phone)
             SidebarStatus().environmentObject(model.tools)
         }
         .padding(.horizontal, 10)

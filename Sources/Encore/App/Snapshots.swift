@@ -83,6 +83,9 @@ private struct Studio {
             await photograph(window, "settings-\(page.rawValue)", page == .tools ? dark : light)
         }
         await shootSheet("uninstall", light, UninstallSheet().environmentObject(ready))
+        await shootSheet("phone", light, PhoneSheet().environmentObject(ready).environmentObject(demo.phone))
+        await shootSheet("phone-shortcut", dark, PhoneSheet(page: .shortcut).environmentObject(ready).environmentObject(demo.phone))
+        await shootSheet("phone-off", light, PhoneSheet().environmentObject(ready).environmentObject(PhoneDesk()))
     }
 
     private func shoot(_ name: String, _ appearance: NSAppearance?, _ model: AppModel, size: NSSize = NSSize(width: 1240, height: 820)) async {
@@ -214,6 +217,13 @@ private struct Demo {
          .deno: .init(received: 9_100_000, total: 39_730_351)]
     }
     var versions: [HelperKind: String] { [.ytdlp: "2026.12.12", .ffmpeg: "8.1.3-2", .deno: "2.9.9"] }
+
+    /// An address from no real network, with a made-up secret.
+    var phone: PhoneDesk {
+        let desk = PhoneDesk()
+        desk.pretend(number: "192.168.1.20", name: "Studio-Mac.local", port: 51515, secret: "k7m2xw9pq4rtd8hvc3ny6bfg5sze")
+        return desk
+    }
 
     // MARK: Downloads
 
