@@ -36,7 +36,9 @@ struct Toast: Equatable, Identifiable {
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
-    @Published var section: AppSection
+    @Published var section: AppSection {
+        didSet { if section == .video || section == .audio { desk.turn(to: section == .audio ? .songs : .videos) } }
+    }
     @Published private(set) var toast: Toast?
     @Published var showSetup = false
     @Published var showUninstall = false
@@ -122,7 +124,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func whenToolsAreReady(_ action: @escaping () -> Void) {
+    func whenToolsAreReady(_ action: @escaping () -> Void) {
         if tools.isReady || tools.phase == .installing {
             action()
         } else {

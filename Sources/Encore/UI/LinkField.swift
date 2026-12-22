@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// The paste field. Return or Paste reads the link. It's dark on the curtain, and white with a
-/// coloured button when it stands alone in the spotlight.
+/// The field for links and searches. Return opens a link or looks for words. It's dark on the
+/// curtain, and white with a coloured button when it stands alone in the spotlight.
 struct LinkField: View {
     @Binding var text: String
     var prompt: String
     /// Set for the big field on an empty stage.
     var spotlight: Gel?
+    /// The words that are on the stage already.
+    var searched: String?
     var isBusy = false
     let submit: (String) -> Void
     let paste: () -> Void
@@ -14,23 +16,23 @@ struct LinkField: View {
 
     private var isLarge: Bool { spotlight != nil }
     private var ink: Color { spotlight?.ink ?? .white }
+    private var holdsWords: Bool { if case .words = Typed(String(text.prefix(500))) { return true } else { return false } }
+
+    static func prompt(isAudio: Bool) -> String { isAudio ? "Paste a link or search for a song" : "Paste a link or search YouTube" }
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "link")
+            Image(systemName: holdsWords ? "magnifyingglass" : "link")
                 .font(.system(size: isLarge ? 15 : 13, weight: .semibold))
                 .foregroundStyle(ink.opacity(0.7))
+                .frame(width: isLarge ? 20 : 17)
             TextField("", text: $text, prompt: Text(prompt).foregroundStyle(ink.opacity(0.62)))
                 .textFieldStyle(.plain)
                 .font(.system(size: isLarge ? 17 : 14))
                 .foregroundStyle(ink)
                 .focused($isFocused)
-                .onSubmit {
-                    guard !text.isEmpty else { return }
-                    isFocused = false
-                    submit(text)
-                }
-                .accessibilityLabel("Link")
+                .onSubmit(go)
+                .accessibilityLabel("Link or search")
             if isBusy {
                 ProgressView().controlSize(.small)
             } else if !text.isEmpty {
@@ -42,12 +44,12 @@ struct LinkField: View {
                 }
                 .buttonStyle(.plain)
                 .help("Clear")
-                .accessibilityLabel("Clear the link")
+                .accessibilityLabel("Clear the field")
             }
             if let spotlight {
-                Button("Paste", action: paste).buttonStyle(FilledButton(gel: spotlight))
+                button.buttonStyle(FilledButton(gel: spotlight))
             } else {
-                Button("Paste", action: paste).buttonStyle(StageButton())
+                button.buttonStyle(StageButton())
             }
         }
         .padding(.leading, isLarge ? 20 : 14)
@@ -58,6 +60,59 @@ struct LinkField: View {
         .shadow(color: .black.opacity(isLarge ? 0.28 : 0), radius: 14, y: 6)
         .colorScheme(isLarge ? .light : .dark)
         .onReceive(NotificationCenter.default.publisher(for: .focusLinkField)) { _ in isFocused = true }
+    }
+
+    /// New words are ready to go. Otherwise the clipboard is the quickest way to something new.
+    @ViewBuilder
+    private var button: some View {
+        if holdsWords, text != searched { Button("Search", action: go) } else { Button("Paste", action: paste) }
+    }
+
+    private func go() {
+        guard Typed(text) != .nothing else { return }
+        isFocused = false
+        submit(text)
+    }
+}
+
+/// The field above whatever is on the stage. Things opened from a search have a way back next to it.
+struct StageBar: View {
+    @Binding var text: String
+    var prompt = "Paste another link"
+    var searched: String?
+    var isBusy = false
+    let submit: (String) -> Void
+    var back: (() -> Void)?
+    @EnvironmentObject private var model: AppModel
+
+    private let backWidth: CGFloat = 82
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let back {
+                Button(action: back) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold))
+                        Text("Back").font(.system(size: 13, weight: .semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(width: backWidth, height: 40)
+                    .background(Capsule().fill(Color(hex: 0x140A0F, opacity: 0.80)))
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.26)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .help("Back (Esc)")
+                .accessibilityLabel("Back")
+            }
+            LinkField(text: $text, prompt: prompt, searched: searched, isBusy: isBusy, submit: submit, paste: model.openClipboard)
+                .frame(maxWidth: 620)
+            // As wide as the button, so the field stays in the middle.
+            if back != nil { Color.clear.frame(width: backWidth, height: 1) }
+        }
+        .padding(.top, 14)
+        .padding(.horizontal, 24)
     }
 }
 
@@ -117,6 +172,8 @@ struct EmptyStage: View {
     var problem: Problem?
     let submit: (String) -> Void
     var retry: (() -> Void)?
+    /// Set when there are search results to go back to.
+    var back: (() -> Void)?
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
@@ -124,7 +181,7 @@ struct EmptyStage: View {
             let radius = min(306, space.size.height * 0.43, space.size.width * 0.45)
             ZStack {
                 VStack(spacing: 18) {
-                    Text(problem == nil ? title : "That didn't work")
+                    Text(problem?.headline ?? title)
                         .font(Theme.poster(problem == nil ? 78 : 50, .black))
                         .foregroundStyle(gel.ink)
                         .lineLimit(1)
@@ -163,6 +220,7 @@ struct EmptyStage: View {
 
     private func recovery(_ problem: Problem) -> some View {
         HStack(spacing: 8) {
+            if let back { Button("Back to the results", action: back).buttonStyle(InkButton(gel: gel)).keyboardShortcut(.cancelAction) }
             if problem.canRetry, let retry { Button("Try again", action: retry).buttonStyle(InkButton(gel: gel)) }
             if [.age, .signIn, .members, .cookies, .toolMissing].contains(problem.kind) {
                 Button("Open Settings") { SettingsWindow.shared.show() }.buttonStyle(InkButton(gel: gel))

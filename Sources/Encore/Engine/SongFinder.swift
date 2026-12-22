@@ -111,7 +111,10 @@ struct SongFinder: Sendable {
         return found.filter { seen.insert($0.id).inserted }
     }
 
-    private func search(_ query: String, _ shelf: Shelf) async throws -> [SongCandidate] {
+    /// What YouTube Music lists for words someone typed.
+    func songs(for words: String) async throws -> [SongCandidate] { try await search(words, .songs, limit: 25) }
+
+    private func search(_ query: String, _ shelf: Shelf, limit: Int = 12) async throws -> [SongCandidate] {
         try await Self.pace.wait()
         var request = URLRequest(url: URL(string: "https://music.youtube.com/youtubei/v1/search?prettyPrint=false")!)
         request.httpMethod = "POST"
@@ -127,10 +130,11 @@ struct SongFinder: Sendable {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await Web.data(request)
         guard response.statusCode == 200 else { throw Problem(.slowDown, details: "YouTube Music answered \(response.statusCode).") }
-        return Array(MusicResults.songs(in: try JSON(data: data)).prefix(12))
+        return Array(MusicResults.songs(in: try JSON(data: data)).prefix(limit))
     }
 
-    private static let day: DateFormatter = {
+    /// YouTube names its own versions after the day.
+    static let day: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
