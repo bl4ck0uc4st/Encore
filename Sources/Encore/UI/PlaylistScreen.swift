@@ -108,24 +108,23 @@ private struct EntryRow: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle(isOn: $isOn) {
-            HStack(spacing: 12) {
-                Artwork([entry.artwork])
-                    .frame(width: 64, height: 36)
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
-                    Text(entry.isAvailable ? entry.channel : "Not available").font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                if let duration = entry.duration {
-                    Text(Wording.clock(duration)).font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Theme.quiet)
-                }
+        HStack(spacing: 12) {
+            Toggle(entry.title, isOn: $isOn).toggleStyle(.checkbox).labelsHidden()
+            Artwork([entry.artwork])
+                .frame(width: 71, height: 40)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.title).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
+                Text(entry.isAvailable ? entry.channel : "Not available").font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
             }
-            .frame(height: 50)
-            .contentShape(Rectangle())
+            Spacer(minLength: 8)
+            if let duration = entry.duration {
+                Text(Wording.clock(duration)).font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Theme.quiet)
+            }
         }
-        .toggleStyle(.checkbox)
+        .frame(height: 52)
+        .contentShape(Rectangle())
+        .onTapGesture { isOn.toggle() }
         .disabled(!entry.isAvailable)
         .opacity(entry.isAvailable ? 1 : 0.5)
     }

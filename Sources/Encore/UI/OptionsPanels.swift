@@ -244,7 +244,7 @@ struct VideoOptionsPanel: View {
             PanelTitle("Save")
             Segments(options: VideoContainer.allCases.map { ($0.rawValue, $0.label) }, selection: $containerName, label: "File type")
                 .disabled(desk.gif && desk.clipOn)
-            Text(desk.gif && desk.clipOn ? "Saved as a looping GIF" : container.note)
+            Text(formatNote)
                 .font(.system(size: 12)).foregroundStyle(Theme.quiet)
             Toggle("Chapters and cover image", isOn: $extras)
             Toggle("Subtitles", isOn: $subtitles).disabled(desk.clipOn)
@@ -256,6 +256,14 @@ struct VideoOptionsPanel: View {
                 .buttonStyle(FilledButton(gel: gel, large: true))
                 .keyboardShortcut(.defaultAction)
         }
+    }
+
+    private var formatNote: String {
+        if desk.gif, desk.clipOn { return "Saved as a looping GIF" }
+        // An MP4 can hold newer kinds of video that not every app understands.
+        guard container == .mp4, let codec = pickedCodec, !codec.playsEverywhereOnMac else { return container.note }
+        if needsConversionHint { return convertForApple ? container.note : "\(codec.label), for IINA, VLC and browsers" }
+        return "\(codec.label), opens in QuickTime on this Mac"
     }
 
     private var buttonTitle: String {
