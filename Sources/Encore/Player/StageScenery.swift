@@ -169,18 +169,22 @@ struct CurtainView: View {
         }
 
         private func outline(in area: CGRect) -> Path {
-            var path = Path()
             let steps = 48
-            for isRight in [false, true] {
-                let side = isRight ? area.maxX + 2 : area.minX - 2
-                path.move(to: CGPoint(x: side, y: area.minY))
-                for step in 0...steps {
-                    let drop = Double(step) / Double(steps), reach = CGFloat(pose.edge(drop)) * area.width / 2
-                    path.addLine(to: CGPoint(x: isRight ? area.maxX - reach : area.minX + reach, y: area.minY + CGFloat(drop) * area.height))
-                }
-                path.addLine(to: CGPoint(x: side, y: area.maxY))
-                path.closeSubpath()
+            func edge(_ step: Int, isRight: Bool) -> CGPoint {
+                let drop = Double(step) / Double(steps), reach = CGFloat(pose.edge(drop)) * area.width / 2
+                return CGPoint(x: isRight ? area.maxX - reach : area.minX + reach, y: area.minY + CGFloat(drop) * area.height)
             }
+            var path = Path()
+            path.move(to: CGPoint(x: area.minX - 2, y: area.minY))
+            for step in 0...steps { path.addLine(to: edge(step, isRight: false)) }
+            path.addLine(to: CGPoint(x: area.minX - 2, y: area.maxY))
+            path.closeSubpath()
+            // This half goes round the same way as the other. Where they overlap, opposite ways would
+            // cancel each other out and leave a gap in the closed curtain.
+            path.move(to: CGPoint(x: area.maxX + 2, y: area.maxY))
+            for step in (0...steps).reversed() { path.addLine(to: edge(step, isRight: true)) }
+            path.addLine(to: CGPoint(x: area.maxX + 2, y: area.minY))
+            path.closeSubpath()
             return path
         }
     }

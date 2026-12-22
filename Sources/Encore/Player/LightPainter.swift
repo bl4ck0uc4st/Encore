@@ -18,7 +18,7 @@ extension Gel {
 @MainActor
 enum LightPainter {
     /// The light every gel shines into.
-    static let amber: UInt32 = 0xFFC98A
+    nonisolated static let amber: UInt32 = 0xFFC98A
 
     private static var beams: [UInt32: Image] = [:]
     private static var glows: [UInt32: Image] = [:]

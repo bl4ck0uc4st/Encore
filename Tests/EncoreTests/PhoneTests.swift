@@ -166,7 +166,10 @@ struct PhoneDoorTests {
 }
 
 struct PhonePictureTests {
-    private func picture(_ data: Data?) throws -> NSBitmapImageRep { try #require(NSBitmapImageRep(data: try #require(data))) }
+    private func picture(_ data: Data?) throws -> NSBitmapImageRep {
+        let data = try #require(data)
+        return try #require(NSBitmapImageRep(data: data))
+    }
 
     /// Phones round the corners themselves, so the icon has to reach all the way into them.
     @MainActor
