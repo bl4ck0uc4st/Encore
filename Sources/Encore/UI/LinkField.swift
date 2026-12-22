@@ -26,13 +26,14 @@ struct LinkField: View {
                 .font(.system(size: isLarge ? 15 : 13, weight: .semibold))
                 .foregroundStyle(ink.opacity(0.7))
                 .frame(width: isLarge ? 20 : 17)
-            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(ink.opacity(0.62)))
+            TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(size: isLarge ? 17 : 14))
                 .foregroundStyle(ink)
                 .focused($isFocused)
                 .onSubmit(go)
-                .accessibilityLabel("Link or search")
+                .accessibilityLabel(prompt)
+                .background(alignment: .leading) { if text.isEmpty { hint } }
             if isBusy {
                 ProgressView().controlSize(.small)
             } else if !text.isEmpty {
@@ -60,6 +61,16 @@ struct LinkField: View {
         .shadow(color: .black.opacity(isLarge ? 0.28 : 0), radius: 14, y: 6)
         .colorScheme(isLarge ? .light : .dark)
         .onReceive(NotificationCenter.default.publisher(for: .focusLinkField)) { _ in isFocused = true }
+    }
+
+    /// macOS picks its own colour for a field's prompt, which is too faint to read on white.
+    private var hint: some View {
+        Text(prompt)
+            .font(.system(size: isLarge ? 17 : 14))
+            .foregroundStyle((isLarge ? ink : Theme.cream).opacity(0.66))
+            .lineLimit(1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// New words are ready to go. Otherwise the clipboard is the quickest way to something new.

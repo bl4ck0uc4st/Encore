@@ -21,6 +21,8 @@ struct RootView: View {
             .background(Theme.window)
         }
         .frame(minWidth: 940, minHeight: 640)
+        // Buttons behind the stage would still answer to Return and Escape.
+        .disabled(model.stage != nil)
         .overlay {
             if let stage = model.stage {
                 StageView(stage: stage, leave: model.leaveStage)

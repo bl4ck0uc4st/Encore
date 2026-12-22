@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /// What came up for the words in the field. The curtain hangs all the way down while the light looks
@@ -9,10 +10,8 @@ struct SearchScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var desk: MediaDesk
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @FocusState private var hasKeys: Bool
 
     private var isAudio: Bool { page.kind == .songs }
-    private var picked: SearchResult? { page.results.first { $0.id == desk.picked } }
 
     var body: some View {
         GeometryReader { space in
@@ -25,6 +24,7 @@ struct SearchScreen: View {
         }
         .ignoresSafeArea(edges: .top)
         .transaction { if reduceMotion { $0.animation = nil } }
+        .onChange(of: page.isLooking) { if !page.isLooking { announce() } }
     }
 
     private var list: some View {
@@ -38,57 +38,69 @@ struct SearchScreen: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 24)
-                .focusable(interactions: .edit)
-                .focusEffectDisabled()
-                .focused($hasKeys)
-                .onKeyPress(keys: [.upArrow, .downArrow, .return], action: press)
             }
-            .onAppear {
-                if let id = desk.picked, id != page.results.first?.id { scroller.scrollTo(id, anchor: .center) }
-                DispatchQueue.main.async { takeKeys() }
-            }
+            .onAppear { if let id = desk.picked, id != page.results.first?.id { scroller.scrollTo(id, anchor: .center) } }
             .onChange(of: desk.picked) { if let id = desk.picked { scroller.scrollTo(id) } }
-            .onChange(of: page.isLooking) {
-                guard !page.isLooking, let first = page.results.first else { return }
-                scroller.scrollTo(first.id, anchor: .top)
-                DispatchQueue.main.async { takeKeys() }
-            }
+            .onChange(of: page.isLooking) { if !page.isLooking, let first = page.results.first { scroller.scrollTo(first.id, anchor: .top) } }
         }
-        .background {
-            Button("Download") { if let picked { model.download(picked, asAudio: isAudio) } }
-                .keyboardShortcut(.return, modifiers: .command)
-                .opacity(0)
-                .accessibilityHidden(true)
-        }
+        .background { KeyListener(hear: press) }
         .environmentObject(model.queue)
         .opacity(page.isLooking ? 0.35 : 1)
         .disabled(page.isLooking)
     }
 
-    // MARK: Keyboard
-
-    private func press(_ press: KeyPress) -> KeyPress.Result {
-        guard !press.modifiers.contains(.command) else { return .ignored }
-        let now = page.results.firstIndex { $0.id == desk.picked }
-        switch press.key {
-        case .upArrow: desk.picked = page.results[max(0, (now ?? 0) - 1)].id
-        case .downArrow: desk.picked = page.results[min(page.results.count - 1, (now ?? -1) + 1)].id
-        case .return:
-            guard let picked else { return .ignored }
-            model.open(picked)
-        default: return .ignored
+    /// Up and down move through the results, Return opens one and Command Return saves it.
+    private func press(_ event: NSEvent) -> Bool {
+        let held = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard !page.isLooking, model.stage == nil, held.isEmpty || held == .command else { return false }
+        let place = page.results.firstIndex { $0.id == desk.picked }
+        switch Int(event.keyCode) {
+        case kVK_UpArrow where held.isEmpty:
+            desk.picked = page.results[max(0, (place ?? 0) - 1)].id
+        case kVK_DownArrow where held.isEmpty:
+            desk.picked = page.results[min(page.results.count - 1, (place ?? -1) + 1)].id
+        case kVK_Return, kVK_ANSI_KeypadEnter:
+            guard let place, !event.isARepeat else { return false }
+            if held.isEmpty { model.open(page.results[place]) } else { model.download(page.results[place], asAudio: isAudio) }
+        default:
+            return false
         }
-        return .handled
+        return true
     }
 
-    /// The arrow keys move through new results right away, unless someone is typing again.
-    private func takeKeys() {
-        guard let window = NSApp.keyWindow, !(window.firstResponder is NSText) else { return }
-        hasKeys = true
+    private func announce() {
+        guard let window = NSApp.keyWindow, !page.results.isEmpty else { return }
         let news = Wording.count(page.results.count, isAudio ? "song" : "video") + " found"
         NSAccessibility.post(element: window, notification: .announcementRequested,
                              userInfo: [.announcement: news, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
+}
+
+/// Hears keys anywhere in the window, so nothing has to be clicked first. Text fields and sheets keep
+/// their keys to themselves.
+private struct KeyListener: NSViewRepresentable {
+    /// Says whether it had a use for the key.
+    let hear: (NSEvent) -> Bool
+
+    final class Ear: NSView {
+        var hear: ((NSEvent) -> Bool)?
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let window = self.window, event.window === window, window.attachedSheet == nil,
+                      !(window.firstResponder is NSText), self.hear?(event) == true else { return event }
+                return nil
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Ear { Ear() }
+    func updateNSView(_ ear: Ear, context: Context) { ear.hear = hear }
 }
 
 // MARK: - The stage
