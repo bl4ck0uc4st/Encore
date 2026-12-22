@@ -9,6 +9,9 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 defaults:
   run:
     shell: bash -eo pipefail {0}
@@ -16,6 +19,7 @@ defaults:
 jobs:
   build:
     name: Build and test
+    if: "!startsWith(github.ref_name, 'screens')"
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -39,10 +43,12 @@ jobs:
           system_profiler SPDisplaysDataType | head -30
           scripts/snapshots.sh "$RUNNER_TEMP/shots"
 
-      - uses: actions/upload-artifact@v4
+      - name: Keep the pictures on a side branch
         if: always()
-        with:
-          name: screens
-          path: ${{ runner.temp }}/shots
-          if-no-files-found: ignore
-          retention-days: 5
+        run: |
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b "screens-${GITHUB_REF_NAME//\//-}"
+          git config user.name "Vraj Patel"
+          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
+          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
