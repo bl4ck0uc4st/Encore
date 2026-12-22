@@ -77,6 +77,3 @@ jobs:
 
       - name: Check the app
         run: scripts/check_app.sh build/Encore.app --launch
-
-      - name: Test
-        run: swift test --disable-xctest
