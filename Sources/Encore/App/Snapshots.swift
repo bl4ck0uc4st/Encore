@@ -77,12 +77,12 @@ private struct Studio {
         await shootSheet("setup", light, SetupSheet().environmentObject(setup).environmentObject(setup.tools))
         let ready = demo.model(.video) { _ in }
         ready.tools.pretend(.ready, rows: [:], versions: demo.versions)
-        for (index, page) in SettingsWindow.Page.allCases.enumerated() {
+        for page in SettingsWindow.Page.allCases {
             let window = SettingsWindow.make(ready)
-            (window.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = index
+            (window.contentViewController as? SettingsWindow.Tabs)?.show(page)
             await photograph(window, "settings-\(page.rawValue)", page == .tools ? dark : light)
         }
-        await shootSheet("uninstall", light, UninstallSheet().environmentObject(ready))
+        await shootSheet("uninstall", light, UninstallSheet(example: demo.leaving).environmentObject(ready))
         await shootSheet("phone", light, PhoneSheet().environmentObject(ready).environmentObject(demo.phone))
         await shootSheet("phone-shortcut", dark, PhoneSheet(page: .shortcut).environmentObject(ready).environmentObject(demo.phone))
         await shootSheet("phone-off", light, PhoneSheet().environmentObject(ready).environmentObject(PhoneDesk()))
@@ -215,6 +215,13 @@ private struct Demo {
     var toolRows: [HelperKind: HelperTools.Row] {
         [.ytdlp: .init(received: 55_660_414, total: 55_660_414, isDone: true), .ffmpeg: .init(received: 20_400_000, total: 32_904_768),
          .deno: .init(received: 9_100_000, total: 39_730_351)]
+    }
+    var leaving: [Uninstaller.Part] {
+        [.init(kind: .app, title: "Encore", detail: "Moves to the Trash", bytes: 8_400_000),
+         .init(kind: .tools, title: "Download tools", detail: "yt-dlp, FFmpeg and Deno", bytes: 334_000_000),
+         .init(kind: .library, title: "History, covers and unfinished downloads", detail: "Encore's own notes, not your files", bytes: 6_100_000),
+         .init(kind: .settings, title: "Settings", detail: "Folders, formats and shortcuts", bytes: 0),
+         .init(kind: .downloads, title: "Videos and songs you saved", detail: "58 files", bytes: 4_720_000_000, isOptional: true)]
     }
     var versions: [HelperKind: String] { [.ytdlp: "2026.12.12", .ffmpeg: "8.1.3-2", .deno: "2.9.9"] }
 

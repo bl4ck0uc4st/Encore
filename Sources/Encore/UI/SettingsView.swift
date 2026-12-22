@@ -18,6 +18,7 @@ final class SettingsWindow {
             case .about: return "info.circle"
             }
         }
+        var size: NSSize { NSSize(width: 580, height: self == .tools ? 430 : 520) }
     }
 
     private var window: NSWindow?
@@ -25,19 +26,19 @@ final class SettingsWindow {
     func show(_ page: Page? = nil) {
         let window = window ?? Self.make(.shared)
         self.window = window
-        if let page, let tabs = window.contentViewController as? NSTabViewController, let index = Page.allCases.firstIndex(of: page) {
-            tabs.selectedTabViewItemIndex = index
-        }
+        if let page, let tabs = window.contentViewController as? Tabs { tabs.show(page) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
 
     static func make(_ model: AppModel) -> NSWindow {
-        let tabs = NSTabViewController()
+        let tabs = Tabs()
         tabs.tabStyle = .toolbar
         for page in Page.allCases {
             let view = SettingsPage(page: page).environmentObject(model).environmentObject(model.tools)
             let controller = NSHostingController(rootView: view)
+            controller.sizingOptions = []
+            controller.preferredContentSize = page.size
             controller.title = page.title
             let item = NSTabViewItem(viewController: controller)
             item.label = page.title
@@ -49,8 +50,30 @@ final class SettingsWindow {
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
+        tabs.fit()
         window.center()
         return window
+    }
+
+    /// The window takes the size of the page it shows and keeps its top edge in place.
+    final class Tabs: NSTabViewController {
+        func show(_ page: Page) {
+            if let index = Page.allCases.firstIndex(of: page) { selectedTabViewItemIndex = index }
+            fit()
+        }
+
+        override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+            super.tabView(tabView, didSelect: tabViewItem)
+            fit()
+        }
+
+        func fit() {
+            guard let window = view.window, tabViewItems.indices.contains(selectedTabViewItemIndex),
+                  let size = tabViewItems[selectedTabViewItemIndex].viewController?.preferredContentSize, size.width > 0 else { return }
+            var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+            frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+            window.setFrame(frame, display: true, animate: window.isVisible)
+        }
     }
 }
 
@@ -66,7 +89,7 @@ private struct SettingsPage: View {
             case .about: AboutSettings()
             }
         }
-        .frame(width: 580, height: page == .tools ? 430 : 520)
+        .frame(width: page.size.width, height: page.size.height)
     }
 }
 
