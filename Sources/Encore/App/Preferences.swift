@@ -28,6 +28,10 @@ enum Pref {
     static let lastSection = "lastSection"
     static let lastToolCheck = "lastToolCheck"
     static let sawSetup = "sawSetup"
+    static let phone = "sendFromPhone"
+    static let phoneSecret = "phoneSecret"
+    static let phonePort = "phonePort"
+    static let phoneByName = "phoneAddressByName"
 
     static func registerDefaults(_ defaults: UserDefaults = .standard) {
         defaults.register(defaults: [

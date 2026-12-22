@@ -61,6 +61,7 @@ enum MainMenu {
         let menu = NSMenu()
         menu.addItem(item("Type a Link", #selector(AppDelegate.menuFocusLink(_:)), "l", target: target))
         menu.addItem(item("Open Copied Link", #selector(AppDelegate.menuPasteLink(_:)), "v", [.command, .shift], target: target))
+        menu.addItem(item("Send from Your Phone…", #selector(AppDelegate.menuPhone(_:)), target: target))
         menu.addItem(.separator())
         menu.addItem(item("Show Videos Folder", #selector(AppDelegate.menuVideoFolder(_:)), "o", target: target))
         menu.addItem(item("Show Music Folder", #selector(AppDelegate.menuMusicFolder(_:)), "o", [.command, .shift], target: target))

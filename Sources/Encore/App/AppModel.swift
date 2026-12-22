@@ -42,6 +42,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var toast: Toast?
     @Published var showSetup = false
     @Published var showUninstall = false
+    @Published var showPhone = false
     /// A supported link sitting on the clipboard, offered but never opened by itself.
     @Published private(set) var clipboardOffer: ClipboardOffer?
     @Published var duplicate: HistoryItem?
@@ -53,6 +54,7 @@ final class AppModel: ObservableObject {
     let queue: DownloadQueue
     let desk: MediaDesk
     let spotify: SpotifyDesk
+    let phone = PhoneDesk()
 
     private var toastTimer: Task<Void, Never>?
     private var seenClipboard = -1
@@ -70,6 +72,7 @@ final class AppModel: ObservableObject {
         section = last == .downloads ? .video : last
         queue.onFinish = { [weak self] item in self?.finished(item) }
         queue.onIdle = { [weak self] saved, failed in self?.idle(saved: saved, failed: failed) }
+        phone.attach(self)
     }
 
     func start() {
@@ -81,6 +84,7 @@ final class AppModel: ObservableObject {
         } else {
             tools.updateIfDue()
         }
+        phone.startIfWanted()
     }
 
     // MARK: Opening links
@@ -196,7 +200,7 @@ final class AppModel: ObservableObject {
         download(requests, confirmed: true)
     }
 
-    private func earlierDownload(of request: DownloadRequest) -> HistoryItem? {
+    func earlierDownload(of request: DownloadRequest) -> HistoryItem? {
         history.earlier(page: request.page, kind: request.isVideo ? .video : (request.isSong ? .song : .audio), summary: request.summary)
     }
 
