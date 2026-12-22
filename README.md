@@ -1,0 +1,200 @@
+<p align="center">
+  <img src="docs/images/hero.jpg" alt="Encore's window on a theatre stage. A video stands in the spotlight, with every quality listed below it.">
+</p>
+
+<h1 align="center">Encore</h1>
+
+<p align="center">
+  <strong>Save YouTube videos in any quality, keep just the sound,<br>or turn a Spotify playlist into tagged songs.</strong><br>
+  One native Mac app. Free, with no ads and no account.
+</p>
+
+<p align="center">
+  <a href="https://github.com/bl4ck0uc4st/Encore/releases/latest/download/Encore.dmg"><img src="docs/images/download.png" width="264" alt="Download for Mac"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bl4ck0uc4st/Encore/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/bl4ck0uc4st/Encore?color=B11A3E&label=version"></a>
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14_or_later-36040F?logo=apple&logoColor=white">
+  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Mac-Apple_silicon_and_Intel-7D0E2A">
+  <a href="https://github.com/bl4ck0uc4st/Encore/actions/workflows/build.yml"><img alt="Build" src="https://github.com/bl4ck0uc4st/Encore/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-E25A48"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a>&nbsp;&nbsp;&nbsp;
+  <a href="#your-first-download">First download</a>&nbsp;&nbsp;&nbsp;
+  <a href="#every-format">Formats</a>&nbsp;&nbsp;&nbsp;
+  <a href="#shortcuts">Shortcuts</a>&nbsp;&nbsp;&nbsp;
+  <a href="#when-something-goes-wrong">Help</a>&nbsp;&nbsp;&nbsp;
+  <a href="docs/USER_GUIDE.md">Full guide</a>
+</p>
+
+## What it does
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/video.png" alt="The Video screen with qualities from 4K to 144p and a bar for each file size">
+      <h3>Every version YouTube has</h3>
+      From 8K down to 144p, as MP4, MKV or WebM. Each row shows how big the file will be, so you see what a step up costs before you take it. Want a certain codec? Tick <b>Show every version</b>.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/audio.png" alt="The Audio screen with eight formats, from M4A to ringtone">
+      <h3>Just the sound</h3>
+      M4A, MP3, Opus, FLAC, ALAC, WAV or OGG, with the cover and details filled in. A full album in one video becomes one song per chapter. Pick 30 seconds and it's a ringtone.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/spotify.png" alt="A Spotify playlist where each song shows whether it was matched">
+      <h3>Spotify playlists</h3>
+      Paste a song, album or playlist. Encore finds each song on YouTube Music, shows you the match, and saves it with title, artist, album and cover.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/downloads.png" alt="Downloads whose pictures light up from left to right">
+      <h3>Pictures that light up</h3>
+      There's no progress bar. The artwork itself goes from dark to lit as the file comes in, several parts at a time, so downloads run as fast as your connection allows.
+    </td>
+  </tr>
+</table>
+
+### Then the curtain opens
+
+<img src="docs/images/stage.png" alt="A song on stage: its cover stands in coloured stage lights above the running order of the playlist">
+
+Press play on anything you saved. The curtain opens, the stage lights move with the bass and the beat, and when the last song ends it closes and asks for an encore. Films get a darker house and a screen, and their colours fall on the curtains beside it.
+
+### Small things that save time
+
+- **Search without a browser.** Type a few words instead of a link and pick from the results.
+- **Send links from your phone.** Scan a code once, then paste links on your phone and watch them download on your Mac.
+- **One shortcut, anywhere.** Copy a link in any app and press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd>. Encore saves it with your usual quality.
+- **Clips and GIFs.** Drag two handles to keep only a part, or turn up to 30 seconds into a GIF.
+- **No sponsors.** Leave out sponsor segments, using the open SponsorBlock database.
+- **Straight into Apple Music.** Finished playlists can arrive there as playlists.
+- **Picks up where it stopped.** Pause, quit or lose the connection. The rest is still there next time.
+- **Looks after itself.** When YouTube changes something, Encore fetches newer download tools and tries again.
+
+## Install
+
+You need **macOS 14 Sonoma or later**, on Apple silicon or Intel.
+
+1. **[Download Encore.dmg](https://github.com/bl4ck0uc4st/Encore/releases/latest/download/Encore.dmg)**, open it and drag **Encore** onto **Applications**.
+
+   <img src="docs/images/disk-image.png" width="560" alt="The disk image window with an arrow from Encore to Applications">
+
+2. **Open Encore once.** macOS says it couldn't check the app, because Encore isn't registered with Apple's paid developer program. Click **Done**.
+3. **Allow it.** Open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to Encore. You only do this once.
+4. **Get the tools.** On the first start, Encore downloads three free programs it works with, about 130 MB. No password needed.
+
+<details>
+<summary><strong>Prefer to build it yourself?</strong> Then macOS doesn't ask.</summary>
+
+You need the Command Line Tools 16 or later. The full Xcode app isn't necessary.
+
+```bash
+xcode-select --install
+```
+
+```bash
+git clone https://github.com/bl4ck0uc4st/Encore.git
+cd Encore
+./build.sh --install
+```
+
+That builds Encore, copies it to Applications and opens it. To make your own disk image, run `./build.sh --dmg`.
+
+</details>
+
+## Your first download
+
+1. Copy the address of a YouTube video.
+2. Open Encore and press <kbd>⌘</kbd> <kbd>V</kbd>. You can also drop a link anywhere in the window, or type words to search.
+3. Pick a quality in **Video** or a format in **Audio**.
+4. Press <kbd>Return</kbd>. The file lands in **Movies / Encore** or **Music / Encore**, and you can change both folders.
+
+## Every format
+
+| Video | What it's good for |
+| --- | --- |
+| **MP4** | Opens in every Mac app up to 1080p. For 1440p and above, YouTube only has newer codecs, so Encore can convert them for QuickTime and Photos. |
+| **MKV** | Keeps the best picture and sound exactly as YouTube stores them. |
+| **WebM** | For browsers and web pages. |
+| **GIF** | Up to 30 seconds of a video, without sound. |
+
+| Audio | What it's good for |
+| --- | --- |
+| **M4A** | The original sound, not converted. Works in Apple Music. The best choice for most people. |
+| **MP3** | Plays on anything. 128, 192, 256 or 320 kbit/s. |
+| **Opus** | YouTube's other original. Small and good, but not for Apple Music. |
+| **FLAC, ALAC, WAV** | For editing or for players that insist. Bigger files, the same sound. |
+| **OGG** | For games and Linux. |
+| **Ringtone** | Up to 40 seconds with a soft start and end, ready for your iPhone. |
+
+YouTube's sound is already compressed. A bigger file never sounds better than M4A, and Encore says so where you choose.
+
+## Shortcuts
+
+| Keys | What happens |
+| --- | --- |
+| <kbd>⌘</kbd> <kbd>V</kbd> | Open the copied link |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd> | Download the copied link from any app |
+| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>4</kbd> | Video, Audio, Spotify, Downloads |
+| <kbd>⌘</kbd> <kbd>L</kbd> | Type a link or search |
+| <kbd>Return</kbd> | Download |
+| <kbd>⌘</kbd> <kbd>.</kbd> | Pause or resume everything |
+| <kbd>Space</kbd> | Play or pause on the stage |
+| <kbd>←</kbd> <kbd>→</kbd> | Skip 5 seconds on the stage, or change song with <kbd>⌘</kbd> |
+| <kbd>Esc</kbd> | Leave the stage |
+
+## How the Spotify part works
+
+Encore doesn't take any sound from Spotify. It reads the public page of a song, album or playlist for titles, artists, lengths and covers, looks for the same recording on YouTube Music, and saves that. You see every match before you download, can pick another one, or paste a YouTube link yourself. Private playlists can't be read.
+
+Spotify's public pages list the first 100 songs of a playlist. For a longer one, select all songs in the Spotify app, press <kbd>⌘</kbd> <kbd>C</kbd> and paste them into Encore.
+
+## Privacy
+
+Encore has no account, no analytics and no server of its own. It talks to YouTube, YouTube Music and Spotify's public pages when you open a link, to SponsorBlock when you ask it to leave out sponsors, and to GitHub for its tools. Your history, covers and settings stay on your Mac.
+
+## Update or uninstall
+
+**Update:** download the new disk image and drag Encore onto Applications again, or run `git pull && ./build.sh --install` if you built it yourself. Your settings and history stay. The download tools update themselves.
+
+**Uninstall:** choose **Encore → Uninstall Encore…** in the menu bar. It lists what goes, with sizes: the app, its tools, history and settings. Your videos and songs stay unless you tick them.
+
+<img src="docs/images/uninstall.png" width="430" alt="The uninstall window lists the app, tools, history and settings, with saved files left unticked">
+
+## When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| **YouTube wants proof you're a person** | Wait a while, or turn on your browser's sign-in under **Settings → Downloads**. |
+| **This one only plays when you're signed in** | The same setting helps with age limits and channel memberships. Safari also needs Full Disk Access for Encore. |
+| **YouTube changed something** | Encore updates its tools and tries again by itself. If that doesn't help, try the next day. |
+| **QuickTime can't open a 4K video** | Tick **Convert it for QuickTime and Photos** before you download, or open the file in IINA or VLC. |
+| **A song didn't match** | Click **Paste link** or **Check match** next to it and choose the right one. |
+
+Still stuck? Click **Copy details** next to the message and [open an issue](https://github.com/bl4ck0uc4st/Encore/issues/new/choose).
+
+## For developers
+
+Encore is a Swift package without outside code: AppKit and SwiftUI for the window, and yt-dlp, FFmpeg and Deno as separate programs. Open `Package.swift` in Xcode, or run:
+
+```bash
+swift test --disable-xctest
+./build.sh
+```
+
+[How it works](docs/HOW_IT_WORKS.md) explains the parts and why they are the way they are. The [changelog](CHANGELOG.md) lists what's new.
+
+## Credits
+
+Encore stands on the work of [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) in the build by [Jellyfin](https://github.com/jellyfin/jellyfin-ffmpeg), [Deno](https://deno.com) and [SponsorBlock](https://sponsor.ajay.app). They are free software with their own licenses, and Encore downloads them from their makers. The lettering in the pictures is [Archivo](https://github.com/Omnibus-Type/Archivo).
+
+Encore isn't connected with YouTube, Google, Spotify or Apple. Only download what you made yourself, what its license allows, or what you have permission to keep, and support the artists you like.
+
+---
+
+<p align="center">Made by <a href="https://github.com/bl4ck0uc4st"><strong>Vraj Patel</strong></a> · <a href="LICENSE">MIT license</a></p>

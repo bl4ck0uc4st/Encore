@@ -44,6 +44,7 @@ private enum Display {
         CGConfigureDisplayWithDisplayMode(configuration, main, best, nil)
         let result = CGCompleteDisplayConfiguration(configuration, .forSession)
         print("USING \(best.width)x\(best.height) pixels \(best.pixelWidth)x\(best.pixelHeight) \(result == .success ? "ok" : "failed")")
+        for screen in NSScreen.screens { print("USING screen \(Int(screen.frame.width))x\(Int(screen.frame.height)) at \(screen.backingScaleFactor)x") }
         fflush(stdout)
     }
 }
@@ -59,6 +60,10 @@ private struct Studio {
         await shoot("audio", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) })
         await shoot("spotify", dark, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
         await shoot("downloads", dark, demo.model(.downloads) { _ in })
+        await shoot("stage", dark, demo.model(.downloads) { $0.stage = demo.concert(.show) })
+        await shoot("stage-encore", dark, demo.model(.downloads) { $0.stage = demo.single(.after) })
+        await shoot("stage-song", dark, demo.model(.downloads) { $0.stage = demo.single(.show) })
+        await shoot("stage-film", dark, demo.model(.downloads) { $0.stage = demo.cinema })
         await shoot("start", dark, demo.model(.video) { _ in })
         await shoot("start-light", light, demo.model(.spotify) { _ in })
         await shoot("video-light", light, demo.model(.video) { $0.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: 2160) })
@@ -71,6 +76,38 @@ private struct Studio {
         })
         UserDefaults.standard.removeObject(forKey: Pref.showVersions)
         await shoot("playlist", light, demo.model(.video) { $0.desk.show(.list(demo.videos), text: "youtube.com/playlist?list=weekend-builds") })
+        await shoot("search", dark, demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) })
+        await shoot("search-songs", light, demo.model(.audio) { $0.desk.show(.search(demo.lanternSongs), text: demo.lanternSongs.words) })
+        await KeyCheck.run(demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) }, demo.aurora, demo.single(.show))
+        await shoot("tmp-looking", dark, demo.model(.video) { $0.desk.show(.search(SearchPage(words: "how to tie a bowline", kind: .videos)), text: "how to tie a bowline") })
+        await shoot("tmp-again", light, demo.model(.audio) {
+            var page = demo.lanternSongs
+            page.words = "paper boats"
+            page.phase = .looking(isSlow: false)
+            $0.desk.show(.search(page), text: page.words)
+        })
+        await shoot("tmp-nothing", dark, demo.model(.audio) {
+            $0.desk.show(.search(demo.lanternSongs), text: "lanterns")
+            $0.desk.show(.search(SearchPage(words: "lantrens", kind: .songs, phase: .failed(Problem(.nothingFound)))), text: "lantrens")
+        })
+        await shoot("tmp-broken", light, demo.model(.video) {
+            $0.desk.show(.search(SearchPage(words: "night skies", kind: .videos, phase: .failed(Problem(.search, details: "No answer after 45 seconds.")))), text: "night skies")
+        })
+        await shoot("tmp-reading", dark, demo.model(.video) {
+            $0.desk.show(.search(demo.nightSkies), text: "night skies")
+            $0.desk.show(.reading(MediaDesk.Preview(link: .playlist(id: "x"), title: demo.aurora.title, channel: demo.aurora.channel, artwork: demo.aurora.artwork)), text: "https://www.youtube.com/watch?v=aurora")
+        })
+        await shoot("tmp-opened", dark, demo.model(.video) {
+            $0.desk.show(.search(demo.nightSkies), text: "night skies")
+            $0.desk.show(.ready(demo.aurora), text: "https://www.youtube.com/watch?v=aurora", quality: 1080)
+        })
+        await shoot("tmp-narrow", light, demo.model(.video) {
+            var page = demo.nightSkies
+            page.words = "night skies over the desert, filmed from a hot-air balloon at first light"
+            page.results[0].title = "Camping under the Milky Way, four nights in the dunes with one small tent, a stove and far too many blankets"
+            $0.desk.show(.search(page), text: page.words)
+            $0.desk.picked = "night2"
+        }, size: NSSize(width: 940, height: 640))
         await shoot("problem", dark, demo.model(.video) { $0.desk.show(.failed(Problem(.privateVideo, details: "ERROR: Private video")), text: "youtube.com/watch?v=private") })
         let setup = demo.model(.video) { _ in }
         setup.tools.pretend(.installing, rows: demo.toolRows, versions: [:])
@@ -83,6 +120,9 @@ private struct Studio {
             await photograph(window, "settings-\(page.rawValue)", page == .tools ? dark : light)
         }
         await shootSheet("uninstall", light, UninstallSheet(example: demo.leaving).environmentObject(ready))
+        await shootSheet("phone", light, PhoneSheet().environmentObject(ready).environmentObject(demo.phone))
+        await shootSheet("phone-shortcut", dark, PhoneSheet(page: .shortcut).environmentObject(ready).environmentObject(demo.phone))
+        await shootSheet("phone-off", light, PhoneSheet().environmentObject(ready).environmentObject(PhoneDesk()))
     }
 
     private func shoot(_ name: String, _ appearance: NSAppearance?, _ model: AppModel, size: NSSize = NSSize(width: 1240, height: 820)) async {
@@ -102,7 +142,11 @@ private struct Studio {
     private func photograph(_ window: NSWindow, _ name: String, _ appearance: NSAppearance?) async {
         window.appearance = appearance
         window.isReleasedWhenClosed = false
-        window.center()
+        // On a Retina screen if there is one, because its pictures are twice as sharp.
+        if let screen = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor }) {
+            let room = screen.visibleFrame
+            window.setFrameOrigin(NSPoint(x: room.midX - window.frame.width / 2, y: max(room.minY, room.midY - window.frame.height / 2)))
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         window.makeFirstResponder(nil)
@@ -201,12 +245,73 @@ private struct Demo {
         return result
     }
 
+    // MARK: The stage
+
+    private func item(_ kind: HistoryItem.Kind, _ title: String, _ subtitle: String, _ summary: String) -> HistoryItem {
+        HistoryItem(id: UUID(), kind: kind, title: title, subtitle: subtitle, summary: summary, files: [], folder: "", bytes: 0, date: Date())
+    }
+
+    private var beat: LightBoard { LightBoard(frozen: LightCue(low: 0.82, mid: 0.66, high: 0.7, turn: 0.9, time: 3.42, power: 1)) }
+
+    func concert(_ scene: StageModel.Scene) -> StageModel {
+        let pieces = songs.enumerated().map { index, song in
+            StagePiece(id: index, file: URL(filePath: "/demo/\(index).m4a"), title: song.0, artist: song.1, duration: song.2)
+        }
+        let stage = StageModel(item(.collection, "Late Drive Home", "Spotify", "12 songs"), list: SetList(pieces, startingAt: 2), board: beat)
+        let covers = Dictionary(uniqueKeysWithValues: songs.enumerated().compactMap { index, song in NSImage(contentsOf: cover(song.3)).map { (index, $0) } })
+        stage.pretend(scene, covers: covers, position: 97)
+        return stage
+    }
+
+    func single(_ scene: StageModel.Scene) -> StageModel {
+        let piece = StagePiece(id: 0, file: URL(filePath: "/demo/lanterns.m4a"), title: "Paper Lanterns", artist: "Mara Quill", duration: 272)
+        let stage = StageModel(item(.audio, "Paper Lanterns", "Mara Quill", "M4A audio"), list: SetList([piece]), board: beat)
+        stage.pretend(scene, covers: NSImage(contentsOf: cover(2)).map { [0: $0] } ?? [:], position: 141)
+        return stage
+    }
+
+    var cinema: StageModel {
+        let piece = StagePiece(id: 0, file: URL(filePath: "/demo/aurora.mp4"), title: "Northern lights over Jasper, filmed in one night", artist: "Slow Light Films", duration: 768)
+        let stage = StageModel(item(.video, piece.title, piece.artist, "4K video"), list: SetList([piece]))
+        stage.pretend(.show, covers: NSImage(contentsOf: video(1)).map { [0: $0] } ?? [:], position: 304)
+        return stage
+    }
+
     var videos: PlaylistInfo {
         let titles = [("How a film projector works", 5, 612.0), ("Building a balloon from tissue paper", 4, 845), ("A night walk in the rain", 2, 1920),
                       ("The lighthouse keeper's morning", 3, 540), ("Camping under the Milky Way", 6, 1284), ("Northern lights over Jasper", 1, 768)]
         return PlaylistInfo(id: "demo", page: URL(string: "https://www.youtube.com/playlist?list=demo")!, title: "Weekend watching", channel: "Slow Light Films",
                             entries: titles.enumerated().map { PlaylistEntry(id: "v\($0.offset)", page: URL(string: "https://www.youtube.com/watch?v=v\($0.offset)")!, title: $0.element.0,
                                                                              channel: "Slow Light Films", duration: $0.element.2, artwork: video($0.element.1)) })
+    }
+
+    var nightSkies: SearchPage {
+        let finds: [(String, String, Double, Double, String, Int)] = [
+            ("Camping under the Milky Way, four nights in the dunes", "Slow Light Films", 1284, 1_240_000, "3 years ago", 6),
+            ("Northern lights over Jasper, filmed in one night", "Slow Light Films", 768, 846_000, "8 months ago", 1),
+            ("Last light at the lighthouse, first stars over the sea", "Harbour Club", 3723, 97_400, "2 years ago", 3),
+            ("Floating home before dark, a balloon diary", "Tin Kettle Travel", 845, 34_100, "5 months ago", 4),
+            ("Night walk in the rain, one hour, no talking", "Owl Hour Walks", 3612, 2_430_000, "4 years ago", 2),
+            ("Showing the night sky with a hand-cranked projector", "Bench Notes", 612, 8_150, "3 weeks ago", 5),
+        ]
+        let results = finds.enumerated().map { index, find in
+            SearchResult(id: "night\(index)", title: find.0, channel: find.1, duration: find.2, views: find.3, age: find.4, artwork: video(find.5))
+        }
+        return SearchPage(words: "night skies", kind: .videos, results: results, phase: .found)
+    }
+
+    var lanternSongs: SearchPage {
+        let finds: [(String, String, String, Double, Int)] = [
+            ("Paper Lanterns", "Mara Quill", "Garden Tapes", 272, 2), ("Lanterns over the Harbour", "The Night Ferry", "Last Boat Home", 224, 4),
+            ("A Lantern on the Fourth Floor", "Polar Radio", "Small Windows", 236, 11), ("Count the Lanterns", "Owen & the Atlas", "Ring Road Songs", 241, 1),
+            ("Lantern Moon", "June Harrow", "Slow Weather", 263, 6), ("Neon Lantern Stairs", "Static Meadow", "Stairwell Tapes", 218, 8),
+            ("Lanterns at Low Water", "The Night Ferry", "Last Boat Home", 189, 9), ("Put Out the Lantern", "Polar Radio", "Small Windows", 205, 3),
+            ("Leaf and Lantern", "Mara Quill", "Garden Tapes", 198, 5), ("Lantern Feathers", "June Harrow", "Slow Weather", 254, 10),
+        ]
+        let results = finds.enumerated().map { index, find in
+            SearchResult(id: "song\(index)", title: find.0, channel: find.1, duration: find.3, album: find.2, isSong: true, artwork: cover(find.4))
+        }
+        return SearchPage(words: "lanterns", kind: .songs, results: results, phase: .found)
     }
 
     var toolRows: [HelperKind: HelperTools.Row] {
@@ -221,6 +326,17 @@ private struct Demo {
          .init(kind: .downloads, title: "Videos and songs you saved", detail: "58 files", bytes: 4_720_000_000, isOptional: true)]
     }
     var versions: [HelperKind: String] { [.ytdlp: "2026.12.12", .ffmpeg: "8.1.3-2", .deno: "2.9.9"] }
+
+    var phone: PhoneDesk {
+        let desk = PhoneDesk()
+        connect(desk)
+        return desk
+    }
+
+    /// An address from no real network, with a made-up secret.
+    private func connect(_ desk: PhoneDesk) {
+        desk.pretend(number: "192.168.1.20", name: "Studio-Mac.local", port: 51515, secret: "k7m2xw9pq4rtd8hvc3ny6bfg5sze")
+    }
 
     // MARK: Downloads
 
@@ -272,6 +388,7 @@ private struct Demo {
         tools.pretend(.ready, rows: [:], versions: versions)
         let model = AppModel(tools: tools, history: HistoryStore(items: isDownloads ? saved : []), pretending: items)
         model.section = section
+        if isDownloads { connect(model.phone) }
         prepare(model)
         return model
     }

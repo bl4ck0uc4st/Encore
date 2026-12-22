@@ -29,6 +29,8 @@ struct Toast: Equatable, Identifiable {
     var symbol = "checkmark.circle.fill"
     var isProblem = false
     var file: URL?
+    /// Something that can go straight onto the stage.
+    var item: HistoryItem?
 }
 
 /// Ties the screens, the queue and the Mac together.
@@ -36,19 +38,25 @@ struct Toast: Equatable, Identifiable {
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
-    @Published var section: AppSection
+    @Published var section: AppSection {
+        didSet { if section == .video || section == .audio { desk.turn(to: section == .audio ? .songs : .videos) } }
+    }
     @Published private(set) var toast: Toast?
     @Published var showSetup = false
     @Published var showUninstall = false
+    @Published var showPhone = false
     /// A supported link sitting on the clipboard, offered but never opened by itself.
     @Published private(set) var clipboardOffer: ClipboardOffer?
     @Published var duplicate: HistoryItem?
+    /// What's playing, if anything. It covers the whole window.
+    @Published var stage: StageModel?
 
     let tools: HelperTools
     let history: HistoryStore
     let queue: DownloadQueue
     let desk: MediaDesk
     let spotify: SpotifyDesk
+    let phone = PhoneDesk()
 
     private var toastTimer: Task<Void, Never>?
     private var seenClipboard = -1
@@ -66,6 +74,7 @@ final class AppModel: ObservableObject {
         section = last == .downloads ? .video : last
         queue.onFinish = { [weak self] item in self?.finished(item) }
         queue.onIdle = { [weak self] saved, failed in self?.idle(saved: saved, failed: failed) }
+        phone.attach(self)
     }
 
     func start() {
@@ -77,6 +86,7 @@ final class AppModel: ObservableObject {
         } else {
             tools.updateIfDue()
         }
+        phone.startIfWanted()
     }
 
     // MARK: Opening links
@@ -90,6 +100,7 @@ final class AppModel: ObservableObject {
             return false
         }
         clipboardOffer = nil
+        leaveStage()
         let songs = links.filter(\.isSpotify)
         whenToolsAreReady { [self] in
             if first.isSpotify {
@@ -122,7 +133,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func whenToolsAreReady(_ action: @escaping () -> Void) {
+    func whenToolsAreReady(_ action: @escaping () -> Void) {
         if tools.isReady || tools.phase == .installing {
             action()
         } else {
@@ -191,13 +202,13 @@ final class AppModel: ObservableObject {
         download(requests, confirmed: true)
     }
 
-    private func earlierDownload(of request: DownloadRequest) -> HistoryItem? {
+    func earlierDownload(of request: DownloadRequest) -> HistoryItem? {
         history.earlier(page: request.page, kind: request.isVideo ? .video : (request.isSong ? .song : .audio), summary: request.summary)
     }
 
     private func finished(_ item: HistoryItem) {
         let folder = item.kind == .collection
-        show(Toast(text: folder ? "\(item.title) is ready" : "Saved \(item.title)", file: item.firstFile))
+        show(Toast(text: folder ? "\(item.title) is ready" : "Saved \(item.title)", file: item.firstFile, item: StageModel.canShow(item) ? item : nil))
         if UserDefaults.standard.bool(forKey: Pref.addToMusic), item.kind != .video, AppleMusic.canAdd(item) {
             Task { await sendToAppleMusic(item, quietly: true) }
         }
@@ -241,7 +252,21 @@ final class AppModel: ObservableObject {
             show(Toast(text: "That file was moved or deleted.", symbol: "questionmark.folder", isProblem: true))
             return
         }
-        NSWorkspace.shared.open(file)
+        // Formats macOS can't play by itself open in whatever app the person uses for them.
+        guard StageModel.canShow(item) else {
+            NSWorkspace.shared.open(file)
+            return
+        }
+        self.stage?.leave()
+        let next = StageModel(item)
+        withAnimation(.easeOut(duration: 0.35)) { stage = next }
+        next.begin()
+    }
+
+    func leaveStage() {
+        guard stage != nil else { return }
+        stage?.leave()
+        withAnimation(.easeOut(duration: 0.3)) { stage = nil }
     }
 
     func reveal(_ item: HistoryItem) {

@@ -72,9 +72,10 @@ jobs:
       - name: Prepare the files
         run: |
           mkdir release
-          mv build/Encore.dmg "release/Encore-$VERSION.dmg"
+          # The name stays the same in every version, so the README can link to the newest one.
+          mv build/Encore.dmg release/Encore.dmg
           cd release
-          shasum -a 256 "Encore-$VERSION.dmg" | tee "Encore-$VERSION.dmg.sha256"
+          shasum -a 256 Encore.dmg | tee Encore.dmg.sha256
           ../scripts/release_notes.sh "$VERSION" > ../notes.md
           mv ../notes.md notes.md
           cat notes.md
@@ -103,12 +104,12 @@ jobs:
           path: release
 
       - name: Check the download
-        run: cd release && sha256sum --check "Encore-$VERSION.dmg.sha256"
+        run: cd release && sha256sum --check Encore.dmg.sha256
 
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" "release/Encore-$VERSION.dmg" "release/Encore-$VERSION.dmg.sha256" \
+          gh release create "v$VERSION" release/Encore.dmg release/Encore.dmg.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Encore $VERSION" --notes-file release/notes.md

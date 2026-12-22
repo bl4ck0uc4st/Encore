@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Closing the window keeps downloads and the menu bar item going.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !model.queue.isBusy && !UserDefaults.standard.bool(forKey: Pref.menuBar)
+        !model.queue.isBusy && !model.phone.isOn && !UserDefaults.standard.bool(forKey: Pref.menuBar)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -88,7 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: The window
 
     func showMain(_ section: AppSection? = nil) {
-        if let section { model.section = section }
+        if let section {
+            model.leaveStage()
+            model.section = section
+        }
         let window = window ?? makeWindow()
         let isNew = self.window == nil
         self.window = window
@@ -122,6 +125,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return window
     }
 
+    /// Music from a window that's gone would be a riddle.
+    func windowWillClose(_ notification: Notification) { model.leaveStage() }
+
     // MARK: Menu commands
 
     @objc func menuSettings(_ sender: Any?) { SettingsWindow.shared.show() }
@@ -134,8 +140,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openClipboard()
     }
     @objc func menuFocusLink(_ sender: Any?) {
+        model.leaveStage()
         showMain()
         NotificationCenter.default.post(name: .focusLinkField, object: nil)
+    }
+    @objc func menuPhone(_ sender: Any?) {
+        model.leaveStage()
+        showMain()
+        model.showPhone = true
     }
     @objc func menuVideo(_ sender: Any?) { showMain(.video) }
     @objc func menuAudio(_ sender: Any?) { showMain(.audio) }

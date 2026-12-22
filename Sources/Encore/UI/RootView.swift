@@ -21,11 +21,21 @@ struct RootView: View {
             .background(Theme.window)
         }
         .frame(minWidth: 940, minHeight: 640)
+        // Buttons behind the stage would still answer to Return and Escape.
+        .disabled(model.stage != nil)
+        .overlay {
+            if let stage = model.stage {
+                StageView(stage: stage, leave: model.leaveStage)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
+        }
         .overlay { if dropping { DropHint(gel: model.section.gel) } }
         .onDrop(of: [.url, .plainText, .utf8PlainText], isTargeted: $dropping, perform: accept)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dropping)
         .sheet(isPresented: $model.showSetup) { SetupSheet().environmentObject(model).environmentObject(model.tools) }
         .sheet(isPresented: $model.showUninstall) { UninstallSheet().environmentObject(model) }
+        .sheet(isPresented: $model.showPhone) { PhoneSheet().environmentObject(model).environmentObject(model.phone) }
         .confirmationDialog("You already have this.", isPresented: hasDuplicate, titleVisibility: .visible, presenting: model.duplicate) { item in
             Button("Show in Finder") { model.reveal(item) }
             Button("Download Again") { model.downloadAgain() }
@@ -102,6 +112,7 @@ struct Sidebar: View {
             Spacer().frame(height: 14)
             SidebarRow(section: .downloads)
             Spacer(minLength: 0)
+            PhoneRow().environmentObject(model.phone)
             SidebarStatus().environmentObject(model.tools)
         }
         .padding(.horizontal, 10)
@@ -210,6 +221,13 @@ struct ToastBar: View {
                 Image(systemName: toast.symbol)
                     .foregroundStyle(toast.isProblem ? Theme.warning : Gel.fern.accent)
                 Text(toast.text).lineLimit(2)
+                if let item = toast.item {
+                    Button("Play") {
+                        model.dismissToast()
+                        model.play(item)
+                    }
+                    .buttonStyle(QuietButton())
+                }
                 if let file = toast.file {
                     Button("Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([file])

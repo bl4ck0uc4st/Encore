@@ -253,28 +253,23 @@ struct LitArtwork: View {
         GeometryReader { space in
             let width = space.size.width
             let shown = min(1, max(0, progress))
+            let height = space.size.height
             ZStack(alignment: .leading) {
-                if mode == .moving, shown > 0, shown < 1 {
-                    Ellipse()
-                        .fill(RadialGradient(colors: [Color(hex: 0xFFBE78, opacity: 0.6), .clear], center: .center, startRadius: 0, endRadius: space.size.height * 0.62))
-                        .frame(width: space.size.height, height: space.size.height * 1.4)
-                        .offset(x: width * shown - space.size.height / 2)
-                }
-                ZStack(alignment: .leading) {
-                    Artwork(urls, symbol: symbol)
-                        .saturation(0.1)
-                        .overlay(Color.black.opacity(0.62))
-                    Artwork(urls, symbol: symbol)
-                        .overlay(Color.black.opacity(mode == .resting && shown < 1 ? 0.3 : 0))
-                        .mask(alignment: .leading) {
-                            HStack(spacing: 0) {
-                                Rectangle()
-                                if shown < 1 { LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 5) }
-                            }
-                            .frame(width: shown >= 1 ? width : max(0, width * shown))
+                Artwork(urls, symbol: symbol)
+                    .saturation(0.1)
+                    .overlay(Color.black.opacity(0.62))
+                Artwork(urls, symbol: symbol)
+                    .overlay(Color.black.opacity(mode == .resting && shown < 1 ? 0.3 : 0))
+                    .mask(alignment: .leading) {
+                        HStack(spacing: 0) {
+                            Rectangle()
+                            if shown < 1 { LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 5) }
                         }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                        .frame(width: shown >= 1 ? width : max(0, width * shown))
+                    }
+            }
+            .frame(width: width, height: height)
+            .overlay(alignment: .leading) {
                 switch mode {
                 case .moving where shown > 0 && shown < 1:
                     LightEdge().offset(x: width * shown - 20)
@@ -293,8 +288,16 @@ struct LitArtwork: View {
                     EmptyView()
                 }
             }
-            // The glow is taller than the picture and must not push it out of its row.
-            .frame(width: width, height: space.size.height, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            // The glow is taller than the picture. Behind it, it can't stretch it or push it out of its row.
+            .background(alignment: .leading) {
+                if mode == .moving, shown > 0, shown < 1 {
+                    Ellipse()
+                        .fill(RadialGradient(colors: [Color(hex: 0xFFBE78, opacity: 0.6), .clear], center: .center, startRadius: 0, endRadius: height * 0.62))
+                        .frame(width: height, height: height * 1.4)
+                        .offset(x: width * shown - height / 2)
+                }
+            }
             .animation(reduceMotion ? nil : .linear(duration: 0.25), value: shown)
         }
         .accessibilityHidden(true)

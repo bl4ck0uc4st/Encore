@@ -75,7 +75,7 @@ private struct ToolRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Lamp(progress: isDone ? 1 : row.map { Double($0.received) / Double(max(1, $0.total)) } ?? 0, isDone: isDone)
+            ToolLamp(progress: isDone ? 1 : row.map { Double($0.received) / Double(max(1, $0.total)) } ?? 0, isDone: isDone)
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind.name).font(.system(size: 14, weight: .semibold))
                 Text(kind.purpose).font(.system(size: 12.5)).foregroundStyle(Theme.quiet)
@@ -94,7 +94,7 @@ private struct ToolRow: View {
 }
 
 /// A small round lamp that fills with light as its tool arrives.
-private struct Lamp: View {
+private struct ToolLamp: View {
     let progress: Double
     let isDone: Bool
 

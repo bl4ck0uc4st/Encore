@@ -40,14 +40,14 @@ struct JSON {
     var array: [JSON] { (raw as? [Any])?.map(JSON.init) ?? [] }
     var keys: [String] { (raw as? [String: Any]).map { Array($0.keys) } ?? [] }
 
-    /// Every value stored under `key`, at any depth, in document order for arrays.
-    func all(_ key: String, limit: Int = 200) -> [JSON] {
+    /// Every value stored under one of `keys`, at any depth, in document order for arrays.
+    func all(_ keys: String..., limit: Int = 200) -> [JSON] {
         var found: [JSON] = []
         func walk(_ value: Any) {
             guard found.count < limit else { return }
             if let object = value as? [String: Any] {
-                if let hit = object[key] { found.append(JSON(hit)) }
-                for (name, child) in object where name != key { walk(child) }
+                for key in keys { if let hit = object[key] { found.append(JSON(hit)) } }
+                for (name, child) in object where !keys.contains(name) { walk(child) }
             } else if let list = value as? [Any] {
                 for child in list { walk(child) }
             }
