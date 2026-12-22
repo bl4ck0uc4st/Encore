@@ -44,6 +44,7 @@ private enum Display {
         CGConfigureDisplayWithDisplayMode(configuration, main, best, nil)
         let result = CGCompleteDisplayConfiguration(configuration, .forSession)
         print("USING \(best.width)x\(best.height) pixels \(best.pixelWidth)x\(best.pixelHeight) \(result == .success ? "ok" : "failed")")
+        for screen in NSScreen.screens { print("USING screen \(Int(screen.frame.width))x\(Int(screen.frame.height)) at \(screen.backingScaleFactor)x") }
         fflush(stdout)
     }
 }
@@ -112,7 +113,11 @@ private struct Studio {
     private func photograph(_ window: NSWindow, _ name: String, _ appearance: NSAppearance?) async {
         window.appearance = appearance
         window.isReleasedWhenClosed = false
-        window.center()
+        // On a Retina screen if there is one, because its pictures are twice as sharp.
+        if let screen = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor }) {
+            let room = screen.visibleFrame
+            window.setFrameOrigin(NSPoint(x: room.midX - window.frame.width / 2, y: max(room.minY, room.midY - window.frame.height / 2)))
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         window.makeFirstResponder(nil)

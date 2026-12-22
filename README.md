@@ -22,11 +22,11 @@
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#your-first-download">First download</a> ·
-  <a href="#every-format">Formats</a> ·
-  <a href="#shortcuts">Shortcuts</a> ·
-  <a href="#when-something-goes-wrong">Help</a> ·
+  <a href="#install">Install</a>&nbsp;&nbsp;&nbsp;
+  <a href="#your-first-download">First download</a>&nbsp;&nbsp;&nbsp;
+  <a href="#every-format">Formats</a>&nbsp;&nbsp;&nbsp;
+  <a href="#shortcuts">Shortcuts</a>&nbsp;&nbsp;&nbsp;
+  <a href="#when-something-goes-wrong">Help</a>&nbsp;&nbsp;&nbsp;
   <a href="docs/USER_GUIDE.md">Full guide</a>
 </p>
 
