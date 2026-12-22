@@ -77,6 +77,13 @@ struct PartialFileTests {
         #expect(mended(isYouTube: false).isEmpty)
     }
 
+    @Test func knowsWhenAPartIsLost() {
+        #expect(DownloadEngine.meansPartIsLost("[download] Got error: HTTP Error 403: Forbidden. Giving up after 2 retries"))
+        #expect(!DownloadEngine.meansPartIsLost("[download] Got error: HTTP Error 403: Forbidden. Retrying fragment 2 (1/2)..."))
+        // The page can still be read in another way.
+        #expect(!DownloadEngine.meansPartIsLost("WARNING: [youtube] HTTP Error 400: Bad Request. Giving up after 2 retries"))
+    }
+
     /// A file that comes in one piece has no note. Its length says where to carry on.
     @Test func leavesSinglePiecesAlone() throws {
         try file("media.mp4.part", 123_456)

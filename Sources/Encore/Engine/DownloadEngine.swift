@@ -244,9 +244,14 @@ struct DownloadEngine: Sendable {
                     if !loose.contains(where: { $0 == "\(count + 1)" || (Int($0.prefix { $0.isNumber }) ?? 0) <= count }) { continue }
                 }
             }
-            try? FileManager.default.removeItem(at: note)
-            try? FileManager.default.removeItem(at: file)
+            startAgain(note)
         }
+    }
+
+    /// Forgets the file a note belongs to, but keeps its loose parts.
+    private static func startAgain(_ note: URL) {
+        try? FileManager.default.removeItem(at: note)
+        try? FileManager.default.removeItem(at: note.deletingPathExtension().appendingPathExtension("part"))
     }
 
     private final class Progress: @unchecked Sendable {
@@ -279,7 +284,8 @@ struct DownloadEngine: Sendable {
         let progress = Progress()
         let complaints = LineLog(limit: 200)
         let arguments = EngineArguments.download(page, info: info, selection: selection, staging: staging, tools: tools, settings: settings, fast: fast)
-        Self.mend(staging, isYouTube: LinkParser.first(in: page.absoluteString)?.isYouTube == true)
+        let isYouTube = LinkParser.first(in: page.absoluteString)?.isYouTube == true
+        Self.mend(staging, isYouTube: isYouTube)
         let helper = HelperProcess()
         let exit = try await helper.run(tools.ytdlp, arguments, environment: tools.environment, output: { text in
             if let line = EngineLine.parse(text) {
@@ -293,16 +299,24 @@ struct DownloadEngine: Sendable {
                 return
             }
             complaints.add(text)
-            // Without this part the file is lost, but yt-dlp would still fetch the ones under way and then the sound.
-            if text.hasPrefix("ERROR: fragment") { helper.stop() }
+            // Without that part the file is lost, but yt-dlp would still fetch the ones under way and then the sound.
+            if Self.meansPartIsLost(text) { helper.stop() }
         })
         try Task.checkCancellation()
         if exit.isSuccess, let path = progress.file, FileManager.default.fileExists(atPath: path) { return URL(filePath: path) }
+        // yt-dlp closes the file when a part is refused, but can still count the next one as added. On YouTube
+        // the size gives that away. Elsewhere only the loose parts can be trusted.
+        if !isYouTube, complaints.lines.contains(where: { Self.meansPartIsLost($0) && $0.contains("HTTP Error") }) {
+            for note in Self.files(in: staging) where note.pathExtension == "ytdl" { Self.startAgain(note) }
+        }
         let problem = Problem.classify(complaints.lines)
         // yt-dlp only passes on that FFmpeg gave up, not that it ran out of space.
         if problem.kind == .converting, Places.room(near: staging) < 50_000_000 { throw Problem(.diskFull, details: problem.details) }
         throw problem
     }
+
+    /// yt-dlp's last word about a part, after a few tries. Warnings about anything else start differently.
+    static func meansPartIsLost(_ line: String) -> Bool { line.hasPrefix("[download] Got error") && line.contains("Giving up after") }
 
     // MARK: Small pieces
 

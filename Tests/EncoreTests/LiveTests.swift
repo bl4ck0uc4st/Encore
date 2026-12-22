@@ -570,6 +570,8 @@ struct LiveTests {
     @Test func downloadsFromYouTube() async throws {
         let tools = try await Live.paths(), folder = Sandbox.fresh("youtube")
         let link = try #require(LinkParser.first(in: "https://www.youtube.com/watch?v=aqz-KE-bpKQ"))
+        let glance = await Live.timed { await Reader.quickLook(link) }
+        Live.say("youtube  title in \(Live.seconds(glance.seconds)): \(glance.value.map { "\"\($0.title)\" by \($0.channel)" } ?? "no answer")")
         let info: MediaInfo
         do {
             let answer = try await Live.timed { try await Reader(tools: tools, settings: EngineSettings()).read(link) }
@@ -647,6 +649,24 @@ struct LiveTests {
     }
 
     // MARK: At the end
+
+    /// What happens when YouTube changes something: the newest release, then the nightly build.
+    @Test @MainActor func updatesTheTools() async throws {
+        _ = try await Live.paths()
+        let tools = Live.tools, first = tools.versions[.ytdlp] ?? "?"
+        let same = try await Live.timed { try await tools.update(nightly: false) }
+        Live.say("update  \(first) checked in \(Live.seconds(same.seconds)): \(tools.updateNote ?? "no answer")")
+        #expect(!same.value)
+        let newer = try await Live.timed { try await tools.update(nightly: true) }
+        Live.say("update  nightly build \(newer.value ? "installed" : "not newer") in \(Live.seconds(newer.seconds)): \(tools.updateNote ?? "no answer")")
+        let folders = try FileManager.default.contentsOfDirectory(atPath: Places.tools.path(percentEncoded: false)).filter { $0.hasPrefix("ytdlp") }.sorted()
+        #expect(folders.count == (newer.value ? 2 : 1), "\(folders)")
+        let paths = try await Live.paths(), site = try await Live.site()
+        #expect(paths.ytdlp.path.contains(tools.versions[.ytdlp] ?? "?"))
+        let saved = try await save(.audio(AudioOptions()), from: site.page("film.html"), title: "After the update", to: Sandbox.fresh("update"))
+        try await describe("update  a download afterwards", saved)
+        #expect(await tools.refreshAfterSiteChange(since: .distantPast) == newer.value)
+    }
 
     @Test func leavesNothingRunning() async throws {
         #expect(await Live.running().isEmpty)
