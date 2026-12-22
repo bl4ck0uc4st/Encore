@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 defaults:
   run:
@@ -19,36 +19,64 @@ defaults:
 jobs:
   build:
     name: Build and test
-    if: "!startsWith(github.ref_name, 'screens')"
+    if: ${{ !startsWith(github.ref_name, 'screens-') }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Toolchain
         run: |
           sw_vers
           swift --version
 
-      - name: Build
-        run: swift build 2>&1 | tee build.log
-
       - name: Test
         run: swift test --disable-xctest
 
-      - name: Photograph the screens
-        continue-on-error: true
-        timeout-minutes: 6
-        run: |
-          system_profiler SPDisplaysDataType | head -30
-          scripts/snapshots.sh "$RUNNER_TEMP/shots"
+      - name: Build the app and the disk image
+        run: ./build.sh --dmg
 
-      - name: Keep the pictures on a side branch
-        if: always()
+      - name: Check the app
+        run: scripts/check_app.sh build/Encore.app --launch
+
+      - name: Check the disk image
+        run: scripts/check_dmg.sh build/Encore.dmg --designed
+
+  # Most people build Encore with just the Command Line Tools, so this makes sure that's enough.
+  tools-only:
+    name: Command Line Tools only, ${{ matrix.system }}
+    if: ${{ !startsWith(github.ref_name, 'screens-') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: macOS 26
+            runner: macos-26
+          - system: macOS 27
+            runner: xcode-27
+          - system: macOS 15
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Put Xcode out of reach
         run: |
-          cd "$RUNNER_TEMP/shots"
-          git init -q -b "screens-${GITHUB_REF_NAME//\//-}"
-          git config user.name "Vraj Patel"
-          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
-          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
+          sudo xcode-select --switch "$DEVELOPER_DIR"
+          for app in /Applications/Xcode*.app; do sudo mv "$app" "$app.away"; done
+          sw_vers
+          swift --version
+          echo "SDK $(xcrun --show-sdk-version) at $(xcrun --show-sdk-path)"
+          [[ "$(xcrun --find swift)" == "$DEVELOPER_DIR"/* ]]
+
+      - name: Build the app
+        run: ./build.sh
+
+      - name: Check the app
+        run: scripts/check_app.sh build/Encore.app --launch
+
+      - name: Test
+        run: swift test --disable-xctest
