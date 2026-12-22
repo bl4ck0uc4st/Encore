@@ -49,7 +49,8 @@ final class StageModel: ObservableObject {
     private var gathered = 0.2
     private let remote = RemoteControl()
 
-    init(_ item: HistoryItem, list: SetList? = nil, board: LightBoard = LightBoard()) {
+    init(_ item: HistoryItem, list: SetList? = nil, board: LightBoard? = nil) {
+        let board = board ?? LightBoard()
         self.item = item
         self.list = list ?? SetList(item)
         self.board = board

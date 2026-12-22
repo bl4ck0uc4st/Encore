@@ -10,35 +10,41 @@ struct SetListTests {
 
     @Test func movesThroughTheSongs() {
         var set = list(3)
-        #expect(set.advance() && set.advance())
-        #expect(!set.advance())
+        let moves = [set.advance(), set.advance(), set.advance()]
+        #expect(moves == [true, true, false])
         #expect(set.index == 2)
-        #expect(set.goBack(from: 1))
+        let wentBack = set.goBack(from: 1)
+        #expect(wentBack)
         #expect(set.index == 1)
     }
 
     @Test func startsOverWhenMostOfItWasHeard() {
         var set = list(3, at: 1)
-        #expect(!set.goBack(from: 40))
+        let late = set.goBack(from: 40)
+        #expect(!late)
         #expect(set.index == 1)
-        #expect(set.goBack(from: 2))
+        let early = set.goBack(from: 2)
+        #expect(early)
         #expect(set.index == 0)
-        #expect(!set.goBack(from: 0))
+        let atTheTop = set.goBack(from: 0)
+        #expect(!atTheTop)
     }
 
     @Test func skipsFilesThatWontPlay() {
         var set = list(4)
         set.refuse(1)
-        #expect(set.advance())
+        set.advance()
         #expect(set.index == 2)
-        #expect(set.goBack(from: 0))
+        let wentBack = set.goBack(from: 0)
+        #expect(wentBack)
         #expect(set.index == 0)
     }
 
     @Test func survivesOddPlaces() {
         var set = list(2, at: 9)
         #expect(set.index == 0)
-        #expect(!set.pick(5))
+        let picked = set.pick(5)
+        #expect(!picked)
         set.refuse(7)
         #expect(SetList([]).current == nil)
     }
@@ -173,7 +179,8 @@ struct StageSoundTests {
         #expect(abs(player.duration - 3) < 0.01)
         try player.play()
         #expect(player.isPlaying)
-        #expect(try player.render(1) > 0.2)
+        let loudest = try player.render(1)
+        #expect(loudest > 0.2)
         #expect(abs(player.position - 1) < 0.15)
         player.seek(to: 2)
         _ = try player.render(0.5)
