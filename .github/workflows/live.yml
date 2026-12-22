@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: live-${{ github.ref }}
+  group: live-tests-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -21,11 +21,21 @@ defaults:
 
 jobs:
   live:
-    name: Real programs on a real Mac
-    runs-on: macos-26
+    name: Real programs on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+
+      - name: Take the newest Xcode
+        if: matrix.runner == 'macos-15'
+        run: |
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
 
       - name: Toolchain
         run: |
