@@ -3,6 +3,8 @@ import SwiftUI
 /// Lists exactly what goes and what stays before anything is removed.
 struct UninstallSheet: View {
     @EnvironmentObject private var model: AppModel
+    /// Made-up sizes for the picture in the README.
+    var example: [Uninstaller.Part]?
     @LocalState private var parts: [Uninstaller.Part]? = nil
     @LocalState private var includesDownloads = false
     @LocalState private var isWorking = false
@@ -41,7 +43,7 @@ struct UninstallSheet: View {
         .padding(26)
         .frame(width: 540)
         .interactiveDismissDisabled(isWorking)
-        .task { parts = await Uninstaller.parts(history: model.history.items) }
+        .task { if let example { parts = example } else { parts = await Uninstaller.parts(history: model.history.items) } }
     }
 
     @ViewBuilder
