@@ -75,6 +75,9 @@ private struct Studio {
         })
         UserDefaults.standard.removeObject(forKey: Pref.showVersions)
         await shoot("playlist", light, demo.model(.video) { $0.desk.show(.list(demo.videos), text: "youtube.com/playlist?list=weekend-builds") })
+        await shoot("search", dark, demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) })
+        await shoot("search-songs", light, demo.model(.audio) { $0.desk.show(.search(demo.lanternSongs), text: demo.lanternSongs.words) })
+        await KeyCheck.run(demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) }, demo.nightSkies, demo.aurora)
         await shoot("problem", dark, demo.model(.video) { $0.desk.show(.failed(Problem(.privateVideo, details: "ERROR: Private video")), text: "youtube.com/watch?v=private") })
         let setup = demo.model(.video) { _ in }
         setup.tools.pretend(.installing, rows: demo.toolRows, versions: [:])
@@ -246,6 +249,35 @@ private struct Demo {
         return PlaylistInfo(id: "demo", page: URL(string: "https://www.youtube.com/playlist?list=demo")!, title: "Weekend watching", channel: "Slow Light Films",
                             entries: titles.enumerated().map { PlaylistEntry(id: "v\($0.offset)", page: URL(string: "https://www.youtube.com/watch?v=v\($0.offset)")!, title: $0.element.0,
                                                                              channel: "Slow Light Films", duration: $0.element.2, artwork: video($0.element.1)) })
+    }
+
+    var nightSkies: SearchPage {
+        let finds: [(String, String, Double, Double, String, Int)] = [
+            ("Camping under the Milky Way, four nights in the dunes", "Slow Light Films", 1284, 1_240_000, "3 years ago", 6),
+            ("Northern lights over Jasper, filmed in one night", "Slow Light Films", 768, 846_000, "8 months ago", 1),
+            ("Last light at the lighthouse, first stars over the sea", "Harbour Club", 3723, 97_400, "2 years ago", 3),
+            ("Floating home before dark, a balloon diary", "Tin Kettle Travel", 845, 34_100, "5 months ago", 4),
+            ("Night walk in the rain, one hour, no talking", "Owl Hour Walks", 3612, 2_430_000, "4 years ago", 2),
+            ("Showing the night sky with a hand-cranked projector", "Bench Notes", 612, 8_150, "3 weeks ago", 5),
+        ]
+        let results = finds.enumerated().map { index, find in
+            SearchResult(id: "night\(index)", title: find.0, channel: find.1, duration: find.2, views: find.3, age: find.4, artwork: video(find.5))
+        }
+        return SearchPage(words: "night skies", kind: .videos, results: results, phase: .found)
+    }
+
+    var lanternSongs: SearchPage {
+        let finds: [(String, String, String, Double, Int)] = [
+            ("Paper Lanterns", "Mara Quill", "Garden Tapes", 272, 2), ("Lanterns over the Harbour", "The Night Ferry", "Last Boat Home", 224, 4),
+            ("A Lantern on the Fourth Floor", "Polar Radio", "Small Windows", 236, 11), ("Count the Lanterns", "Owen & the Atlas", "Ring Road Songs", 241, 1),
+            ("Lantern Moon", "June Harrow", "Slow Weather", 263, 6), ("Neon Lantern Stairs", "Static Meadow", "Stairwell Tapes", 218, 8),
+            ("Lanterns at Low Water", "The Night Ferry", "Last Boat Home", 189, 9), ("Put Out the Lantern", "Polar Radio", "Small Windows", 205, 3),
+            ("Leaf and Lantern", "Mara Quill", "Garden Tapes", 198, 5), ("Lantern Feathers", "June Harrow", "Slow Weather", 254, 10),
+        ]
+        let results = finds.enumerated().map { index, find in
+            SearchResult(id: "song\(index)", title: find.0, channel: find.1, duration: find.3, album: find.2, isSong: true, artwork: cover(find.4))
+        }
+        return SearchPage(words: "lanterns", kind: .songs, results: results, phase: .found)
     }
 
     var toolRows: [HelperKind: HelperTools.Row] {

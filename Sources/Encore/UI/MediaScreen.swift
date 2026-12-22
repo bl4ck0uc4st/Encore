@@ -14,6 +14,8 @@ struct MediaScreen: View {
             empty(nil)
         case .failed(let problem):
             empty(problem)
+        case .search(let page):
+            if case .failed(let problem) = page.phase { empty(problem) } else { SearchScreen(gel: gel, page: page) }
         case .reading(let preview):
             ReadingStage(gel: gel, preview: preview, isAudio: isAudio, text: $desk.text)
         case .ready(let media):
@@ -37,12 +39,13 @@ struct MediaScreen: View {
     private func empty(_ problem: Problem?) -> some View {
         EmptyStage(gel: gel,
                    title: "Paste a link",
-                   prompt: isAudio ? "YouTube video, song or playlist" : "YouTube video or playlist",
+                   prompt: LinkField.prompt(isAudio: isAudio),
                    hint: "Drop a link anywhere in this window, or press Command V.",
                    text: $desk.text,
                    problem: problem,
-                   submit: { model.open(text: $0) },
-                   retry: desk.retry)
+                   submit: { model.submit($0) },
+                   retry: desk.retry,
+                   back: problem == nil ? nil : model.wayBack)
     }
 }
 
@@ -57,10 +60,7 @@ private struct ReadingStage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LinkField(text: $text, prompt: "Paste another link", isBusy: true, submit: { model.open(text: $0) }, paste: model.openClipboard)
-                .frame(maxWidth: 620)
-                .padding(.top, 14)
-                .padding(.horizontal, 24)
+            StageBar(text: $text, prompt: LinkField.prompt(isAudio: isAudio), isBusy: true, submit: { model.submit($0) }, back: model.wayBack)
             Spacer()
             VStack(spacing: 18) {
                 if let artwork = preview.artwork {
@@ -78,7 +78,7 @@ private struct ReadingStage: View {
                 }
                 Text(preview.isSlow ? "Still reading. YouTube can be slow." : "Reading the link")
                     .font(.system(size: 14, weight: .medium))
-                Button("Cancel") { desk.reset() }.buttonStyle(StageButton())
+                Button("Cancel") { model.goBack() }.buttonStyle(StageButton())
             }
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.35), radius: 6)
@@ -107,10 +107,7 @@ struct MediaStage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LinkField(text: $text, prompt: "Paste another link", submit: { model.open(text: $0) }, paste: model.openClipboard)
-                .frame(maxWidth: 620)
-                .padding(.top, 14)
-                .padding(.horizontal, 24)
+            StageBar(text: $text, prompt: LinkField.prompt(isAudio: isAudio), submit: { model.submit($0) }, back: model.wayBack)
             GeometryReader { space in
                 let height = min(space.size.height - 44, 250)
                 HStack(spacing: isAudio ? 92 : 44) {
