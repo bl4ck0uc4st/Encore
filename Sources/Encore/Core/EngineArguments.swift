@@ -167,7 +167,8 @@ enum EngineArguments {
 
     /// Quick settings that look the same as the original at normal viewing size.
     private static let macClip = "-preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k"
-    private static let webClip = "-row-mt 1 -cpu-used 5 -crf 30 -b:v 0 -pix_fmt yuv420p"
+    /// This way takes a quarter of the time for a slightly bigger file.
+    private static let webClip = "-row-mt 1 -deadline realtime -cpu-used 5 -crf 30 -b:v 0 -pix_fmt yuv420p"
 
     /// The same choice without subtitles, for when the site refuses to send them.
     static func withoutSubtitles(_ selection: [String]) -> [String] {
