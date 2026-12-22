@@ -20,6 +20,13 @@ struct RootView: View {
             .background(Theme.window)
         }
         .frame(minWidth: 940, minHeight: 640)
+        .overlay {
+            if let stage = model.stage {
+                StageView(stage: stage, leave: model.leaveStage)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
+        }
         .overlay { if dropping { DropHint(gel: model.section.gel) } }
         .onDrop(of: [.url, .plainText, .utf8PlainText], isTargeted: $dropping, perform: accept)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dropping)
@@ -207,6 +214,13 @@ struct ToastBar: View {
                 Image(systemName: toast.symbol)
                     .foregroundStyle(toast.isProblem ? Theme.warning : Gel.fern.accent)
                 Text(toast.text).lineLimit(2)
+                if let item = toast.item {
+                    Button("Play") {
+                        model.dismissToast()
+                        model.play(item)
+                    }
+                    .buttonStyle(QuietButton())
+                }
                 if let file = toast.file {
                     Button("Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([file])
