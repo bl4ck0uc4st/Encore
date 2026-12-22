@@ -52,7 +52,7 @@ struct ArgumentTests {
     @Test func isPatientOnlyOnThePlainWay() {
         #expect(value(after: "--fragment-retries", in: download()) == "2")
         #expect(download().contains("fragment:0.3"))
-        #expect(value(after: "--fragment-retries", in: download(fast: false)) == "5")
+        #expect(value(after: "--fragment-retries", in: download(fast: false)) == "3")
     }
 
     @Test func reusesASavedPage() {

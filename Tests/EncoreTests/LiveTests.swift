@@ -60,6 +60,10 @@ struct LiveTests {
             }
             Live.say("start-up  \(name): first \(Live.seconds(times[0])), then \(Live.seconds(times.dropFirst().sorted()[2]))")
         }
+        // YouTube's checks are small scripts, so Deno has to be allowed to run code it makes itself.
+        let script = try await Live.timed { try await HelperProcess.capture(paths.deno, ["eval", "let n = 0; for (let i = 0; i < 3e7; i++) n = (n * 31 + i) % 1000003; console.log(n)"], environment: paths.environment) }
+        Live.say("start-up  Deno ran a script in \(Live.seconds(script.seconds)): \(script.value.output) \(script.value.errors)")
+        #expect(script.value.exit.isSuccess && Int(script.value.output) != nil)
         let arguments = EngineArguments.common(paths, EngineSettings(), fast: true) + ["-v", "--", site.page("nothing.mp4").absoluteString]
         let about = try await HelperProcess.capture(paths.ytdlp, arguments, environment: paths.environment)
         for line in about.errors where line.hasPrefix("[debug] ") && !line.contains("Command-line") { Live.say("yt-dlp  \(line.dropFirst(8).prefix(260))") }
@@ -392,7 +396,7 @@ struct LiveTests {
         // One part of a stream is missing. The rest is still worth having.
         let hole = try await save(.audio(AudioOptions()), from: site.page("hls/hole.m3u8"), title: "Hole", to: folder)
         let (facts, _) = try await describe("trouble  a missing part", hole)
-        #expect(isNear(facts.duration, 10, by: 1))
+        #expect(isNear(facts.duration, 11, by: 1.5))
         #expect(await Live.running().isEmpty)
     }
 

@@ -71,7 +71,7 @@ enum EngineArguments {
         list += ["--no-playlist", "-P", staging.path, "-o", "\(fileStem).%(ext)s",
                  "--continue", "--no-overwrites", "--no-mtime",
                  "--retries", "10", "--file-access-retries", "3", "--retry-sleep", "exp=1:20",
-                 "--fragment-retries", fast ? "2" : "5", "--retry-sleep", fast ? "fragment:0.3" : "fragment:linear=1:5",
+                 "--fragment-retries", fast ? "2" : "3", "--retry-sleep", fast ? "fragment:0.3" : "fragment:linear=1:3",
                  "--concurrent-fragments", String(parts)]
         // Otherwise yt-dlp leaves out a part it can't get and calls the broken video finished. A refused part
         // isn't asked for many times either, because reading the page again helps more than waiting.
