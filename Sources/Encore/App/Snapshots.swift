@@ -73,6 +73,7 @@ private struct Studio {
         await shoot("playlist", light, demo.model(.video) { $0.desk.show(.list(demo.videos), text: "youtube.com/playlist?list=weekend-builds") })
         await shoot("search", dark, demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) })
         await shoot("search-songs", light, demo.model(.audio) { $0.desk.show(.search(demo.lanternSongs), text: demo.lanternSongs.words) })
+        await KeyCheck.run(demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) }, demo.nightSkies, demo.aurora)
         await shoot("problem", dark, demo.model(.video) { $0.desk.show(.failed(Problem(.privateVideo, details: "ERROR: Private video")), text: "youtube.com/watch?v=private") })
         let setup = demo.model(.video) { _ in }
         setup.tools.pretend(.installing, rows: demo.toolRows, versions: [:])
