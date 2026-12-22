@@ -59,6 +59,10 @@ private struct Studio {
         await shoot("audio", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) })
         await shoot("spotify", dark, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
         await shoot("downloads", dark, demo.model(.downloads) { _ in })
+        await shoot("stage", dark, demo.model(.downloads) { $0.stage = demo.concert(.show) })
+        await shoot("stage-encore", dark, demo.model(.downloads) { $0.stage = demo.single(.after) })
+        await shoot("stage-song", dark, demo.model(.downloads) { $0.stage = demo.single(.show) })
+        await shoot("stage-film", dark, demo.model(.downloads) { $0.stage = demo.cinema })
         await shoot("start", dark, demo.model(.video) { _ in })
         await shoot("start-light", light, demo.model(.spotify) { _ in })
         await shoot("video-light", light, demo.model(.video) { $0.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: 2160) })
@@ -199,6 +203,38 @@ private struct Demo {
             result[track.id] = index == 3 ? .unsure(match) : (index == 6 ? .missing : .found(match))
         }
         return result
+    }
+
+    // MARK: The stage
+
+    private func item(_ kind: HistoryItem.Kind, _ title: String, _ subtitle: String, _ summary: String) -> HistoryItem {
+        HistoryItem(id: UUID(), kind: kind, title: title, subtitle: subtitle, summary: summary, files: [], folder: "", bytes: 0, date: Date())
+    }
+
+    private var beat: LightBoard { LightBoard(frozen: LightCue(low: 0.82, mid: 0.66, high: 0.7, turn: 0.9, time: 3.42, power: 1)) }
+
+    func concert(_ scene: StageModel.Scene) -> StageModel {
+        let pieces = songs.enumerated().map { index, song in
+            StagePiece(id: index, file: URL(filePath: "/demo/\(index).m4a"), title: song.0, artist: song.1, duration: song.2)
+        }
+        let stage = StageModel(item(.collection, "Late Drive Home", "Spotify", "12 songs"), list: SetList(pieces, startingAt: 2), board: beat)
+        let covers = Dictionary(uniqueKeysWithValues: songs.enumerated().compactMap { index, song in NSImage(contentsOf: cover(song.3)).map { (index, $0) } })
+        stage.pretend(scene, covers: covers, position: 97)
+        return stage
+    }
+
+    func single(_ scene: StageModel.Scene) -> StageModel {
+        let piece = StagePiece(id: 0, file: URL(filePath: "/demo/lanterns.m4a"), title: "Paper Lanterns", artist: "Mara Quill", duration: 272)
+        let stage = StageModel(item(.audio, "Paper Lanterns", "Mara Quill", "M4A audio"), list: SetList([piece]), board: beat)
+        stage.pretend(scene, covers: NSImage(contentsOf: cover(2)).map { [0: $0] } ?? [:], position: 141)
+        return stage
+    }
+
+    var cinema: StageModel {
+        let piece = StagePiece(id: 0, file: URL(filePath: "/demo/aurora.mp4"), title: "Northern lights over Jasper, filmed in one night", artist: "Slow Light Films", duration: 768)
+        let stage = StageModel(item(.video, piece.title, piece.artist, "4K video"), list: SetList([piece]))
+        stage.pretend(.show, covers: NSImage(contentsOf: video(1)).map { [0: $0] } ?? [:], position: 304)
+        return stage
     }
 
     var videos: PlaylistInfo {

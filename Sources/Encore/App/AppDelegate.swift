@@ -86,7 +86,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: The window
 
     func showMain(_ section: AppSection? = nil) {
-        if let section { model.section = section }
+        if let section {
+            model.leaveStage()
+            model.section = section
+        }
         let window = window ?? makeWindow()
         let isNew = self.window == nil
         self.window = window
@@ -119,6 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.minSize = NSSize(width: 940, height: 640)
         return window
     }
+
+    /// Music from a window that's gone would be a riddle.
+    func windowWillClose(_ notification: Notification) { model.leaveStage() }
 
     // MARK: Menu commands
 
