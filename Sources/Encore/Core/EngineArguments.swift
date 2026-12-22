@@ -51,8 +51,8 @@ enum EngineArguments {
         return list
     }
 
-    static func probe(_ url: URL, tools: ToolPaths, settings: EngineSettings, wholePlaylist: Bool) -> [String] {
-        common(tools, settings, fast: true)
+    static func probe(_ url: URL, tools: ToolPaths, settings: EngineSettings, wholePlaylist: Bool, fast: Bool = true) -> [String] {
+        common(tools, settings, fast: fast)
             + ["-J", "--flat-playlist", wholePlaylist ? "--yes-playlist" : "--no-playlist",
                "--ignore-no-formats-error", "--retries", "3", "--extractor-retries", "2", "--", url.absoluteString]
     }
@@ -65,11 +65,16 @@ enum EngineArguments {
     /// `info` is the answer from an earlier probe. Reusing it skips reading the page again.
     static func download(_ url: URL, info: URL?, selection: [String], staging: URL,
                          tools: ToolPaths, settings: EngineSettings, fast: Bool) -> [String] {
+        // yt-dlp applies a speed limit to every part by itself, so a limited download fetches one at a time.
+        let parts = fast && settings.speedLimit <= 0 ? max(1, settings.connections) : 1
         var list = common(tools, settings, fast: fast)
         list += ["--no-playlist", "-P", staging.path, "-o", "\(fileStem).%(ext)s",
                  "--continue", "--no-overwrites", "--no-mtime",
-                 "--retries", "10", "--fragment-retries", "10", "--file-access-retries", "3", "--retry-sleep", "exp=1:20",
-                 "--concurrent-fragments", String(max(1, fast ? settings.connections : 1))]
+                 "--retries", "10", "--file-access-retries", "3", "--retry-sleep", "exp=1:20",
+                 "--fragment-retries", fast ? "3" : "10", "--retry-sleep", "fragment:linear=1:5",
+                 "--concurrent-fragments", String(parts)]
+        // Otherwise yt-dlp leaves out a part it can't get and calls the broken video finished.
+        if fast { list += ["--abort-on-unavailable-fragments"] }
         if settings.speedLimit > 0 { list += ["--limit-rate", "\(Int(settings.speedLimit * 1_000_000))"] }
         list += selection
         list += report
@@ -93,59 +98,105 @@ enum EngineArguments {
 
     private static let macPicture = "[vcodec~='^(avc|h264|hvc|hev)']"
     private static let macSound = "[acodec~='^(mp4a|aac)']"
+    private static let webPicture = "[vcodec~='^(vp0?9|vp8|av0?1)']"
+    private static let webSound = "[acodec~='^(opus|vorbis)']"
 
-    static func video(_ options: VideoOptions, isYouTube: Bool) -> [String] {
-        var list: [String] = []
-        let macFormats = "bv*\(macPicture)+ba\(macSound)/b\(macPicture)/bv*+ba/b"
+    /// `exact` is the version behind the chosen quality, when the page has already been read.
+    static func video(_ options: VideoOptions, isYouTube: Bool, exact: MediaStream? = nil) -> [String] {
+        let container = options.gif ? .mp4 : options.container
         let limit = options.shortSide.map { "res:\($0)," } ?? "res,"
+        let macFormats = "bv*\(macPicture)+ba\(macSound)/b\(macPicture)/bv*+ba/b"
+        var choices: [String]
+        var order = "\(limit)fps"
 
-        if let id = options.streamID {
-            let same = "bv*\(options.shortSide.map { "[height=\($0)]" } ?? "")\(options.streamCodec?.filter ?? "")"
-            let sound = options.container == .webm ? "ba[acodec~='^(opus|vorbis)']" : (options.container == .mp4 ? "ba\(macSound)" : "ba")
-            list += ["-f", "\(id)+\(sound)/\(id)+ba/\(id)/\(same)+\(sound)/\(same)+ba/bv*+ba/b", "-S", "\(limit)fps"]
+        if options.clip != nil {
+            // Clips are encoded again, so any codec will do. HDR colours wouldn't survive that.
+            choices = pairs("bv*", container == .webm ? "ba\(webSound)" : "ba\(macSound)") + ["b"]
+            if container == .webm { choices.insert("bv*\(webPicture)+ba\(webSound)", at: 0) }
+            order = "\(limit)hdr:sdr,fps,vcodec:h264"
+        } else if let id = options.streamID {
+            let sound = container == .webm ? "ba\(webSound)" : (container == .mp4 ? "ba\(macSound)" : "ba")
+            let same = "bv*\(options.streamCodec?.filter ?? "")"
+            choices = pairs(name(id), sound) + [name(id)] + pairs(same, sound) + ["bv*+ba", "b"]
         } else {
-            switch options.container {
+            switch container {
             case .mp4:
                 if let side = options.shortSide, side <= 1080 {
-                    list += ["-f", macFormats, "-S", "\(limit)fps,vcodec:h264,acodec:aac"]
+                    choices = [macFormats]
+                    order += ",vcodec:h264,acodec:aac"
                 } else {
-                    // Above 1080p there's no H.264, so take AV1. Smaller videos still get the Mac-friendly version.
-                    let large = "bv*[height>1080][width>1080]"
-                    list += ["-f", "\(large)+ba\(macSound)/\(large)+ba/\(macFormats)", "-S", "\(limit)fps,vcodec:av01,acodec:aac"]
+                    // Above 1080p YouTube has no H.264, so take AV1. Smaller videos still get the Mac-friendly version.
+                    choices = large(upTo: options.shortSide).flatMap { pairs($0, "ba\(macSound)") } + [macFormats]
+                    order += ",vcodec:av01,acodec:aac"
                 }
+                if let exact { choices = pairs(name(exact.id), "ba\(macSound)") + [name(exact.id)] + choices }
             case .mkv:
-                list += ["-f", "bv*+ba/b", "-S", "\(limit)fps"]
+                choices = ["bv*+ba", "b"]
             case .webm:
-                list += ["-f", "bv*[vcodec~='^(vp0?9|vp8|av0?1)']+ba[acodec~='^(opus|vorbis)']/b[ext=webm]/bv*+ba/b", "-S", "\(limit)fps"]
+                choices = ["bv*\(webPicture)+ba\(webSound)", "b[ext=webm]", "bv*+ba", "b"]
             }
         }
+        var list = ["-f", choices.joined(separator: "/"), "-S", order]
 
-        switch options.container {
+        switch container {
         case .mp4: list += ["--merge-output-format", "mp4", "--remux-video", "mp4"]
         case .mkv: list += ["--merge-output-format", "mkv", "--remux-video", "mkv"]
-        case .webm: list += ["--merge-output-format", "webm/mkv"]
+        case .webm: list += ["--merge-output-format", options.clip == nil ? "webm/mkv" : "webm"]
         }
 
         if let clip = options.clip {
-            list += ["--download-sections", String(format: "*%.3f-%.3f", clip.start, clip.end), "--force-keyframes-at-cuts"]
+            list += ["--download-sections", String(format: "*%.3f-%.3f", clip.start, clip.end), "--force-keyframes-at-cuts",
+                     "--downloader-args", "ffmpeg_o:" + (container == .webm ? webClip : macClip)]
         }
         if options.skipSponsors, isYouTube, options.clip == nil { list += ["--sponsorblock-remove", "default"] }
         if options.gif { return list }
         if options.extras {
-            list += ["--embed-metadata"]
-            if options.clip == nil { list += ["--embed-chapters"] }
-            if options.container != .webm { list += ["--embed-thumbnail", "--convert-thumbnails", "jpg"] }
+            // The chapter times belong to the whole video, not to a part of it.
+            list += ["--embed-metadata", options.clip == nil ? "--embed-chapters" : "--no-embed-chapters"]
+            if container != .webm { list += ["--embed-thumbnail", "--convert-thumbnails", "jpg"] }
         }
         if options.subtitles, options.clip == nil {
             let language = options.subtitleLanguage
-            list += ["--embed-subs"]
-            if options.automaticSubtitles {
-                list += ["--write-auto-subs", "--sub-langs", "\(language),\(language)-orig"]
-            } else {
-                list += ["--write-subs", "--sub-langs", "\(language),\(language)-.*"]
-            }
+            list += options.automaticSubtitles
+                ? ["--embed-subs", "--write-auto-subs", "--sub-langs", language]
+                : ["--embed-subs", "--write-subs", "--sub-langs", "\(language),\(language)-.*"]
         }
         return list
+    }
+
+    /// Quick settings that look the same as the original at normal viewing size.
+    private static let macClip = "-preset veryfast -crf 18 -pix_fmt yuv420p -b:a 192k"
+    private static let webClip = "-row-mt 1 -cpu-used 5 -crf 30 -b:v 0 -pix_fmt yuv420p"
+
+    /// The same choice without subtitles, for when the site refuses to send them.
+    static func withoutSubtitles(_ selection: [String]) -> [String] {
+        var list: [String] = [], skipNext = false
+        for item in selection {
+            if skipNext { skipNext = false; continue }
+            if ["--embed-subs", "--write-auto-subs", "--write-subs"].contains(item) { continue }
+            if item == "--sub-langs" { skipNext = true; continue }
+            list.append(item)
+        }
+        return list
+    }
+
+    /// The picture with the sound that suits it best, or else with any sound.
+    private static func pairs(_ picture: String, _ sound: String) -> [String] {
+        sound == "ba" ? ["\(picture)+ba"] : ["\(picture)+\(sound)", "\(picture)+ba"]
+    }
+
+    /// Versions above 1080p in any shape. A widescreen film has fewer than 1080 lines even at 1440p.
+    private static func large(upTo side: Int?) -> [String] {
+        let lines = side.map { "[height<=\($0)]" } ?? "", columns = side.map { "[width<=\($0)]" } ?? ""
+        let both = "bv*[height>1080][width>1080]"
+        return ["bv*[width>1920]\(lines)", "bv*[height>1920]\(columns)", both + lines] + (side == nil ? [] : [both + columns])
+    }
+
+    /// Most ids are plain words. Any other sign could mean something in a selection, so those are quoted.
+    private static func name(_ id: String) -> String {
+        if id.range(of: #"^[A-Za-z0-9_][A-Za-z0-9_.-]*$"#, options: .regularExpression) != nil { return id }
+        let quoted = id.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        return "b*[format_id='\(quoted)']"
     }
 
     /// Fetches the sound as the site stores it. Converting and tagging happen afterwards in `MediaKit`.

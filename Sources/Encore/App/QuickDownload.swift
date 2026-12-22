@@ -75,14 +75,13 @@ final class QuickDownload {
             detail = "Downloading \(options.format.label)"
         } else {
             var options = VideoOptions()
-            let saved = defaults.integer(forKey: Pref.quality)
-            let sizes = media.qualities.map(\.shortSide)
-            options.shortSide = saved == 0 ? sizes.first : (sizes.first { $0 <= saved } ?? sizes.last)
+            let quality = media.quality(upTo: defaults.integer(forKey: Pref.quality))
+            options.shortSide = quality?.shortSide
             options.container = VideoContainer(rawValue: defaults.string(forKey: Pref.container) ?? "") ?? .mp4
             options.extras = defaults.bool(forKey: Pref.extras)
             options.skipSponsors = defaults.bool(forKey: Pref.skipSponsors)
             work = .video(options)
-            detail = "Downloading \(options.shortSide.map { VideoQuality.name(for: $0) } ?? "video")"
+            detail = "Downloading \(quality?.name ?? "video")"
         }
         let request = DownloadRequest(page: media.page, title: wantsAudio ? (media.song ?? media.title) : media.title,
                                       subtitle: wantsAudio ? (media.artist ?? media.channel) : media.channel, artwork: media.artwork,

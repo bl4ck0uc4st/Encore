@@ -56,3 +56,10 @@ struct JSON {
         return found
     }
 }
+
+/// One entry of a saved list. An entry this version can't read is skipped, so the rest survive.
+struct Lenient<Value: Decodable>: Decodable {
+    let value: Value?
+
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
+}

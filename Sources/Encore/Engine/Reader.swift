@@ -6,14 +6,43 @@ struct Reader: Sendable {
     let settings: EngineSettings
 
     func read(_ link: Link, wholePlaylist: Bool = false) async throws -> ProbeResult {
-        let isList: Bool
         switch link {
-        case .playlist, .channel: isList = true
-        default: isList = wholePlaylist
+        case .channel(let page):
+            return try await channel(page)
+        case .playlist:
+            return try await ask(link.url, isList: true)
+        case .video(_, let list?, _) where wholePlaylist:
+            return try await ask(Link.playlist(id: list).url, isList: true)
+        default:
+            return try await ask(link.url, isList: wholePlaylist)
         }
-        var address = link.url
-        if wholePlaylist, case .video(_, let list?, _) = link { address = Link.playlist(id: list).url }
-        let arguments = EngineArguments.probe(address, tools: tools, settings: settings, wholePlaylist: isList)
+    }
+
+    /// Channels that only post Shorts or streams have no Videos tab, so the other tabs come next.
+    private func channel(_ page: URL) async throws -> ProbeResult {
+        let first = page.lastPathComponent, home = page.deletingLastPathComponent()
+        var last = Problem(.removed)
+        for tab in [first] + ["videos", "shorts", "streams"].filter({ $0 != first }) {
+            do {
+                return try await ask(home.appending(path: tab), isList: true)
+            } catch let problem as Problem where problem.details.contains("does not have a") {
+                last = problem
+            }
+        }
+        throw last
+    }
+
+    private func ask(_ address: URL, isList: Bool) async throws -> ProbeResult {
+        do {
+            return try await ask(address, isList: isList, fast: true)
+        } catch let problem as Problem where !isList && [.siteChanged, .unknown].contains(problem.kind) {
+            // The quick form leaves out versions whose size YouTube doesn't tell. Sometimes that's all of them.
+            return try await ask(address, isList: isList, fast: false)
+        }
+    }
+
+    private func ask(_ address: URL, isList: Bool, fast: Bool) async throws -> ProbeResult {
+        let arguments = EngineArguments.probe(address, tools: tools, settings: settings, wholePlaylist: isList, fast: fast)
         let result = try await HelperProcess.capture(tools.ytdlp, arguments, environment: tools.environment)
         guard let json = try? JSON(text: result.output), json["id"].exists || json["entries"].exists else {
             throw Problem.classify(result.errors)
@@ -23,7 +52,7 @@ struct Reader: Sendable {
             if info.isLive { throw Problem(.live) }
             if info.isUpcoming { throw Problem(.upcoming) }
             guard !info.streams.isEmpty else { throw result.errors.isEmpty ? Problem(.siteChanged) : Problem.classify(result.errors) }
-            if json["epoch"].exists { PageStore.save(result.output, for: info.page) }
+            PageStore.save(result.output, for: info.page)
         }
         return probe
     }
@@ -37,9 +66,11 @@ struct Reader: Sendable {
     }
 }
 
-/// Saved answers from yt-dlp. The addresses inside stop working after some hours, so old ones are ignored.
+/// Saved answers from yt-dlp. The media addresses inside stop working after some hours. What a saved
+/// answer says about sizes and codecs stays true for longer.
 enum PageStore {
     private static let lifetime = 3.0 * 3600
+    private static let keeping = 24.0 * 3600
 
     private static func file(for page: URL) -> URL {
         let name = Data(page.absoluteString.utf8).base64EncodedString()
@@ -53,18 +84,30 @@ enum PageStore {
         tidy()
     }
 
-    static func fresh(for page: URL) -> URL? {
-        let url = file(for: page)
-        guard let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-              Date().timeIntervalSince(date) < lifetime else { return nil }
-        return url
+    /// Copies the saved answer for a page into a download's own folder, so tidying up can't take it away.
+    static func copy(for page: URL, to place: URL) {
+        let source = file(for: page)
+        guard let date = saved(source), (try? FileManager.default.copyItem(at: source, to: place)) != nil else { return }
+        try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: place.path)
+    }
+
+    /// Whether the media addresses in a saved answer still work.
+    static func isFresh(_ file: URL) -> Bool {
+        saved(file).map { Date().timeIntervalSince($0) < lifetime } ?? false
+    }
+
+    /// Keeps what it says, but marks its media addresses as used up.
+    static func expire(_ file: URL) {
+        try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: file.path)
     }
 
     static func tidy() {
         let files = (try? FileManager.default.contentsOfDirectory(at: Places.pages, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for file in files {
-            let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-            if Date().timeIntervalSince(date) > lifetime { try? FileManager.default.removeItem(at: file) }
-        }
+        for file in files where Date().timeIntervalSince(saved(file) ?? .distantPast) > keeping { try? FileManager.default.removeItem(at: file) }
+    }
+
+    private static func saved(_ file: URL) -> Date? {
+        // Asked fresh each time, because a URL remembers earlier answers about its file.
+        (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     }
 }

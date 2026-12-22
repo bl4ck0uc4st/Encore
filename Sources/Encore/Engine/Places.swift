@@ -27,12 +27,28 @@ enum Places {
         }
     }
 
+    private static let elsewhere = ".encore-partial"
+
     /// Where a download is put together. It sits on the same disk as the finished file, so the last
     /// step is a quick rename even for a huge video on an external drive.
     static func staging(for id: UUID, savingTo folder: URL) -> URL {
         let sameDisk = volume(of: support) == volume(of: folder)
-        let base = sameDisk ? partial : folder.appending(path: ".encore-partial", directoryHint: .isDirectory)
+        let base = sameDisk ? partial : folder.appending(path: elsewhere, directoryHint: .isDirectory)
         return base.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
+
+    /// Removes a download's working folder, and the hidden one around it on another disk once it's empty.
+    static func clear(staging: URL) {
+        try? FileManager.default.removeItem(at: staging)
+        let base = staging.deletingLastPathComponent()
+        if base.lastPathComponent == elsewhere { rmdir(base.path) }
+    }
+
+    /// Removes working folders that no unfinished download uses anymore.
+    static func sweep(keeping ids: Set<UUID>) {
+        for item in (try? FileManager.default.contentsOfDirectory(at: partial, includingPropertiesForKeys: nil)) ?? [] {
+            if let id = UUID(uuidString: item.lastPathComponent), !ids.contains(id) { try? FileManager.default.removeItem(at: item) }
+        }
     }
 
     private static func volume(of url: URL) -> String? {

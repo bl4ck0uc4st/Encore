@@ -78,6 +78,12 @@ enum HelperCatalog {
                              sha256: sum, bytes: ytdlpBytes, archive: .zip)
     }
 
+    /// yt-dlp's versions are dates, such as 2026.12.12 or 2026.12.18.232715 for a nightly build.
+    static func isNewer(_ version: String, than other: String?) -> Bool {
+        guard let other else { return true }
+        return version.compare(other, options: .numeric) == .orderedDescending
+    }
+
     static func checksum(for file: String, in list: String) -> String? {
         for line in list.split(whereSeparator: \.isNewline) {
             let parts = line.split(separator: " ", omittingEmptySubsequences: true)
@@ -188,7 +194,9 @@ final class HelperTools: ObservableObject {
                 phase = .ready
             } catch {
                 let problem = Problem.wrap(error)
-                phase = problem.kind == .cancelled ? .missing : .failed(problem)
+                // A reinstall that didn't work out leaves the earlier tools in place.
+                paths = Self.locate(Self.record())
+                phase = problem.kind == .cancelled ? (paths == nil ? .missing : .ready) : .failed(problem)
             }
             installing = nil
         }
@@ -201,9 +209,14 @@ final class HelperTools: ObservableObject {
         let meter = Throttle(every: 0.1)
         try await Self.fetch(release) { bytes in
             guard meter.isDue(finished: bytes >= release.bytes) else { return }
-            Task { @MainActor in self.rows[kind]?.received = bytes }
+            Task { @MainActor in
+                // These arrive in any order, and some after the tool is ready.
+                guard let row = self.rows[kind], !row.isDone, bytes > row.received else { return }
+                self.rows[kind]?.received = bytes
+            }
         } unpacking: {
             Task { @MainActor in
+                guard self.rows[kind]?.isDone == false else { return }
                 self.rows[kind]?.received = release.bytes
                 self.rows[kind]?.status = "Checking"
             }
@@ -217,7 +230,7 @@ final class HelperTools: ObservableObject {
 
     // MARK: Updates
 
-    /// Installs the newest yt-dlp if it differs from the one in use. Returns whether anything changed.
+    /// Installs the newest yt-dlp if it's newer than the one in use. Returns whether anything changed.
     @discardableResult
     func update(nightly: Bool? = nil) async throws -> Bool {
         if let updating { return try await updating.value }
@@ -227,7 +240,8 @@ final class HelperTools: ObservableObject {
         let current = versions[.ytdlp]
         let task = Task { () throws -> Bool in
             let release = try await HelperCatalog.newestYTDLP(nightly: wantsNightly)
-            guard release.version != current else { return false }
+            // A nightly build can be newer than the latest regular one. Going back would bring old problems back.
+            guard HelperCatalog.isNewer(release.version, than: current) else { return false }
             try await Self.fetch(release, progress: { _ in }, unpacking: {})
             Self.remember(release)
             return true

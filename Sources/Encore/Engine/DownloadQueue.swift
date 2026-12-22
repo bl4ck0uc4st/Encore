@@ -29,6 +29,10 @@ final class Download: ObservableObject, Identifiable {
     @Published fileprivate(set) var artwork: URL?
 
     fileprivate var task: Task<Void, Never>?
+    /// The run before this one, which may still be closing its files.
+    fileprivate var ending: Task<Void, Never>?
+    /// Goes up with every start and stop, so late news from an earlier run is recognised and dropped.
+    fileprivate var run = 0
     fileprivate var triedUpdate = false
     fileprivate var started = Date.distantPast
     fileprivate var files: [URL] = []
@@ -160,13 +164,24 @@ final class DownloadQueue: ObservableObject {
     }
 
     func pause(_ item: Download) {
-        guard item.phase.isRunning || item.phase == .waiting else { return }
+        guard halt(item) else { return }
+        changed()
+    }
+
+    /// Stops the current run. Partial files stay.
+    @discardableResult
+    private func halt(_ item: Download) -> Bool {
+        guard item.phase.isRunning || item.phase == .waiting else { return false }
+        item.run += 1
         item.phase = .paused
         item.speed = nil
         item.secondsLeft = nil
-        item.task?.cancel()
-        item.task = nil
-        changed()
+        if let task = item.task {
+            task.cancel()
+            item.ending = task
+            item.task = nil
+        }
+        return true
     }
 
     func resume(_ item: Download) {
@@ -176,11 +191,17 @@ final class DownloadQueue: ObservableObject {
     }
 
     func retry(_ item: Download) {
-        guard case .failed = item.phase else { return }
+        guard renew(item) else { return }
+        changed()
+    }
+
+    @discardableResult
+    private func renew(_ item: Download) -> Bool {
+        guard case .failed = item.phase else { return false }
         item.triedUpdate = false
         item.fraction = 0
         item.phase = .waiting
-        changed()
+        return true
     }
 
     /// Try the same song with a different YouTube result.
@@ -189,41 +210,57 @@ final class DownloadQueue: ObservableObject {
         var request = item.request
         request.work = .song(track, match, format, bitrate: bitrate)
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
-        try? FileManager.default.removeItem(at: Places.staging(for: request.id, savingTo: request.folder))
-        items[index] = Download(request)
+        let fresh = Download(request)
+        // What has arrived belongs to the other song.
+        fresh.ending = discard(item)
+        items[index] = fresh
         changed()
     }
 
-    func cancel(_ item: Download) {
-        item.phase = .paused
-        item.task?.cancel()
-        item.task = nil
-        items.removeAll { $0.id == item.id }
+    func cancel(_ item: Download) { cancel([item]) }
+
+    private func cancel(_ unwanted: [Download]) {
+        let ids = Set(unwanted.map(\.id))
+        unwanted.forEach { halt($0) }
+        items.removeAll { ids.contains($0.id) }
+        unwanted.forEach { discard($0) }
+        for group in Set(unwanted.compactMap(\.request.group)) { settle(group) }
+        changed()
+    }
+
+    /// Removes the partial files as soon as yt-dlp has let go of them.
+    @discardableResult
+    private func discard(_ item: Download) -> Task<Void, Never> {
+        let ending = item.ending
         let folder = Places.staging(for: item.id, savingTo: item.request.folder)
-        // yt-dlp needs a moment to close its files.
-        Task.detached {
-            try? await Task.sleep(for: .seconds(4))
-            try? FileManager.default.removeItem(at: folder)
+        return Task.detached {
+            await ending?.value
+            Places.clear(staging: folder)
         }
-        if let group = item.request.group { settle(group) }
+    }
+
+    func pauseAll() {
+        items.forEach { halt($0) }
         changed()
     }
 
-    func pauseAll() { items.forEach(pause) }
-    func resumeAll() { items.forEach(resume) }
-    func retryFailed(in group: UUID? = nil) {
-        for item in items where group == nil || item.request.group?.id == group { retry(item) }
+    func resumeAll() {
+        for item in items where item.phase == .paused { item.phase = .waiting }
+        changed()
     }
+
+    func retryFailed(in group: UUID? = nil) {
+        for item in items where group == nil || item.request.group?.id == group { renew(item) }
+        changed()
+    }
+
     func cancelGroup(_ id: UUID) {
-        for item in items where item.request.group?.id == id && item.phase != .done { cancel(item) }
+        cancel(items.filter { $0.request.group?.id == id && $0.phase != .done })
     }
 
     /// Stops everything before quitting. Partial files stay, so the downloads carry on next time.
     func stopForQuit() {
-        for item in items where item.phase.isRunning || item.phase == .waiting {
-            item.phase = .paused
-            item.task?.cancel()
-        }
+        items.forEach { halt($0) }
         for group in Set(items.compactMap(\.request.group)) { settle(group, early: true) }
         save()
     }
@@ -255,18 +292,23 @@ final class DownloadQueue: ObservableObject {
     }
 
     private func start(_ item: Download) {
+        item.run += 1
         item.phase = .starting
         item.started = Date()
+        let run = item.run, before = item.ending
         let request = item.request
         let staging = Places.staging(for: request.id, savingTo: request.folder)
         item.task = Task { [weak self, weak item] in
-            guard let self, let item else { return }
+            // Two runs must never write to the same files.
+            await before?.value
+            guard let self, let item, item.run == run else { return }
             do {
                 let engine = DownloadEngine(tools: try await self.tools.ready(), settings: Pref.engineSettings())
                 let result = try await engine.perform(request, staging: staging) { report in
                     // The main queue keeps reports in the order they were sent.
                     DispatchQueue.main.async {
                         MainActor.assumeIsolated {
+                            guard item.run == run else { return }
                             item.apply(report)
                             self.tick()
                         }
@@ -274,6 +316,7 @@ final class DownloadQueue: ObservableObject {
                 }
                 self.finish(item, result)
             } catch {
+                guard item.run == run else { return }
                 await self.stopped(item, Problem.wrap(error))
             }
         }
@@ -284,27 +327,36 @@ final class DownloadQueue: ObservableObject {
     }
 
     private func stopped(_ item: Download, _ problem: Problem) async {
-        guard items.contains(where: { $0.id == item.id }), item.phase != .paused else { return }
+        let run = item.run
         if problem.kind == .cancelled {
             item.phase = .paused
         } else if problem.mayNeedUpdate, !item.triedUpdate {
             // Most sudden failures mean YouTube changed and yt-dlp already has a fix.
             item.triedUpdate = true
-            item.phase = .finishing("YouTube changed something. Getting the newest tools", nil)
+            let isYouTube = item.request.isYouTube || item.request.isSong
+            item.phase = .finishing(isYouTube ? "YouTube changed something. Getting the newest tools" : "Getting the newest tools", nil)
             let updated = await tools.refreshAfterSiteChange(since: item.started)
-            guard item.phase.isRunning else { return }
+            guard item.run == run else { return }
             item.phase = updated ? .waiting : .failed(problem)
         } else {
             item.phase = .failed(problem)
         }
+        item.speed = nil
+        item.secondsLeft = nil
         if let group = item.request.group { settle(group) }
         item.task = nil
         changed()
         announceIfIdle()
     }
 
+    /// Also counts when the pause button came a moment too late, because the file is already saved.
     private func finish(_ item: Download, _ result: EngineResult) {
-        guard items.contains(where: { $0.id == item.id }) else { return }
+        guard items.contains(where: { $0.id == item.id }) else {
+            // Cancelled in the last moment.
+            result.files.forEach { try? FileManager.default.removeItem(at: $0) }
+            return
+        }
+        item.run += 1
         item.files = result.files
         item.bytes = result.files.reduce(0) { $0 + Places.size(of: $1) }
         item.fraction = 1
@@ -417,8 +469,11 @@ final class DownloadQueue: ObservableObject {
     }
 
     private func restore() {
-        guard let data = try? Data(contentsOf: Places.queue), let saved = try? JSONDecoder().decode([DownloadRequest].self, from: data) else { return }
-        items = saved.map { Download($0, phase: .paused) }
+        if let data = try? Data(contentsOf: Places.queue) {
+            guard let saved = try? JSONDecoder().decode([Lenient<DownloadRequest>].self, from: data) else { return }
+            items = saved.compactMap(\.value).map { Download($0, phase: .paused) }
+        }
+        Places.sweep(keeping: Set(items.map(\.id)))
     }
 
     /// A Mac that naps or sleeps mid-download loses the connection.

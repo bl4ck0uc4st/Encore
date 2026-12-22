@@ -110,10 +110,7 @@ final class MediaDesk: ObservableObject {
         version = nil
         switch result {
         case .media(let info):
-            let saved = UserDefaults.standard.integer(forKey: Pref.quality)
-            let sizes = info.qualities.map(\.shortSide)
-            // The saved choice, or the closest smaller one this video has.
-            quality = saved == 0 ? sizes.first : (sizes.first { $0 <= saved } ?? sizes.last)
+            quality = info.quality(upTo: UserDefaults.standard.integer(forKey: Pref.quality))?.shortSide
             clip = ClipRange(start: 0, end: min(info.duration ?? 30, 30))
             splitChapters = false
             withAnimation(.snappy(duration: 0.45)) { state = .ready(info) }

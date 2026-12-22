@@ -73,7 +73,7 @@ enum LinkParser {
     }
 
     private static func parse(_ token: String, alone: Bool) -> Link? {
-        var text = token.trimmingCharacters(in: CharacterSet(charactersIn: ".,;'()[]{}"))
+        var text = token.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!'()[]{}\u{2018}\u{2019}\u{201C}\u{201D}"))
         if text.lowercased().hasPrefix("spotify:") { return spotifyURI(text) }
         let lower = text.lowercased()
         if !lower.hasPrefix("http://") && !lower.hasPrefix("https://") {
@@ -111,18 +111,25 @@ enum LinkParser {
         switch path.first?.lowercased() {
         case "shorts", "live", "embed", "v":
             if path.count > 1, isVideoID(path[1]) { return .video(id: path[1], list: playableList, music: music) }
-        case "playlist":
+        case "playlist", "watch":
             if let list { return .playlist(id: list) }
         case "browse":
             if path.count > 1, path[1].hasPrefix("VL") { return .playlist(id: String(path[1].dropFirst(2))) }
+            // An album on YouTube Music. yt-dlp finds the playlist behind it.
+            if path.count > 1, path[1].hasPrefix("MPRE"), let url = parts.url { return .other(url) }
         case "channel", "c", "user":
-            if path.count > 1, let url = URL(string: "https://www.youtube.com/\(path[0])/\(path[1])/videos") { return .channel(url) }
+            if path.count > 1 { return channel("\(path[0])/\(path[1])", tab: path.dropFirst(2).first) }
         case let handle? where handle.hasPrefix("@"):
-            if let url = URL(string: "https://www.youtube.com/\(path[0])/videos") { return .channel(url) }
+            return channel(path[0], tab: path.dropFirst().first)
         default:
             break
         }
         return nil
+    }
+
+    private static func channel(_ name: String, tab: String?) -> Link? {
+        let tab = tab.flatMap { ["shorts", "streams"].contains($0) ? $0 : nil } ?? "videos"
+        return URL(string: "https://www.youtube.com/\(name)/\(tab)").map { .channel($0) }
     }
 
     static func isVideoID(_ text: String) -> Bool {

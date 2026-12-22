@@ -22,7 +22,7 @@ struct Problem: Error, Hashable, Codable {
         case .privateVideo: return "This video is private. Ask the owner for access, or try another link."
         case .removed: return "This video isn't available anymore."
         case .region: return "This video is blocked in your country."
-        case .age: return "YouTube wants you signed in for this one. Turn on your browser's sign-in in Settings, then try again."
+        case .age: return "This one only plays when you're signed in. Turn on your browser's sign-in in Settings, then try again."
         case .signIn: return "YouTube wants proof you're a person. Wait a while, or turn on your browser's sign-in in Settings."
         case .members: return "This video is for channel members. Turn on your browser's sign-in in Settings if you're a member."
         case .live: return "This is still live. Try again after it ends."
@@ -53,38 +53,48 @@ struct Problem: Error, Hashable, Codable {
 
     /// Checked in order, so specific wording comes before general wording.
     private static let patterns: [(String, Kind)] = [
-        ("not a bot", .signIn),
+        ("not a bot", .signIn), ("captcha challenge", .signIn),
         ("confirm your age", .age), ("age-restricted", .age), ("inappropriate for some users", .age),
         ("private video", .privateVideo), ("video is private", .privateVideo),
         ("members-only", .members), ("join this channel", .members), ("available to this channel's members", .members),
-        ("not available in your country", .region), ("geo restriction", .region), ("blocked it in your country", .region),
+        ("available in your country", .region), ("available from your location", .region), ("geo restriction", .region),
+        ("geo-restricted", .region), ("blocked it in your country", .region),
         ("live event will begin", .upcoming), ("premieres in", .upcoming), ("premiere will begin", .upcoming),
         ("rate-limited by youtube", .slowDown), ("ip is likely being blocked", .slowDown), ("http error 429", .slowDown),
         ("too many requests", .slowDown),
         ("no space left on device", .diskFull), ("errno 28", .diskFull),
-        ("could not find safari cookies", .cookies), ("failed to load cookies", .cookies), ("find-generic-password failed", .cookies),
-        ("could not find chrome cookies", .cookies), ("could not find firefox cookies", .cookies), ("cannot decrypt", .cookies),
+        ("cookies.binarycookies", .cookies), ("cookies database", .cookies), ("could not find safari cookies", .cookies),
+        ("failed to load cookies", .cookies), ("find-generic-password failed", .cookies), ("could not find firefox cookies", .cookies),
+        ("could not find chrome cookies", .cookies), ("cannot decrypt", .cookies),
         ("ffmpeg not found", .toolMissing), ("ffprobe and ffmpeg not found", .toolMissing), ("ffmpeg is not installed", .toolMissing),
         ("no supported javascript runtime", .toolMissing),
-        ("drm protected", .protected),
+        ("drm protected", .protected), ("drm protection", .protected),
         ("requested format is not available", .versionGone),
-        ("http error 403", .refused),
+        ("http error 403", .refused), ("page needs to be reloaded", .refused),
         ("challenge solving failed", .siteChanged), ("unable to extract", .siteChanged), ("no video formats found", .siteChanged),
-        ("signature extraction failed", .siteChanged), ("only images are available", .siteChanged),
-        ("video unavailable", .removed), ("has been removed", .removed), ("no longer available", .removed),
+        ("signature extraction failed", .siteChanged), ("only images are available", .siteChanged), ("not available on this app", .siteChanged),
+        ("video unavailable", .removed), ("video is unavailable", .removed), ("video is not available", .removed),
+        ("has been removed", .removed), ("no longer available", .removed), ("recording is not available", .removed),
         ("account associated with this video has been terminated", .removed), ("playlist does not exist", .removed),
         ("http error 404", .removed), ("http error 410", .removed),
-        ("unsupported url", .unsupported), ("is not a valid url", .unsupported),
+        ("unsupported url", .unsupported), ("is not a valid url", .unsupported), ("no video could be found", .unsupported),
+        ("there is no video in this post", .unsupported),
+        ("login required", .age), ("login details are needed", .age), ("log in to", .age), ("please sign in", .age), ("registered users", .age),
         ("failed to resolve", .offline), ("failed to establish a new connection", .offline), ("nodename nor servname", .offline),
         ("network is unreachable", .offline), ("internet connection appears to be offline", .offline),
-        ("connection reset", .offline), ("timed out", .offline), ("no route to host", .offline),
+        ("connection reset", .offline), ("timed out", .offline), ("no route to host", .offline), ("connection refused", .offline),
+        ("without response", .offline), ("incompleteread", .offline), ("content too short", .offline), ("certificate_verify_failed", .offline),
         ("permission denied", .folder), ("operation not permitted", .folder), ("read-only file system", .folder),
         ("postprocessing:", .converting), ("conversion failed", .converting),
     ]
 
     /// Works out what happened from yt-dlp's error lines.
     static func classify(_ lines: [String]) -> Problem {
-        let errors = lines.filter { $0.hasPrefix("ERROR:") }
+        // For a part that didn't arrive, yt-dlp ends the line right after "ERROR:" and explains on the next one.
+        let errors = lines.indices.filter { lines[$0].hasPrefix("ERROR:") }.map { index in
+            let isBare = lines[index].trimmingCharacters(in: .whitespaces) == "ERROR:"
+            return isBare && index + 1 < lines.count ? "ERROR: " + lines[index + 1] : lines[index]
+        }
         let details = (errors.isEmpty ? Array(lines.suffix(6)) : errors).joined(separator: "\n")
         for source in [errors, lines] {
             let text = source.joined(separator: "\n").lowercased()
