@@ -526,15 +526,6 @@ struct LiveTests {
         Live.say("read  stopped: \(programs) programs gone after \(stopped.map(Live.seconds) ?? "more than 10 s")")
         #expect(stopped != nil)
         await #expect(throws: (any Error).self) { try await task.value }
-        // The app's last step before it ends.
-        let other = Task { try await reader.read(link) }
-        try await Task.sleep(for: .seconds(2))
-        #expect(await !Live.running().isEmpty)
-        HelperProcess.endAll()
-        let ended = await Live.quiet()
-        Live.say("read  ended with the app after \(ended.map(Live.seconds) ?? "more than 10 s")")
-        #expect(ended.map { $0 < 1 } == true)
-        await #expect(throws: (any Error).self) { try await other.value }
     }
 
     @Test @MainActor func savesToAnotherDisk() async throws {

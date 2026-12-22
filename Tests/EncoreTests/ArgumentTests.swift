@@ -220,6 +220,16 @@ struct MediaKitArgumentTests {
         #expect(!sound(.ringtone, cover: cover).contains("attached_pic"))
     }
 
+    /// Copied Opus that's cut while it's read starts before zero, and VLC and others then refuse the file.
+    @Test func cutsCopiedOpusOnItsWayOut() {
+        let range = ClipRange(start: 7, end: 10)
+        let copied = sound(.opus, codec: "opus", range: range), converted = sound(.opus, codec: "aac", range: range), song = sound(.m4a, range: range)
+        func cutsFirst(_ list: [String]) -> Bool { (list.firstIndex(of: "-ss") ?? .max) < (list.firstIndex(of: "-i") ?? 0) }
+        #expect(copied.contains("-ss") && !cutsFirst(copied))
+        #expect(cutsFirst(converted))
+        #expect(cutsFirst(song))
+    }
+
     @Test func keepsRingtonesShort() {
         let long = sound(.ringtone, range: ClipRange(start: 10, end: 90))
         #expect(long.starts(with: ["-ss", "10.000", "-to", "50.000"]))

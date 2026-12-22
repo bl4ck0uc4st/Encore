@@ -117,7 +117,11 @@ struct MediaKit: Sendable {
             let start = range?.start ?? 0
             range = ClipRange(start: start, end: min(range?.end ?? start + 30, start + AudioFormat.ringtoneLimit))
         }
-        if let range { list += ["-ss", seconds(range.start), "-to", seconds(range.end)] }
+        let cut = range.map { ["-ss", seconds($0.start), "-to", seconds($0.end)] } ?? []
+        // Opus that's only copied has to be cut on its way out. Cut on its way in, it begins before zero,
+        // and most players can't open that.
+        let cutsLast = format == .opus && codec == "opus"
+        if !cutsLast { list += cut }
         list += ["-i", input.path]
 
         let picture = cover != nil && pictureNote == nil && format.holdsArtwork
@@ -153,6 +157,7 @@ struct MediaKit: Sendable {
             }
         }
         if format == .m4a || format == .alac { list += ["-movflags", "+faststart"] }
+        if cutsLast { list += cut }
         list += tags.arguments
         return list + [output.path]
     }

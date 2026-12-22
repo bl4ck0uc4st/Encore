@@ -4,7 +4,7 @@ name: Release
 # CFBundleShortVersionString in Resources/Info.plist and the notes come from CHANGELOG.md.
 on:
   push:
-    branches: [main, release]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:

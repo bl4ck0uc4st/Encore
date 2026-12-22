@@ -2,10 +2,8 @@ name: Live tests
 
 # Runs the engine with the real yt-dlp, FFmpeg and Deno: installs them, saves test films from a small
 # website on the runner, and tries a few public pages. Slow and dependent on other sites, so it only
-# runs on its own branch or by hand.
+# runs by hand.
 on:
-  push:
-    branches: [live]
   workflow_dispatch:
 
 concurrency:
