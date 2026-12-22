@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum Pace {
+private enum FrameRate {
     /// Sixty times a second is plenty for light, even on faster screens. Less when the battery is low or
     /// the person wants little motion.
     static func interval(calm: Bool) -> Double {
@@ -19,7 +19,7 @@ struct BackLights: View {
     var body: some View {
         let rig = Lamp.rig(for: plan, gel: gel).map { (lamp: $0, beam: LightPainter.beam($0.colour), glow: LightPainter.glow($0.colour)) }
         let spot = LightPainter.spot(gel)
-        TimelineView(.animation(minimumInterval: Pace.interval(calm: reduceMotion), paused: !isMoving)) { time in
+        TimelineView(.animation(minimumInterval: FrameRate.interval(calm: reduceMotion), paused: !isMoving)) { time in
             let cue = board.cue(at: time.date, calm: reduceMotion)
             Canvas { context, _ in
                 context.clip(to: Path(CGRect(x: 0, y: 0, width: plan.size.width, height: plan.lip)))
@@ -75,7 +75,7 @@ struct FrontLights: View {
     var body: some View {
         let rig = Lamp.rig(for: plan, gel: gel).map { (lamp: $0, glow: LightPainter.glow($0.colour)) }
         let warm = LightPainter.glow(LightPainter.amber)
-        TimelineView(.animation(minimumInterval: Pace.interval(calm: reduceMotion), paused: !isMoving)) { time in
+        TimelineView(.animation(minimumInterval: FrameRate.interval(calm: reduceMotion), paused: !isMoving)) { time in
             let cue = board.cue(at: time.date, calm: reduceMotion)
             Canvas { context, _ in
                 drawBar(context)
