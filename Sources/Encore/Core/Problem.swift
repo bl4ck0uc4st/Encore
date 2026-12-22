@@ -47,6 +47,8 @@ struct Problem: Error, Hashable, Codable {
 
     /// Worth one more go without the parallel parts or the saved page data.
     var mayWorkPlainly: Bool { [.refused, .versionGone, .unknown, .siteChanged].contains(kind) }
+    /// yt-dlp gives up on the whole video when it can't fetch or add the picture a site names for it.
+    var mayComeFromCover: Bool { kind == .converting || details.lowercased().contains("unsupported url scheme") }
     /// Newer download tools often fix these.
     var mayNeedUpdate: Bool { kind == .siteChanged || kind == .refused }
     var canRetry: Bool { ![.privateVideo, .removed, .region, .protected, .unsupported].contains(kind) }

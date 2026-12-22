@@ -116,6 +116,16 @@ struct ProbeTests {
         #expect(picture.qualities.map(\.name) == ["720p"])
     }
 
+    @Test func completesShortPictureAddresses() throws {
+        func picture(_ address: String) throws -> String? {
+            try media(JSON(text: #"{"id":"x","webpage_url":"https://example.com/films/one","thumbnail":"\#(address)"}"#)).artwork?.absoluteString
+        }
+        #expect(try picture("https://cdn.example.com/a.jpg") == "https://cdn.example.com/a.jpg")
+        #expect(try picture("/covers/a.jpg") == "https://example.com/covers/a.jpg")
+        #expect(try picture("//cdn.example.com/a.jpg") == "https://cdn.example.com/a.jpg")
+        #expect(try picture("a.jpg") == "https://example.com/films/a.jpg")
+    }
+
     @Test func noticesLiveAndUpcoming() throws {
         #expect(try media(JSON(text: #"{"id":"x","live_status":"is_live"}"#)).isLive)
         #expect(try media(JSON(text: #"{"id":"x","live_status":"is_upcoming"}"#)).isUpcoming)

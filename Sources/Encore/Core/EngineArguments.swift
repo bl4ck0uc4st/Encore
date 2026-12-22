@@ -170,12 +170,20 @@ enum EngineArguments {
 
     /// The same choice without subtitles, for when the site refuses to send them.
     static func withoutSubtitles(_ selection: [String]) -> [String] {
+        dropping(["--embed-subs", "--write-auto-subs", "--write-subs"], withValue: "--sub-langs", from: selection)
+    }
+
+    /// The same choice without a cover, for when the site names a picture that can't be used.
+    static func withoutCover(_ selection: [String]) -> [String] {
+        dropping(["--embed-thumbnail"], withValue: "--convert-thumbnails", from: selection)
+    }
+
+    private static func dropping(_ flags: Set<String>, withValue option: String, from selection: [String]) -> [String] {
         var list: [String] = [], skipNext = false
         for item in selection {
             if skipNext { skipNext = false; continue }
-            if ["--embed-subs", "--write-auto-subs", "--write-subs"].contains(item) { continue }
-            if item == "--sub-langs" { skipNext = true; continue }
-            list.append(item)
+            if item == option { skipNext = true; continue }
+            if !flags.contains(item) { list.append(item) }
         }
         return list
     }

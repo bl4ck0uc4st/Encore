@@ -11,6 +11,8 @@ final class HelperProcess: @unchecked Sendable {
     }
 
     private static let timers = DispatchQueue(label: "Encore.HelperProcess", qos: .userInitiated)
+    private static let registry = NSLock()
+    nonisolated(unsafe) private static var running: Set<pid_t> = []
 
     private let lock = NSLock()
     private var pid: pid_t = 0
@@ -44,7 +46,8 @@ final class HelperProcess: @unchecked Sendable {
         return (exit, printed.lines.joined(separator: "\n"), complaints.lines)
     }
 
-    /// Asks politely first so partial files are left in a state that can resume.
+    /// Asks politely first, so files get closed properly. While yt-dlp fetches several parts together it
+    /// would only listen once each part is complete, so the firmer signals follow soon.
     func stop() {
         lock.lock()
         let first = !stopRequested
@@ -53,9 +56,22 @@ final class HelperProcess: @unchecked Sendable {
         if first, running { killpg(pid, SIGINT) }
         lock.unlock()
         guard first, running else { return }
-        for (delay, signal) in [(2.0, SIGTERM), (4.0, SIGKILL)] {
+        for (delay, signal) in [(0.4, SIGTERM), (2.0, SIGKILL)] {
             Self.timers.asyncAfter(deadline: .now() + delay) { self.send(signal) }
         }
+    }
+
+    /// Ends every program that's still running, at once. Without this, one could go on by itself after Encore has quit.
+    static func endAll() {
+        registry.lock()
+        defer { registry.unlock() }
+        running.forEach { killpg($0, SIGKILL) }
+    }
+
+    private static func note(_ child: pid_t, isRunning: Bool) {
+        registry.lock()
+        defer { registry.unlock() }
+        if isRunning { running.insert(child) } else { running.remove(child) }
     }
 
     private func send(_ signal: Int32) {
@@ -108,7 +124,10 @@ final class HelperProcess: @unchecked Sendable {
             throw CancellationError()
         }
         let status = posix_spawn(&child, program.path, &actions, &attributes, argv, envp)
-        if status == 0 { pid = child }
+        if status == 0 {
+            pid = child
+            Self.note(child, isRunning: true)
+        }
         lock.unlock()
         close(outPipe[1])
         close(errPipe[1])
@@ -149,6 +168,7 @@ final class HelperProcess: @unchecked Sendable {
         lock.lock()
         ended = true
         lock.unlock()
+        Self.note(child, isRunning: false)
         var status: Int32 = 0
         while waitpid(child, &status, 0) == -1 && errno == EINTR {}
         let signal = status & 0x7f

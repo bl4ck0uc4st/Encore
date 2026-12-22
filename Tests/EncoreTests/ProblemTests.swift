@@ -68,6 +68,20 @@ struct ProblemTests {
         #expect(problem.details == "ERROR: [download] Got error: HTTP Error 403: Forbidden. Giving up after 3 retries")
     }
 
+    /// yt-dlp's words for a cover without a full address, one that isn't a picture and one it can't convert.
+    @Test(arguments: [
+        "ERROR: Unable to handle request: Unsupported url scheme: \"\" (requests, urllib, websockets)",
+        "ERROR: Postprocessing: Unable to embed using ffprobe & ffmpeg; Error opening output files: Invalid argument",
+        "ERROR: Preprocessing: Conversion failed!",
+    ])
+    func suspectsTheCover(_ line: String) { #expect(Problem.classify([line]).mayComeFromCover) }
+
+    @Test func doesntBlameTheCoverForEverything() {
+        #expect(!Problem.classify(["ERROR: Unsupported URL: https://example.com/"]).mayComeFromCover)
+        #expect(!Problem(.refused).mayComeFromCover)
+        #expect(!Problem(.diskFull).mayComeFromCover)
+    }
+
     @Test func survivesSilence() {
         #expect(Problem.classify([]) == Problem(.unknown))
         #expect(Problem.classify(["ERROR:"]).kind == .unknown)

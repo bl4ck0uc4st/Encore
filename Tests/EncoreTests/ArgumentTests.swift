@@ -163,6 +163,12 @@ struct ArgumentTests {
         #expect(!video({ $0.skipSponsors = true }, isYouTube: false).contains("--sponsorblock-remove"))
     }
 
+    @Test func leavesOnlyTheCoverOut() {
+        let list = video()
+        #expect(list.contains("--embed-thumbnail") && list.contains("--convert-thumbnails"))
+        #expect(EngineArguments.withoutCover(list) == list.filter { !["--embed-thumbnail", "--convert-thumbnails", "jpg"].contains($0) })
+    }
+
     @Test func picksSound() {
         #expect(EngineArguments.audio(.m4a, skipSponsors: false, isYouTube: true) == ["-f", "ba[ext=m4a]/ba[acodec~='^(mp4a|aac)']/ba/b"])
         #expect(EngineArguments.audio(.opus, skipSponsors: false, isYouTube: true) == ["-f", "ba[acodec=opus]/ba/b"])

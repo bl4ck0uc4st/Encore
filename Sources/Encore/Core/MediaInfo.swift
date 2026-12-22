@@ -188,7 +188,9 @@ extension MediaInfo {
            LinkParser.isVideoID(id), json["thumbnail"].string == nil {
             return YouTubeArtwork.standard(id)
         }
-        if let address = json["thumbnail"].string, let url = URL(string: address) { return url }
+        // Some sites leave out the first part of the address.
+        let page = json["webpage_url"].string.flatMap(URL.init(string:))
+        if let address = json["thumbnail"].string, let url = URL(string: address, relativeTo: page)?.absoluteURL, url.scheme != nil { return url }
         let best = json["thumbnails"].array
             .compactMap { item -> (URL, Double)? in
                 guard let url = item["url"].string.flatMap(URL.init(string:)) else { return nil }
