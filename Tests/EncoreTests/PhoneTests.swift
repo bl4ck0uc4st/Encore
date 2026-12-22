@@ -3,6 +3,7 @@ import CoreImage
 import Foundation
 import Network
 import Testing
+import WebKit
 @testable import Encore
 
 struct PhoneRequestTests {
@@ -166,10 +167,7 @@ struct PhoneDoorTests {
 }
 
 struct PhonePictureTests {
-    private func picture(_ data: Data?) throws -> NSBitmapImageRep {
-        let data = try #require(data)
-        return try #require(NSBitmapImageRep(data: data))
-    }
+    private func picture(_ data: Data?) throws -> NSBitmapImageRep { try #require(NSBitmapImageRep(data: data ?? Data())) }
 
     /// Phones round the corners themselves, so the icon has to reach all the way into them.
     @MainActor
@@ -400,12 +398,17 @@ struct PhoneDeskTests {
     }
 
     @Test func opensPlaylistsOnTheMac() async throws {
+        // Whatever is playing on the stage goes on. The list waits behind it.
+        model.stage = StageModel(HistoryItem(id: UUID(), kind: .video, title: "A film", subtitle: "", summary: "", files: [], folder: "", bytes: 0, date: Date()))
+        model.showPhone = true
         let sent = await post("send", "{\"text\":\"https://www.youtube.com/playlist?list=PL1234567890\"}")
         #expect(sent.answer["message"].string == "Opening on your Mac, so you can pick what to save.")
         let isOpen = await eventually { desk.items.first?.stage == .opened }
         #expect(isOpen)
         #expect(model.desk.link == .playlist(id: "PL1234567890"))
         #expect(model.queue.items.isEmpty)
+        #expect(model.stage != nil)
+        #expect(!model.showPhone)
         let item = try await newest()
         #expect(item["state"].string == "opened")
     }
@@ -442,6 +445,59 @@ struct PhoneDeskTests {
         #expect(desk.address(byName: true)?.hasPrefix("http://Studio-Mac.local:51515/") == true)
         #expect(desk.items.isEmpty)
         UserDefaults.standard.removeObject(forKey: Pref.phoneSecret)
+    }
+}
+
+/// The real page from the real server, in the engine an iPhone uses.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct PhoneBrowserTests {
+    @Test func sendsALinkAndWatchesIt() async throws {
+        _ = Sandbox.folder
+        let tools = HelperTools()
+        tools.pretend(.installing, rows: [:], versions: [:])
+        let model = AppModel(tools: tools, history: HistoryStore(items: []), pretending: []), desk = model.phone, secret = PhoneSecret.make()
+        desk.pretend(number: "127.0.0.1", name: "Studio-Mac.local", port: 1, secret: secret, mac: "Mum & Dad's <Mac>")
+        let news = Collector<PhoneServer.News>()
+        let server = PhoneServer(secret: secret, names: ["127.0.0.1"], news: { news.add($0) }, answer: { await desk.answer($0) })
+        defer { server.stop() }
+        server.start(on: nil)
+        _ = await eventually { !news.values.isEmpty }
+        guard case .listening(let port)? = news.values.first else { throw Problem(.offline, details: "\(news.values)") }
+
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 390, height: 844))
+        view.load(URLRequest(url: try #require(URL(string: "http://127.0.0.1:\(port)/\(secret)/"))))
+        func read(_ script: String) async -> String { (try? await view.evaluateJavaScript("String(\(script))")) as? String ?? "" }
+        func wait(for wanted: String, _ script: String) async -> String {
+            for _ in 0..<100 {
+                if await read(script) == wanted { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            return await read(script)
+        }
+
+        let greeting = await wait(for: "to Mum & Dad's <Mac>", "document.getElementById('to')?.textContent")
+        #expect(greeting == "to Mum & Dad's <Mac>")
+        // The page knows whether the Mac answers, so this also proves that asking for news works.
+        try await Task.sleep(for: .milliseconds(400))
+        let title = await read("document.getElementById('title').textContent")
+        #expect(title == "Send a link")
+        #expect(desk.isVisited)
+
+        _ = await read("(document.getElementById('link').value = 'https://youtu.be/dQw4w9WgXcQ', document.querySelector('[value=audio]').click(), document.getElementById('form').requestSubmit(), 1)")
+        let message = await wait(for: "Sent to your Mac.", "document.getElementById('say').textContent")
+        #expect(message == "Sent to your Mac.")
+        #expect(desk.items.count == 1)
+        #expect(desk.items.first?.asAudio == true)
+        let state = await wait(for: "item failed big", "document.querySelector('.item')?.className")
+        #expect(state == "item failed big")
+        let field = await read("document.getElementById('link').value")
+        #expect(field.isEmpty)
+
+        // With a new code this page is out, and says so.
+        server.update(secret: PhoneSecret.make(), names: ["127.0.0.1"])
+        let farewell = await wait(for: "New code needed", "document.getElementById('title').textContent")
+        #expect(farewell == "New code needed")
     }
 }
 

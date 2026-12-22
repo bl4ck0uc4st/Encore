@@ -93,14 +93,14 @@ final class AppModel: ObservableObject {
 
     /// Handles pasted, dropped and sent links. Nothing downloads until the person says so.
     @discardableResult
-    func open(text: String) -> Bool {
+    func open(text: String, interrupting: Bool = true) -> Bool {
         let links = LinkParser.all(in: text)
         guard let first = links.first else {
             show(Toast(text: "That doesn't look like a link. Copy the address from your browser and try again.", symbol: "link", isProblem: true))
             return false
         }
         clipboardOffer = nil
-        leaveStage()
+        if interrupting { leaveStage() }
         let songs = links.filter(\.isSpotify)
         whenToolsAreReady { [self] in
             if first.isSpotify {

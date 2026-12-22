@@ -43,7 +43,12 @@ private struct CodeStage: View {
     var body: some View {
         let isLit = address != nil
         ZStack {
+            // The curtain hangs as wide as on the big stage and is cut off at the sides. Squeezed into
+            // this narrow strip, its folds would be too fine.
             StageBackdrop(gel: .velvet, spot: Spot(center: UnitPoint(x: 0.5, y: 0.47), radius: 172, brightness: isLit ? 1 : 0.14))
+                .frame(width: 900)
+                .frame(width: 360)
+                .clipped()
             GeometryReader { space in
                 Group {
                     if let address, let code = QRCode(address) {
