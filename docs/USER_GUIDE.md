@@ -146,7 +146,7 @@ On an iPhone you can also make a shortcut once and then send links from the Shar
 
 Your phone and your Mac have to be on the same Wi-Fi, and Encore has to be open. The connection stays inside your network. The address holds a long random code, and Encore doesn't answer anyone who doesn't know it. **Make a new code** locks out every phone that had the old one. It's off until you turn it on.
 
-If the page doesn't open, click **It doesn't open on my phone**. Usually it's a guest network, a VPN on the phone, or the Mac's firewall.
+If the page doesn't open, click **It doesn't open on my phone**. Usually it's a guest network, a VPN on the phone, or the Mac's firewall. [Send links from your phone](PHONE.md) has every step, the Share menu shortcut, and what keeps it private.
 
 ## From any app
 
