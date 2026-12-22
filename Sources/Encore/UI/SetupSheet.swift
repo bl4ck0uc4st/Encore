@@ -106,7 +106,8 @@ private struct Lamp: View {
                 Image(systemName: "checkmark").font(.system(size: 14, weight: .black)).foregroundStyle(Gel.velvet.ink).frame(width: 38, height: 38)
             }
         }
-        .frame(width: 38, height: 38)
+        // The cloth is wider than the lamp. Its left end is the part that shows.
+        .frame(width: 38, height: 38, alignment: .leading)
         .clipShape(Circle())
         .shadow(color: Gel.velvet.halo.opacity(isDone ? 0.6 : 0), radius: 6)
         .animation(.linear(duration: 0.2), value: progress)
