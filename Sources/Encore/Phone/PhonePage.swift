@@ -56,8 +56,7 @@ enum PhonePage {
     }
 
     /// The app icon without its rounded corners, because phones cut their own.
-    static func icon(side: Int = 512) -> Data? {
-        let file = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+    static func icon(from file: URL? = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"), side: Int = 512) -> Data? {
         guard let picture = file.flatMap(NSImage.init(contentsOf:)) ?? NSImage(named: NSImage.applicationIconName) else { return nil }
         // The middle of the icon is curtain and spotlight from edge to edge.
         let whole = CGFloat(side) / 0.69, shift = (CGFloat(side) - whole) / 2
@@ -66,9 +65,11 @@ enum PhonePage {
 
     /// A picture small enough to send around the house in no time.
     static func thumbnail(_ image: NSImage, longest: CGFloat = 800) -> Data? {
-        guard image.size.width > 0, image.size.height > 0 else { return nil }
-        let scale = min(1, longest / max(image.size.width, image.size.height))
-        let size = NSSize(width: max(1, (image.size.width * scale).rounded()), height: max(1, (image.size.height * scale).rounded()))
+        // The size in points depends on what the file says about printing, so the pixels count.
+        let width = CGFloat(image.representations.map(\.pixelsWide).max() ?? 0), height = CGFloat(image.representations.map(\.pixelsHigh).max() ?? 0)
+        guard width > 0, height > 0 else { return nil }
+        let scale = min(1, longest / max(width, height))
+        let size = NSSize(width: max(1, (width * scale).rounded()), height: max(1, (height * scale).rounded()))
         return draw(width: Int(size.width), height: Int(size.height), type: .jpeg) { image.draw(in: NSRect(origin: .zero, size: size)) }
     }
 
@@ -129,7 +130,7 @@ button { border: 0; cursor: pointer; touch-action: manipulation }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 
 /* The stage: a dim curtain with one follow spot on it. */
-.stage { --top: env(safe-area-inset-top, 0px); --y: calc(var(--top) + 190px); --r: min(212px, 55vw); position: relative; isolation: isolate; overflow: hidden; padding: calc(var(--top) + 66px) 20px 78px; text-align: center; color: var(--ink) }
+.stage { --top: env(safe-area-inset-top, 0px); --r: min(205px, 52.5vw); --y: calc(var(--top) + var(--r) + 14px); position: relative; isolation: isolate; overflow: hidden; padding: calc(var(--top) + 78px) 20px 0; text-align: center; color: var(--ink) }
 .stage > i { position: absolute; inset: 0; z-index: -1 }
 .cloth, .light, .bare { background: var(--cloth-top) }
 .cloth::after, .light::after, .bare::after { content: ""; position: absolute; inset: 0; background: var(--cloth-low); -webkit-mask-image: linear-gradient(transparent, #000); mask-image: linear-gradient(transparent, #000) }
@@ -148,41 +149,42 @@ h1 { font: 900 clamp(46px, 15.6vw, 66px)/.96 var(--poster); font-stretch: conden
 form { max-width: 400px; margin: 20px auto 0 }
 .field { display: flex; align-items: center; height: 58px; padding: 0 7px 0 21px; border-radius: 29px; background: #fffdfa; box-shadow: 0 7px 20px rgba(40,4,10,.34) }
 .field:focus-within { box-shadow: 0 0 0 3px var(--ink), 0 7px 20px rgba(40,4,10,.34) }
-.field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font-size: 17px; font-weight: 500; appearance: none; -webkit-appearance: none; border-radius: 0; text-overflow: ellipsis }
+.field input { flex: 1; min-width: 0; height: 100%; margin-right: 10px; border: 0; outline: 0; background: none; color: var(--ink); font-size: 17px; font-weight: 500; appearance: none; -webkit-appearance: none; border-radius: 0; text-overflow: ellipsis }
 .field input::placeholder { color: #7a5a61; opacity: 1; font-weight: 400 }
 .field button { flex: none; height: 44px; min-width: 44px; padding: 0 17px; border-radius: 22px; background: rgba(51,4,15,.1); color: var(--ink); font-size: 16px; font-weight: 650 }
 .row { display: flex; gap: 10px; margin-top: 12px }
 fieldset { flex: 1.25; display: flex; min-width: 0; padding: 4px; border: 0; border-radius: 27px; background: rgba(51,4,15,.17) }
 fieldset label { position: relative; flex: 1 }
 fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
-fieldset span { display: grid; place-items: center; height: 46px; border-radius: 23px; font-weight: 650; transition: background-color .15s, color .15s }
+fieldset span { display: grid; place-items: center; height: 46px; border-radius: 23px; font-size: 17px; font-weight: 650; transition: background-color .15s, color .15s }
 fieldset input:checked + span { background: var(--ink); color: var(--cream) }
-.send { flex: 1; height: 54px; border-radius: 27px; background: var(--red); color: #fff; font-size: 18px; font-weight: 750; box-shadow: 0 5px 14px rgba(60,4,14,.4) }
+.send { flex: 1; height: 54px; border-radius: 27px; background: var(--red); color: #fff; font-size: 17px; font-weight: 750; box-shadow: 0 5px 14px rgba(60,4,14,.4) }
 .send:active, .field button:active { filter: brightness(.88) }
 .send[aria-busy=true] { opacity: .72 }
 :focus-visible, fieldset input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px }
 .field input:focus-visible { outline: 0 }
-.say { position: absolute; left: 18px; right: 18px; bottom: 14px; display: flex; justify-content: center }
+.say { display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 12px 0 14px }
 .say p { max-width: 360px; padding: 9px 17px; border-radius: 20px; background: var(--cream); color: var(--ink); font-size: 15px; line-height: 1.32; font-weight: 600; text-wrap: balance }
 .say p:empty { display: none }
 
 /* The lights go out when the Mac doesn't answer. */
-.out { color: var(--cream); padding-bottom: 92px }
+.out { color: var(--cream) }
 .out .halo, .out .light { opacity: 0 }
 .out h1 { font-size: clamp(42px, 13.4vw, 58px) }
 .out .to { max-width: 320px; margin: 9px auto 0; font-weight: 500 }
 .out fieldset { background: rgba(255,241,228,.18) }
 .out fieldset input:checked + span { background: var(--cream); color: var(--ink) }
-.again { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; position: absolute; left: 18px; right: 18px; bottom: 20px }
+.out .say { display: none }
+.again { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 18px 0 20px }
 .again > * { display: inline-flex; align-items: center; height: 46px; padding: 0 20px; border-radius: 23px; background: var(--cream); color: var(--ink); font-weight: 650; text-decoration: none }
 .again a { background: rgba(255,241,228,.18); color: var(--cream) }
 
-main { max-width: 620px; margin: 0 auto; padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 26px) }
+main { max-width: 620px; margin: 0 auto; padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 26px); overflow-x: hidden; overflow-x: clip }
 h2 { font-size: 18px; font-weight: 750 }
 .empty { margin-top: 4px; color: var(--quiet) }
 ul { list-style: none }
 .item { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line) }
-.item.big { display: block; padding-bottom: 16px }
+.item.big { display: block; padding-bottom: 16px; scroll-margin: 18px }
 .art { position: relative; aspect-ratio: 16 / 9; --at: 0% }
 .glow { position: absolute; top: -14%; bottom: -14%; left: var(--at); width: 120px; margin-left: -60px; background: radial-gradient(closest-side, rgba(255,190,120,.62), transparent); opacity: 0; transition: left 1s linear, opacity .4s }
 .film { position: absolute; inset: 0; overflow: hidden; border-radius: 10px; background: #2b272e }
@@ -204,7 +206,7 @@ h3 { font-size: 16px; line-height: 1.27; font-weight: 650; display: -webkit-box;
 .big h3 { font: 800 27px/1.06 var(--poster); font-stretch: condensed; letter-spacing: -.004em; text-wrap: balance; -webkit-line-clamp: 3; padding-bottom: 2px }
 .note { margin-top: 3px; color: var(--quiet); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere }
 .state { margin-top: 3px; color: var(--quiet); font-size: 14px; line-height: 1.35; font-weight: 600; font-variant-numeric: tabular-nums }
-.big .note, .big .state { font-size: 15px }
+.big .note, .big .state { min-height: 20px; font-size: 15px }
 .working .state, .finishing .state, .reading .state { color: var(--moving) }
 .failed .state { color: var(--warning) }
 .saved .state { color: var(--good) }
@@ -226,7 +228,7 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
 .foot { margin-top: 20px; color: var(--quiet); font-size: 14px; text-align: center; text-wrap: balance }
 
 @media (prefers-color-scheme: dark) { .copy button { background: var(--cream); color: var(--ink) } }
-@media (min-width: 560px) { .stage { --r: 236px } .item { grid-template-columns: 160px minmax(0, 1fr) } }
+@media (min-width: 560px) { .stage { --r: 226px } .item { grid-template-columns: 160px minmax(0, 1fr) } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important }
   .reading .edge, .finishing .edge { left: 50% }
@@ -254,7 +256,7 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
     </div>
   </form>
   <div class="say" role="status" aria-live="polite"><p id="say"></p></div>
-  <div class="again" id="again" hidden><button type="button" id="retry">Try again</button><a id="other" hidden>Other address</a></div>
+  <div class="again" id="again" hidden><button type="button" id="retry">Try again</button><a id="other" hidden>Try another address</a></div>
 </header>
 <main>
   <section aria-labelledby="sent">
@@ -362,7 +364,11 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
       draw((await ask('status')).items);
       lights(true);
       wait = isBusy ? 1000 : 2500;
-    } catch (error) { lights(false, error.message); }
+    } catch (error) {
+      lights(false, error.message);
+      // An old code never works again, so there's no point in asking on and on.
+      if (error.message === 'gone') return;
+    }
     clearTimeout(timer);
     if (!document.hidden) timer = setTimeout(refresh, wait);
   }
@@ -434,7 +440,13 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
   function make() {
     const box = get('row').content.firstElementChild.cloneNode(true), part = name => box.querySelector(name);
     const row = { box, art: part('.art'), title: part('h3'), note: part('.note'), state: part('.state'), retry: part('.retry'), pictures: [...box.querySelectorAll('img')], id: '', was: '' };
-    row.pictures.forEach(picture => picture.addEventListener('load', () => picture.classList.add('here')));
+    row.pictures.forEach(picture => {
+      picture.addEventListener('load', () => picture.classList.add('here'));
+      // The cloth behind it would show as a thin red line around the corners.
+      picture.addEventListener('transitionend', () => picture.parentElement.classList.remove('bare'));
+      // Without an address the next round tries again.
+      picture.addEventListener('error', () => picture.removeAttribute('src'));
+    });
     row.retry.addEventListener('click', async () => {
       row.retry.hidden = true;
       try { draw((await ask('again', { id: row.id })).items); } catch (error) { lights(false, error.message); }
@@ -460,7 +472,8 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
       row.art.setAttribute('aria-label', item.title);
       row.title.textContent = item.title;
       row.note.textContent = item.note;
-      row.note.hidden = !item.note;
+      // The newest one keeps the line free, so nothing jumps when the details arrive.
+      row.note.hidden = !item.note && index > 0;
       row.state.textContent = item.line;
       row.retry.hidden = !item.again;
       if (item.art) row.pictures.forEach(picture => { if (!picture.src) picture.src = base + item.art; });

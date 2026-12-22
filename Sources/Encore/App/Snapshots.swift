@@ -298,11 +298,15 @@ private struct Demo {
     }
     var versions: [HelperKind: String] { [.ytdlp: "2026.12.12", .ffmpeg: "8.1.3-2", .deno: "2.9.9"] }
 
-    /// An address from no real network, with a made-up secret.
     var phone: PhoneDesk {
         let desk = PhoneDesk()
-        desk.pretend(number: "192.168.1.20", name: "Studio-Mac.local", port: 51515, secret: "k7m2xw9pq4rtd8hvc3ny6bfg5sze")
+        connect(desk)
         return desk
+    }
+
+    /// An address from no real network, with a made-up secret.
+    private func connect(_ desk: PhoneDesk) {
+        desk.pretend(number: "192.168.1.20", name: "Studio-Mac.local", port: 51515, secret: "k7m2xw9pq4rtd8hvc3ny6bfg5sze")
     }
 
     // MARK: Downloads
@@ -355,6 +359,7 @@ private struct Demo {
         tools.pretend(.ready, rows: [:], versions: versions)
         let model = AppModel(tools: tools, history: HistoryStore(items: isDownloads ? saved : []), pretending: items)
         model.section = section
+        if isDownloads { connect(model.phone) }
         prepare(model)
         return model
     }

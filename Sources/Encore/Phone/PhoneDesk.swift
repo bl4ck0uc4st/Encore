@@ -39,6 +39,8 @@ final class PhoneDesk: ObservableObject {
     @Published private(set) var isBlocked = false
     /// A phone has the page open right now.
     @Published private(set) var isVisited = false
+    /// The title of what just arrived, for a few seconds.
+    @Published private(set) var arrival: String?
     private(set) var items: [Item] = []
 
     private weak var model: AppModel?
@@ -49,6 +51,7 @@ final class PhoneDesk: ObservableObject {
     private var tries = 0
     private var retrying: Task<Void, Never>?
     private var leaving: Task<Void, Never>?
+    private var fading: Task<Void, Never>?
     private var activity: NSObjectProtocol?
     private var watching: AnyCancellable?
     private var icon: Data?
@@ -179,6 +182,7 @@ final class PhoneDesk: ObservableObject {
 
     /// Reads this Mac's addresses again. They change with the network.
     func look() {
+        guard monitor != nil else { return }
         let interfaces = PhoneNetwork.interfaces(on: path)
         numbers = interfaces.map(\.address)
         let best = PhoneNetwork.best(interfaces), local = PhoneNetwork.localName
@@ -207,13 +211,12 @@ final class PhoneDesk: ObservableObject {
     }
 
     /// For previews, pictures and tests.
-    func pretend(number: String, name: String, port: UInt16, secret: String, isVisited: Bool = false) {
+    func pretend(number: String, name: String, port: UInt16, secret: String) {
         isOn = true
         self.number = number
         self.name = name
         self.port = port
         self.secret = secret
-        self.isVisited = isVisited
     }
 
     // MARK: Answering
@@ -320,7 +323,8 @@ final class PhoneDesk: ObservableObject {
             }
             (line, percent) = (download.status, download.fraction)
             switch download.phase {
-            case .waiting, .finding, .starting: state = "waiting"
+            case .waiting: state = "waiting"
+            case .finding, .starting: state = "reading"
             case .downloading: state = "working"
             case .finishing: state = "finishing"
             case .paused: state = "paused"
@@ -476,6 +480,17 @@ final class PhoneDesk: ObservableObject {
         change(item.id) { $0.stage = .queued(request.id) }
         model.queue.add([request])
         model.show(Toast(text: "From your phone: \(request.title)", symbol: "iphone"))
+        announce(request.title)
+    }
+
+    private func announce(_ title: String) {
+        arrival = title
+        fading?.cancel()
+        fading = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(7))
+            guard !Task.isCancelled else { return }
+            self?.arrival = nil
+        }
     }
 
     private func openOnMac(_ link: Link, _ item: Item) {
@@ -484,6 +499,8 @@ final class PhoneDesk: ObservableObject {
             found.title = link.shortName
             found.stage = .opened
         }
+        // The sheet with the code would hide what there is to pick from.
+        model.showPhone = false
         AppDelegate.shared?.showMain()
         model.open(text: link.url.absoluteString)
         model.show(Toast(text: "From your phone: \(link.shortName)", symbol: "iphone"))

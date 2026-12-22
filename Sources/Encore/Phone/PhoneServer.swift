@@ -14,7 +14,7 @@ final class PhoneServer: @unchecked Sendable {
     typealias Answer = @Sendable (PhoneRequest) async -> PhoneResponse
 
     static let mostVisits = 16
-    static let mostPerDevice = 8
+    static let mostPerDevice = 12
 
     /// One connection, from hello to goodbye.
     private final class Visit: @unchecked Sendable {
