@@ -4,21 +4,21 @@ import SwiftUI
 /// Draws hanging velvet once per colour and keeps the picture.
 @MainActor
 enum Velvet {
-    private static var cache: [Gel: CGImage] = [:]
+    private static var cache: [String: CGImage] = [:]
 
-    static func image(_ gel: Gel) -> CGImage {
-        if let ready = cache[gel] { return ready }
-        let made = draw(gel, width: 1500, height: 480, folds: 15)
-        cache[gel] = made
+    static func image(_ gel: Gel, isLit: Bool = false) -> CGImage {
+        let key = gel.rawValue + (isLit ? "+" : "")
+        if let ready = cache[key] { return ready }
+        let made = draw(isLit ? gel.lit : gel.cloth, width: 1500, height: 480, folds: 15)
+        cache[key] = made
         return made
     }
 
     /// Every pixel's shade depends on where it falls across a fold. The folds sway a little and
     /// vary in width on the way down, so the cloth doesn't look like stripes.
-    private static func draw(_ gel: Gel, width: Int, height: Int, folds: Double) -> CGImage {
+    private static func draw(_ stops: Gel.Ramp, width: Int, height: Int, folds: Double) -> CGImage {
         let steps = 512
         var ramp = [SIMD3<Float>](repeating: .zero, count: steps)
-        let stops = gel.folds
         for index in 0..<steps {
             let place = Double(index) / Double(steps - 1)
             let upper = stops.firstIndex { $0.at >= place } ?? stops.count - 1
@@ -72,8 +72,8 @@ struct StageBackdrop: View {
     var body: some View {
         GeometryReader { space in
             ZStack {
-                curtain
-                Color(hex: 0x12040A).opacity(0.62)
+                Cloth(gel: gel, isLit: false)
+                gel.dim.opacity(0.62)
                 if spot.isSearching && !reduceMotion {
                     TimelineView(.animation) { time in
                         light(at: sweep(time.date, in: space.size))
@@ -81,7 +81,9 @@ struct StageBackdrop: View {
                 } else {
                     light(at: CGPoint(x: space.size.width * spot.center.x, y: space.size.height * spot.center.y))
                 }
-                LinearGradient(colors: [.black.opacity(0.38), .clear, .clear, .black.opacity(0.28)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(stops: [.init(color: .black.opacity(0.30), location: 0), .init(color: .clear, location: 0.3),
+                                       .init(color: .clear, location: 0.65), .init(color: .black.opacity(0.26), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
             }
             .frame(width: space.size.width, height: space.size.height)
             .clipped()
@@ -90,31 +92,26 @@ struct StageBackdrop: View {
         .allowsHitTesting(false)
     }
 
-    private var curtain: some View {
-        Image(decorative: Velvet.image(gel), scale: 1)
-            .resizable()
-            .interpolation(.high)
-    }
-
     private func light(at point: CGPoint) -> some View {
-        ZStack {
-            // A glow around the edge, then the lit cloth itself.
+        let size = spot.radius * 2
+        return ZStack {
             Circle()
-                .fill(Theme.light.opacity(0.34))
-                .frame(width: spot.radius * 2.1, height: spot.radius * 2.1)
-                .blur(radius: 44)
+                .fill(gel.halo.opacity(0.42))
+                .frame(width: size + 40, height: size + 40)
+                .blur(radius: 46)
                 .position(point)
             ZStack {
-                curtain
-                RadialGradient(colors: [Color(hex: 0xFFE8C4, opacity: 0.72), Color(hex: 0xFFCF98, opacity: 0.42), Color(hex: 0xFFBE8C, opacity: 0.30)],
+                Cloth(gel: gel, isLit: true)
+                RadialGradient(stops: [.init(color: Color(hex: 0xFFF4DC, opacity: 0.86), location: 0), .init(color: Color(hex: 0xFFF0D0, opacity: 0.54), location: 0.5),
+                                       .init(color: Color(hex: 0xFFE8C0, opacity: 0.18), location: 0.84), .init(color: Color(hex: 0xFFE8C0, opacity: 0), location: 1)],
                                center: .center, startRadius: 0, endRadius: spot.radius)
-                    .frame(width: spot.radius * 2, height: spot.radius * 2)
+                    .frame(width: size, height: size)
                     .position(point)
             }
             .mask {
                 Circle()
-                    .frame(width: spot.radius * 2, height: spot.radius * 2)
-                    .blur(radius: 5)
+                    .frame(width: size, height: size)
+                    .blur(radius: 6)
                     .position(point)
             }
         }
@@ -124,6 +121,50 @@ struct StageBackdrop: View {
     private func sweep(_ date: Date, in size: CGSize) -> CGPoint {
         let time = date.timeIntervalSinceReferenceDate
         return CGPoint(x: size.width * (0.5 + 0.33 * sin(time * 1.25)), y: size.height * (0.56 + 0.12 * sin(time * 2.1 + 0.8)))
+    }
+}
+
+/// A stretch of velvet, lit or not. Both have exactly the same folds, so light can move over them.
+struct Cloth: View {
+    let gel: Gel
+    let isLit: Bool
+
+    var body: some View {
+        Image(decorative: Velvet.image(gel, isLit: isLit), scale: 1)
+            .resizable()
+            .interpolation(.high)
+    }
+}
+
+/// A curtain that is itself a progress bar: gold light creeps across as everything comes in.
+struct ProgressCurtain: View {
+    let gel: Gel
+    /// Nil when nothing is running.
+    let progress: Double?
+
+    var body: some View {
+        GeometryReader { space in
+            ZStack(alignment: .leading) {
+                Cloth(gel: gel, isLit: false)
+                gel.dim.opacity(progress == nil ? 0.25 : 0.5)
+                if let progress {
+                    let edge = space.size.width * min(1, max(0.03, progress))
+                    Cloth(gel: gel, isLit: true)
+                        .mask(alignment: .leading) {
+                            HStack(spacing: 0) {
+                                Rectangle()
+                                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 46)
+                            }
+                            .frame(width: edge + 23)
+                        }
+                }
+                LinearGradient(colors: [.black.opacity(0.34), .black.opacity(0.08), .black.opacity(0.36)], startPoint: .top, endPoint: .bottom)
+            }
+            .animation(.easeInOut(duration: 0.6), value: progress)
+        }
+        .clipped()
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 
@@ -196,49 +237,75 @@ struct Artwork: View {
     }
 }
 
-/// Encore's progress bar: the picture itself. The part that has arrived is lit, the rest is dark.
+/// Encore's progress bar: the picture itself. The part that has arrived is lit, the rest is dark,
+/// and a bright edge marks where the light has reached.
 struct LitArtwork: View {
+    enum Mode { case moving, resting, finishing }
+
     let urls: [URL?]
     let progress: Double
     var symbol = "play.rectangle"
     var cornerRadius: CGFloat = 8
-    /// A finishing step has no exact progress, so the light sweeps slowly instead.
-    var isFinishing = false
+    var mode = Mode.moving
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { space in
-            let edge = space.size.width * min(1, max(0, progress))
+            let width = space.size.width
+            let shown = min(1, max(0, progress))
             ZStack(alignment: .leading) {
-                Artwork(urls, symbol: symbol)
-                    .saturation(0.12)
-                    .brightness(-0.12)
-                    .overlay(Color.black.opacity(0.58))
-                Artwork(urls, symbol: symbol)
-                    .mask(alignment: .leading) {
-                        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
-                                       startPoint: .leading, endPoint: .trailing)
-                            .frame(width: progress >= 1 ? space.size.width * 1.2 : edge)
-                    }
-                if progress > 0 && progress < 1 {
-                    LinearGradient(colors: [.clear, Theme.light.opacity(0.85), .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 12)
-                        .offset(x: edge - 9)
-                        .blendMode(.plusLighter)
+                if mode == .moving, shown > 0, shown < 1 {
+                    Ellipse()
+                        .fill(RadialGradient(colors: [Color(hex: 0xFFBE78, opacity: 0.6), .clear], center: .center, startRadius: 0, endRadius: space.size.height * 0.62))
+                        .frame(width: space.size.height, height: space.size.height * 1.4)
+                        .offset(x: width * shown - space.size.height / 2)
                 }
-                if isFinishing && !reduceMotion {
+                ZStack(alignment: .leading) {
+                    Artwork(urls, symbol: symbol)
+                        .saturation(0.1)
+                        .overlay(Color.black.opacity(0.62))
+                    Artwork(urls, symbol: symbol)
+                        .overlay(Color.black.opacity(mode == .resting && shown < 1 ? 0.3 : 0))
+                        .mask(alignment: .leading) {
+                            HStack(spacing: 0) {
+                                Rectangle()
+                                if shown < 1 { LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 5) }
+                            }
+                            .frame(width: shown >= 1 ? width : max(0, width * shown))
+                        }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                switch mode {
+                case .moving where shown > 0 && shown < 1:
+                    LightEdge().offset(x: width * shown - 20)
+                case .finishing where !reduceMotion:
                     TimelineView(.animation) { time in
-                        let turn = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.2) / 2.2
-                        LinearGradient(colors: [.clear, Theme.light.opacity(0.4), .clear], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: space.size.width * 0.5)
-                            .offset(x: space.size.width * (turn * 1.6 - 0.55))
-                            .blendMode(.plusLighter)
+                        // Two edges meet in the middle, like the halves of a file being joined.
+                        let turn = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.8) / 1.8
+                        let reach = 0.5 - 0.5 * cos(turn * .pi)
+                        ZStack(alignment: .leading) {
+                            LightEdge().offset(x: width * 0.5 * reach - 20)
+                            LightEdge().offset(x: width * (1 - 0.5 * reach) - 20)
+                        }
+                        .opacity(1 - pow(turn, 6))
                     }
+                default:
+                    EmptyView()
                 }
             }
-            .animation(reduceMotion ? nil : .linear(duration: 0.25), value: progress)
+            .animation(reduceMotion ? nil : .linear(duration: 0.25), value: shown)
         }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .accessibilityHidden(true)
+    }
+
+    private struct LightEdge: View {
+        var body: some View {
+            ZStack {
+                LinearGradient(colors: [.clear, Theme.light.opacity(0.62), .clear], startPoint: .leading, endPoint: .trailing)
+                Rectangle().fill(Color(hex: 0xFFEED0)).frame(width: 2)
+            }
+            .frame(width: 40)
+            .blendMode(.plusLighter)
+        }
     }
 }

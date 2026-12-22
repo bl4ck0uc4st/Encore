@@ -13,6 +13,7 @@ struct ChoiceRow: View {
     let share: Double
     let isSelected: Bool
     var nameWidth: CGFloat = 66
+    var barWidth: CGFloat = 190
     let action: () -> Void
     @LocalState private var hovering = false
 
@@ -30,13 +31,10 @@ struct ChoiceRow: View {
                     .foregroundStyle(Theme.quiet)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                GeometryReader { space in
-                    Capsule()
-                        .fill(isSelected ? AnyShapeStyle(gel.beam) : AnyShapeStyle(Theme.track))
-                        .frame(width: max(7, space.size.width * share), height: 7)
-                        .frame(maxHeight: .infinity)
-                }
-                .frame(minWidth: 60, maxWidth: 190)
+                Capsule()
+                    .fill(isSelected ? AnyShapeStyle(gel.beam) : AnyShapeStyle(Theme.track))
+                    .frame(width: max(7, barWidth * share), height: 7)
+                    .frame(width: barWidth, alignment: .leading)
                 Text(size)
                     .font(.system(size: 13))
                     .monospacedDigit()
@@ -53,6 +51,18 @@ struct ChoiceRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name). \(note). \(size)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Gives every row the same bar length, so the bars can be compared. The bars shrink before the words do.
+struct ChoiceList<Rows: View>: View {
+    var nameWidth: CGFloat = 66
+    @ViewBuilder let rows: (CGFloat) -> Rows
+    @LocalState private var width: CGFloat = 640
+
+    var body: some View {
+        VStack(spacing: 2) { rows(min(190, max(36, width - nameWidth - 392))) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
 
@@ -130,6 +140,27 @@ struct FolderRow: View {
     }
 }
 
+/// The same choice for the narrow strip under a list.
+struct FolderButton: View {
+    let isMusic: Bool
+    @AppStorage(Pref.videoFolder) private var videoFolder = ""
+    @AppStorage(Pref.musicFolder) private var musicFolder = ""
+
+    var body: some View {
+        let _ = (videoFolder, musicFolder)
+        let folder = Pref.folder(forMusic: isMusic)
+        Button {
+            guard let picked = FolderPicker.pick(startingAt: folder) else { return }
+            if isMusic { musicFolder = picked.path(percentEncoded: false) } else { videoFolder = picked.path(percentEncoded: false) }
+        } label: {
+            Label(Pref.display(folder), systemImage: "folder").lineLimit(1).truncationMode(.head)
+        }
+        .buttonStyle(QuietButton())
+        .help("Choose where to save")
+        .accessibilityLabel("Save to \(Pref.display(folder)). Change")
+    }
+}
+
 @MainActor
 enum FolderPicker {
     static func pick(startingAt folder: URL) -> URL? {
@@ -147,6 +178,7 @@ enum FolderPicker {
 
 /// Two columns that become one scrolling column when the window is narrow.
 struct OptionsLayout<Choices: View, Saving: View, Action: View>: View {
+    let gel: Gel
     @ViewBuilder let choices: Choices
     @ViewBuilder let saving: Saving
     @ViewBuilder let action: Action
@@ -172,6 +204,7 @@ struct OptionsLayout<Choices: View, Saving: View, Action: View>: View {
         }
         .padding(.horizontal, 26)
         .toggleStyle(.checkbox)
+        .tint(gel.fill)
         .font(.system(size: 13.5))
     }
 }
@@ -195,7 +228,7 @@ struct VideoOptionsPanel: View {
     private var picked: VideoQuality? { media.qualities.first { $0.shortSide == desk.quality } }
 
     var body: some View {
-        OptionsLayout {
+        OptionsLayout(gel: gel) {
             HStack {
                 PanelTitle("Quality")
                 Spacer()
@@ -238,14 +271,15 @@ struct VideoOptionsPanel: View {
         let qualities = media.qualities
         let largest = Double(qualities.compactMap(\.bytes).max() ?? 1)
         let best = qualities.first(where: \.hasMacCodec)?.shortSide
-        VStack(spacing: 2) {
+        ChoiceList { barWidth in
             ForEach(qualities) { quality in
                 ChoiceRow(gel: gel,
                           name: quality.name,
                           note: note(for: quality, isBestForMac: quality.shortSide == best, isSmallest: quality.id == qualities.last?.id && qualities.count > 1),
                           size: quality.bytes.map(Wording.bytes) ?? "Unknown",
                           share: Double(quality.bytes ?? 0) / largest,
-                          isSelected: desk.quality == quality.shortSide) {
+                          isSelected: desk.quality == quality.shortSide,
+                          barWidth: barWidth) {
                     desk.quality = quality.shortSide
                     UserDefaults.standard.set(quality.shortSide, forKey: Pref.quality)
                 }
@@ -268,7 +302,7 @@ struct VideoOptionsPanel: View {
     private var versionRows: some View {
         let versions = media.versions
         let largest = Double(versions.compactMap(\.bytes).max() ?? 1)
-        VStack(spacing: 2) {
+        ChoiceList { barWidth in
             ForEach(versions) { stream in
                 let lines = VideoQuality.name(for: stream.nominal ?? 0)
                 ChoiceRow(gel: gel,
@@ -276,7 +310,8 @@ struct VideoOptionsPanel: View {
                           note: versionNote(stream),
                           size: stream.bytes.map(Wording.bytes) ?? "Unknown",
                           share: Double(stream.bytes ?? 0) / largest,
-                          isSelected: desk.version == stream) {
+                          isSelected: desk.version == stream,
+                          barWidth: barWidth) {
                     desk.version = stream
                     desk.quality = stream.shortSide
                     if container == .webm, [.h264, .hevc].contains(stream.video ?? .other) { containerName = VideoContainer.mp4.rawValue }
@@ -362,13 +397,13 @@ struct AudioOptionsPanel: View {
     private var canSplit: Bool { media.chapters.count > 1 && format != .ringtone }
 
     var body: some View {
-        OptionsLayout {
+        OptionsLayout(gel: gel) {
             PanelTitle("Format")
             let largest = AudioFormat.allCases.map(bytes).max() ?? 1
-            VStack(spacing: 2) {
+            ChoiceList(nameWidth: 74) { barWidth in
                 ForEach(AudioFormat.allCases) { option in
                     ChoiceRow(gel: gel, name: option.label, note: option.note, size: Wording.bytes(Int64(bytes(option))),
-                              share: bytes(option) / largest, isSelected: option == format, nameWidth: 74) { formatName = option.rawValue }
+                              share: bytes(option) / largest, isSelected: option == format, nameWidth: 74, barWidth: barWidth) { formatName = option.rawValue }
                     if option == .mp3, format == .mp3 {
                         Segments(options: AudioFormat.bitrates.map { ($0, "\($0) kbit/s") }, selection: $bitrate, label: "MP3 quality")
                             .padding(.leading, 40)

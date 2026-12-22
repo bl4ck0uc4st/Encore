@@ -74,20 +74,42 @@ private struct ToolRow: View {
     private var isDone: Bool { isReady || row?.isDone == true }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
+            Lamp(progress: isDone ? 1 : row.map { Double($0.received) / Double(max(1, $0.total)) } ?? 0, isDone: isDone)
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind.name).font(.system(size: 14, weight: .semibold))
                 Text(kind.purpose).font(.system(size: 12.5)).foregroundStyle(Theme.quiet)
             }
             Spacer()
             if isDone {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 17)).foregroundStyle(Gel.fern.accent).accessibilityLabel("Ready")
+                Text("Ready").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
             } else if let row {
                 Text(row.status.isEmpty ? "\(Int(100 * min(1, Double(row.received) / Double(max(1, row.total)))))%" : row.status)
                     .font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(Theme.quiet)
             }
         }
-        .frame(height: 54)
+        .frame(height: 62)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A small round lamp that fills with light as its tool arrives.
+private struct Lamp: View {
+    let progress: Double
+    let isDone: Bool
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Cloth(gel: .velvet, isLit: false).scaledToFill()
+            Cloth(gel: .velvet, isLit: true).scaledToFill().mask(alignment: .leading) { Rectangle().frame(width: 38 * min(1, max(0, progress))) }
+            if isDone {
+                Image(systemName: "checkmark").font(.system(size: 14, weight: .black)).foregroundStyle(Gel.velvet.ink).frame(width: 38, height: 38)
+            }
+        }
+        .frame(width: 38, height: 38)
+        .clipShape(Circle())
+        .shadow(color: Gel.velvet.halo.opacity(isDone ? 0.6 : 0), radius: 6)
+        .animation(.linear(duration: 0.2), value: progress)
+        .accessibilityHidden(true)
     }
 }

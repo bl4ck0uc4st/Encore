@@ -70,6 +70,7 @@ struct PlaylistScreen: View {
                 }
                 .fixedSize()
             }
+            FolderButton(isMusic: isAudio)
         } action: {
             Button("Download \(Wording.count(picked.count, isAudio ? "song" : "video"))", action: download)
                 .buttonStyle(FilledButton(gel: gel, large: true))
@@ -149,40 +150,45 @@ struct ListStage: View {
                 .frame(maxWidth: 620)
                 .padding(.top, 14)
                 .padding(.horizontal, 24)
-            HStack(spacing: 28) {
+            HStack(spacing: isWide ? 52 : 84) {
                 Artwork(artwork, symbol: "music.note.list")
-                    .frame(width: isWide ? 250 : 144, height: isWide ? 141 : 144)
+                    .frame(width: cover.width, height: cover.height)
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .shadow(color: .black.opacity(0.55), radius: 20, y: 12)
+                    .shadow(color: gel.dim.opacity(0.7), radius: 18, y: 10)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(title)
-                        .font(Theme.poster(42))
+                        .font(Theme.poster(isWide ? 44 : 54))
                         .lineLimit(2)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(0.5)
                         .accessibilityAddTraits(.isHeader)
                     Text(line).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.cream).lineLimit(1)
                 }
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.35), radius: 5)
+                .shadow(color: .black.opacity(0.4), radius: 5)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 60)
+            .padding(.leading, inset)
+            .padding(.trailing, 32)
             .frame(maxHeight: .infinity)
         }
         .frame(height: 256)
         .background {
             GeometryReader { space in
-                StageBackdrop(gel: gel, spot: Spot(center: UnitPoint(x: (60 + (isWide ? 125 : 72)) / max(1, space.size.width), y: 0.63), radius: 142))
+                StageBackdrop(gel: gel, spot: Spot(center: UnitPoint(x: (inset + cover.width / 2) / max(1, space.size.width), y: 155.0 / 256), radius: isWide ? 154 : 136))
             }
             .continuesUnderSidebar()
         }
         .clipped()
     }
+
+    private var cover: CGSize { isWide ? CGSize(width: 250, height: 141) : CGSize(width: 150, height: 150) }
+    private var inset: CGFloat { isWide ? 64 : 96 }
 }
 
 struct ListToolbar: View {
     let count: Int
     let chosen: Int
+    var note = ""
     @Binding var filter: String
     let all: () -> Void
     let none: () -> Void
@@ -193,6 +199,7 @@ struct ListToolbar: View {
             Button("All", action: all).buttonStyle(QuietButton())
             Button("None", action: none).buttonStyle(QuietButton())
             Spacer()
+            if !note.isEmpty { Text(note).font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1) }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.quiet)
                 TextField("Find", text: $filter).textFieldStyle(.plain).frame(width: 140)

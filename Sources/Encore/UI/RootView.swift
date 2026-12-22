@@ -9,7 +9,8 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             Sidebar()
-                .navigationSplitViewColumnWidth(min: 196, ideal: 212, max: 260)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 260)
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             ZStack(alignment: .bottom) {
                 screen
@@ -124,7 +125,7 @@ private struct SidebarRow: View {
                 Image(systemName: section.symbol)
                     .font(.system(size: 15, weight: .medium))
                     .frame(width: 22)
-                    .foregroundStyle(isSelected ? .white : (section == .downloads ? Color.primary : section.gel.accent))
+                    .foregroundStyle(isSelected ? .white : section.gel.accent)
                 Text(section.title)
                     .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? .white : .primary)
@@ -132,8 +133,8 @@ private struct SidebarRow: View {
                 if section == .downloads { QueueBadge(isSelected: isSelected).environmentObject(model.queue) }
             }
             .padding(.horizontal, 9)
-            .frame(height: 36)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(background))
+            .frame(height: 38)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(background))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

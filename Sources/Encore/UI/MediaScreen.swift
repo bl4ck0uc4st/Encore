@@ -85,9 +85,8 @@ private struct ReadingStage: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            StageBackdrop(gel: gel, spot: Spot(radius: 210, isSearching: true)).continuesUnderSidebar().ignoresSafeArea()
-        }
+        .background { StageBackdrop(gel: gel, spot: Spot(radius: 210, isSearching: true)).continuesUnderSidebar().ignoresSafeArea(edges: .vertical) }
+        .ignoresSafeArea(edges: .top)
         .accessibilityElement(children: .contain)
     }
 }
@@ -113,21 +112,20 @@ struct MediaStage: View {
                 .padding(.top, 14)
                 .padding(.horizontal, 24)
             GeometryReader { space in
-                let height = min(space.size.height - 46, 250)
-                HStack(spacing: 36) {
+                let height = min(space.size.height - 44, 250)
+                HStack(spacing: isAudio ? 92 : 44) {
                     Artwork(artworks, symbol: isAudio ? "waveform" : "play.rectangle")
                         .frame(width: isAudio ? height : height * 16 / 9, height: height)
                         .overlay(alignment: .bottomTrailing) {
                             if let duration = media.duration { TimeTag(seconds: duration).padding(9) }
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .shadow(color: Color(hex: 0x140006, opacity: 0.65), radius: 24, y: 16)
+                        .shadow(color: gel.dim.opacity(0.7), radius: 24, y: 16)
                     VStack(alignment: .leading, spacing: 12) {
                         Text(isAudio ? (media.song ?? media.title) : media.title)
-                            .font(Theme.poster(42))
+                            .font(Theme.poster(44))
                             .lineLimit(3)
-                            .minimumScaleFactor(0.55)
-                            .fixedSize(horizontal: false, vertical: false)
+                            .minimumScaleFactor(0.5)
                             .accessibilityAddTraits(.isHeader)
                         Text(isAudio ? (media.artist ?? media.channel) : media.channel)
                             .font(.system(size: 16, weight: .medium))
@@ -138,23 +136,30 @@ struct MediaStage: View {
                         }
                     }
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.35), radius: 5)
+                    .shadow(color: .black.opacity(0.4), radius: 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.leading, 60)
-                .padding(.trailing, 36)
+                .padding(.leading, inset)
+                .padding(.trailing, 32)
                 .frame(width: space.size.width, height: space.size.height, alignment: .center)
             }
         }
         .background {
             GeometryReader { space in
-                let art = isAudio ? 125.0 : 222.0
-                StageBackdrop(gel: gel, spot: Spot(center: UnitPoint(x: (60 + art) / max(1, space.size.width), y: 0.6), radius: 232))
+                // The light stays on the artwork, so the title never has to compete with it.
+                let field = 54.0
+                let height = min(space.size.height - field - 44, 250)
+                let width = isAudio ? height : height * 16 / 9
+                StageBackdrop(gel: gel, spot: Spot(center: UnitPoint(x: (inset + width / 2) / max(1, space.size.width),
+                                                                     y: (field + (space.size.height - field) / 2) / max(1, space.size.height)),
+                                                   radius: isAudio ? height * 0.82 : width * 0.54))
             }
             .continuesUnderSidebar()
         }
         .clipped()
     }
+
+    private var inset: CGFloat { isAudio ? 96 : 56 }
 }
 
 struct TimeTag: View {

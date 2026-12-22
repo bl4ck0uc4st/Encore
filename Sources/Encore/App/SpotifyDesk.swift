@@ -39,7 +39,6 @@ final class SpotifyDesk: ObservableObject {
     var collection: SpotifyCollection? { if case .ready(let value) = state { return value } else { return nil } }
 
     var chosenTracks: [SpotifyTrack] { collection?.tracks.filter { chosen.contains($0.id) } ?? [] }
-    var unsureCount: Int { matches.values.filter { if case .unsure = $0 { return true } else { return false } }.count }
 
     func open(_ links: [Link]) {
         task?.cancel()

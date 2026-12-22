@@ -36,15 +36,49 @@ extension Color {
 }
 
 /// Each part of Encore is lit through its own coloured gel, the way stage lights are.
+/// `house` is the plain charcoal curtain behind the Downloads list, which turns gold as things arrive.
 enum Gel: String, CaseIterable, Hashable {
-    case velvet, peacock, fern
+    case velvet, peacock, fern, house
 
-    /// Shades across one fold of the curtain, from shadow to ridge and back.
-    var folds: [(at: Double, hex: UInt32)] {
+    typealias Ramp = [(at: Double, hex: UInt32)]
+
+    /// Shades across one fold of the unlit curtain, from shadow to ridge and back.
+    var cloth: Ramp {
         switch self {
-        case .velvet: return [(0, 0x6D0B22), (0.22, 0x9C1531), (0.46, 0xD42C51), (0.62, 0xB01A3C), (0.84, 0x7D0F2A), (1, 0x6D0B22)]
-        case .peacock: return [(0, 0x08324D), (0.22, 0x0F557E), (0.46, 0x1F88BA), (0.62, 0x11628C), (0.84, 0x0A3C5C), (1, 0x08324D)]
-        case .fern: return [(0, 0x0A3D24), (0.22, 0x136540), (0.46, 0x279F63), (0.62, 0x167245), (0.84, 0x0D4A2C), (1, 0x0A3D24)]
+        case .velvet: return [(0, 0x6D0B22), (0.22, 0x99132F), (0.46, 0xCF2A4E), (0.62, 0xB01A3C), (0.84, 0x7D0F2A), (1, 0x6D0B22)]
+        case .peacock: return [(0, 0x08324D), (0.22, 0x0D4F76), (0.46, 0x1C83B4), (0.62, 0x11628C), (0.84, 0x0A3C5C), (1, 0x08324D)]
+        case .fern: return [(0, 0x0A3D24), (0.22, 0x115A37), (0.46, 0x22955C), (0.62, 0x167245), (0.84, 0x0D4A2C), (1, 0x0A3D24)]
+        case .house: return [(0, 0x242027), (0.22, 0x37323C), (0.46, 0x544C58), (0.62, 0x3F3944), (0.84, 0x2B272E), (1, 0x242027)]
+        }
+    }
+
+    /// The same folds in the spotlight.
+    var lit: Ramp {
+        switch self {
+        case .velvet: return [(0, 0xD2443F), (0.22, 0xF27D4F), (0.46, 0xFFC488), (0.62, 0xFFA66B), (0.84, 0xE25A48), (1, 0xD2443F)]
+        case .peacock: return [(0, 0x145F83), (0.22, 0x2788B3), (0.46, 0x7CCDE9), (0.62, 0x3A9CC7), (0.84, 0x176B92), (1, 0x145F83)]
+        case .fern: return [(0, 0x17653A), (0.22, 0x2A8B50), (0.46, 0x8AD6A3), (0.62, 0x3FA668), (0.84, 0x1A7042), (1, 0x17653A)]
+        case .house: return [(0, 0x5A3C1D), (0.22, 0x8A6234), (0.46, 0xD9A55F), (0.62, 0xA97A44), (0.84, 0x684824), (1, 0x5A3C1D)]
+        }
+    }
+
+    /// Darkness of the house when the spot is on.
+    var dim: Color {
+        switch self {
+        case .velvet: return Color(hex: 0x12040A)
+        case .peacock: return Color(hex: 0x030C14)
+        case .fern: return Color(hex: 0x020E08)
+        case .house: return Color(hex: 0x0C0A0D)
+        }
+    }
+
+    /// Light that spills past the edge of the spot.
+    var halo: Color {
+        switch self {
+        case .velvet: return Color(hex: 0xFF8A5C)
+        case .peacock: return Color(hex: 0x4FB6E0)
+        case .fern: return Color(hex: 0x58C586)
+        case .house: return Color(hex: 0xE0A85C)
         }
     }
 
@@ -54,6 +88,7 @@ enum Gel: String, CaseIterable, Hashable {
         case .velvet: return Color(hex: 0xD3203F)
         case .peacock: return Color(hex: 0x0B6F9C)
         case .fern: return Color(hex: 0x167A45)
+        case .house: return Color(light: 0x5F5963, dark: 0x57515B)
         }
     }
 
@@ -63,6 +98,7 @@ enum Gel: String, CaseIterable, Hashable {
         case .velvet: return Color(light: 0xC81C3B, dark: 0xFF6B84)
         case .peacock: return Color(light: 0x0B6F9C, dark: 0x5CC3EC)
         case .fern: return Color(light: 0x14713F, dark: 0x69D28A)
+        case .house: return Color(light: 0x4A444E, dark: 0xD6D1D5)
         }
     }
 
@@ -71,7 +107,8 @@ enum Gel: String, CaseIterable, Hashable {
         switch self {
         case .velvet: return Color(light: 0xFBE4E8, dark: 0x4A1A28)
         case .peacock: return Color(light: 0xDDEFF8, dark: 0x12384C)
-        case .fern: return Color(light: 0xDDF2E5, dark: 0x133D28)
+        case .fern: return Color(light: 0xDDF2E5, dark: 0x173B27)
+        case .house: return Theme.sunken
         }
     }
 
@@ -82,6 +119,7 @@ enum Gel: String, CaseIterable, Hashable {
         case .velvet: start = Color(hex: 0xEF4462)
         case .peacock: start = Color(hex: 0x2C9ED2)
         case .fern: start = Color(hex: 0x35B36C)
+        case .house: start = Color(hex: 0xC48A45)
         }
         return LinearGradient(colors: [start, Theme.light], startPoint: .leading, endPoint: .trailing)
     }
@@ -92,6 +130,7 @@ enum Gel: String, CaseIterable, Hashable {
         case .velvet: return Color(hex: 0x33040F)
         case .peacock: return Color(hex: 0x04202F)
         case .fern: return Color(hex: 0x04240F)
+        case .house: return Color(hex: 0x241604)
         }
     }
 }
@@ -99,9 +138,10 @@ enum Gel: String, CaseIterable, Hashable {
 extension AppSection {
     var gel: Gel {
         switch self {
-        case .video, .downloads: return .velvet
+        case .video: return .velvet
         case .audio: return .peacock
         case .spotify: return .fern
+        case .downloads: return .house
         }
     }
 }
@@ -117,6 +157,8 @@ enum Theme {
     static let quiet = Color(light: 0x5F5963, dark: 0xC4BEC3)
     static let track = Color(light: 0xCFC8D1, dark: 0x5B565E)
     static let warning = Color(light: 0x9A5300, dark: 0xFFC069)
+    /// Figures that change while something downloads.
+    static let progress = Color(light: 0x8A4B00, dark: 0xFFC98A)
 
     /// Headlines are set like a gig poster: heavy and narrow.
     static func poster(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font {
@@ -166,6 +208,8 @@ struct QuietButton: ButtonStyle {
 /// Buttons that sit on the curtain, in any appearance.
 struct StageButton: ButtonStyle {
     var isStrong = false
+    /// For cloth that may be brightly lit behind the button.
+    var isDark = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -175,9 +219,15 @@ struct StageButton: ButtonStyle {
             .padding(.horizontal, 14)
             .frame(minHeight: 30)
             .foregroundStyle(isStrong ? Color(hex: 0x2A0610) : .white)
-            .background(Capsule().fill(isStrong ? AnyShapeStyle(Theme.cream) : AnyShapeStyle(.white.opacity(configuration.isPressed ? 0.3 : 0.2))))
+            .background(Capsule().fill(background(configuration.isPressed)))
+            .overlay(Capsule().strokeBorder(.white.opacity(isDark ? 0.24 : 0)))
             .opacity(isEnabled ? 1 : 0.5)
             .contentShape(Capsule())
+    }
+
+    private func background(_ isPressed: Bool) -> Color {
+        if isStrong { return Theme.cream }
+        return isDark ? .black.opacity(isPressed ? 0.75 : 0.58) : .white.opacity(isPressed ? 0.3 : 0.2)
     }
 }
 

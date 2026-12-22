@@ -88,8 +88,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func showMain(_ section: AppSection? = nil) {
         if let section { model.section = section }
         let window = window ?? makeWindow()
+        let isNew = self.window == nil
         self.window = window
         window.makeKeyAndOrderFront(nil)
+        // With nothing focused, Command V opens the copied link right away.
+        if isNew { DispatchQueue.main.async { window.makeFirstResponder(nil) } }
         NSApp.activate()
     }
 

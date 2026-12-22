@@ -19,12 +19,32 @@ enum Snapshots {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         if let icon = NSImage(contentsOf: artwork.appending(path: "AppIcon-1024.png")) { app.applicationIconImage = icon }
+        Display.useLargestMode()
         Task { @MainActor in
             await Studio(output: output, demo: Demo(artwork: artwork)).shootAll()
             exit(0)
         }
         app.run()
         return true
+    }
+}
+
+/// Build machines start with a tiny screen. A larger, sharper mode gives better pictures.
+private enum Display {
+    static func useLargestMode() {
+        let main = CGMainDisplayID()
+        let options = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
+        let modes = (CGDisplayCopyAllDisplayModes(main, options) as? [CGDisplayMode]) ?? []
+        for mode in modes { print("MODE \(mode.width)x\(mode.height) pixels \(mode.pixelWidth)x\(mode.pixelHeight)") }
+        let roomy = modes.filter { $0.width >= 1280 && $0.height >= 860 }
+        let best = roomy.max { ($0.pixelWidth / $0.width, -$0.width) < ($1.pixelWidth / $1.width, -$1.width) } ?? modes.max { $0.width < $1.width }
+        guard let best else { return }
+        var configuration: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&configuration) == .success else { return }
+        CGConfigureDisplayWithDisplayMode(configuration, main, best, nil)
+        let result = CGCompleteDisplayConfiguration(configuration, .forSession)
+        print("USING \(best.width)x\(best.height) pixels \(best.pixelWidth)x\(best.pixelHeight) \(result == .success ? "ok" : "failed")")
+        fflush(stdout)
     }
 }
 
@@ -57,8 +77,10 @@ private struct Studio {
         await shootSheet("setup", light, SetupSheet().environmentObject(setup).environmentObject(setup.tools))
         let ready = demo.model(.video) { _ in }
         ready.tools.pretend(.ready, rows: [:], versions: demo.versions)
-        for tab in SettingsView.Tab.allCases {
-            await shootSheet("settings-\(tab.rawValue)", tab == .tools ? dark : light, SettingsView(tab: tab).environmentObject(ready).environmentObject(ready.tools))
+        for (index, page) in SettingsWindow.Page.allCases.enumerated() {
+            let window = SettingsWindow.make(ready)
+            (window.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = index
+            await photograph(window, "settings-\(page.rawValue)", page == .tools ? dark : light)
         }
         await shootSheet("uninstall", light, UninstallSheet().environmentObject(ready))
     }
@@ -83,6 +105,7 @@ private struct Studio {
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        window.makeFirstResponder(nil)
         try? await Task.sleep(for: .seconds(1.6))
         // Drawn by the app itself, in case the screen can't be photographed.
         if let view = window.contentView, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) {

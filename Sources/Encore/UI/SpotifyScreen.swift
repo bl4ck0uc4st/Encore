@@ -37,9 +37,8 @@ struct SpotifyScreen: View {
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.35), radius: 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            StageBackdrop(gel: gel, spot: Spot(radius: 210, isSearching: true)).continuesUnderSidebar().ignoresSafeArea()
-        }
+        .background { StageBackdrop(gel: gel, spot: Spot(radius: 210, isSearching: true)).continuesUnderSidebar().ignoresSafeArea(edges: .vertical) }
+        .ignoresSafeArea(edges: .top)
     }
 }
 
@@ -70,7 +69,7 @@ private struct SpotifyList: View {
         VStack(spacing: 0) {
             ListStage(gel: gel, title: collection.name, line: line, artwork: [collection.artwork], text: $desk.text, submit: { model.open(text: $0) })
             if collection.mayBeCut { cutNotice }
-            ListToolbar(count: collection.tracks.count, chosen: desk.chosen.count, filter: $filter,
+            ListToolbar(count: collection.tracks.count, chosen: desk.chosen.count, note: matchNote, filter: $filter,
                         all: { desk.chosen = Set(collection.tracks.map(\.id)) }, none: { desk.chosen = [] })
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -104,6 +103,24 @@ private struct SpotifyList: View {
         return parts.joined(separator: ", ")
     }
 
+    /// "21 matched, 2 to check, 1 not found"
+    private var matchNote: String {
+        var found = 0, unsure = 0, missing = 0, looking = 0
+        for track in collection.tracks {
+            switch desk.matches[track.id] {
+            case .found: found += 1
+            case .unsure: unsure += 1
+            case .missing, .failed: missing += 1
+            default: looking += 1
+            }
+        }
+        if looking > 0 { return "Matching, \(collection.tracks.count - looking) of \(collection.tracks.count)" }
+        var parts = ["\(found) matched"]
+        if unsure > 0 { parts.append("\(unsure) to check") }
+        if missing > 0 { parts.append("\(missing) not found") }
+        return parts.joined(separator: ", ")
+    }
+
     private var cutNotice: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle.fill").foregroundStyle(Theme.warning)
@@ -128,10 +145,7 @@ private struct SpotifyList: View {
                 Toggle("Playlist file", isOn: $writesPlaylist).toggleStyle(.checkbox)
                     .help("Also saves an .m3u8 file, so other players keep the order.")
             }
-            let unsure = desk.unsureCount
-            if unsure > 0 {
-                Text("\(unsure) to check").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.warning)
-            }
+            FolderButton(isMusic: true)
         } action: {
             Button("Download \(Wording.count(ready.count, "song"))", action: download)
                 .buttonStyle(FilledButton(gel: gel, large: true))

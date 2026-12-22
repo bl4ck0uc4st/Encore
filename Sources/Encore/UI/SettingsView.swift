@@ -1,34 +1,14 @@
 import AppKit
 import SwiftUI
 
+/// The settings window, with one toolbar button per page like Apple's own apps.
 @MainActor
 final class SettingsWindow {
     static let shared = SettingsWindow()
-    private var window: NSWindow?
 
-    func show() {
-        let window = window ?? make()
-        self.window = window
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-    }
-
-    private func make() -> NSWindow {
-        let model = AppModel.shared
-        let view = SettingsView().environmentObject(model).environmentObject(model.tools)
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        window.title = "Encore Settings"
-        window.styleMask = [.titled, .closable]
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
-    }
-}
-
-struct SettingsView: View {
-    enum Tab: String, CaseIterable, Identifiable {
+    enum Page: String, CaseIterable {
         case general, downloads, tools, about
-        var id: String { rawValue }
+
         var title: String { rawValue.capitalized }
         var symbol: String {
             switch self {
@@ -40,18 +20,53 @@ struct SettingsView: View {
         }
     }
 
-    @LocalState private var tab = Tab.general
+    private var window: NSWindow?
 
-    init(tab: Tab = .general) { _tab = LocalState(wrappedValue: tab) }
+    func show(_ page: Page? = nil) {
+        let window = window ?? Self.make(.shared)
+        self.window = window
+        if let page, let tabs = window.contentViewController as? NSTabViewController, let index = Page.allCases.firstIndex(of: page) {
+            tabs.selectedTabViewItemIndex = index
+        }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    static func make(_ model: AppModel) -> NSWindow {
+        let tabs = NSTabViewController()
+        tabs.tabStyle = .toolbar
+        for page in Page.allCases {
+            let view = SettingsPage(page: page).environmentObject(model).environmentObject(model.tools)
+            let controller = NSHostingController(rootView: view)
+            controller.title = page.title
+            let item = NSTabViewItem(viewController: controller)
+            item.label = page.title
+            item.image = NSImage(systemSymbolName: page.symbol, accessibilityDescription: page.title)
+            tabs.addTabViewItem(item)
+        }
+        let window = NSWindow(contentViewController: tabs)
+        window.title = Page.general.title
+        window.styleMask = [.titled, .closable]
+        window.toolbarStyle = .preference
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }
+}
+
+private struct SettingsPage: View {
+    let page: SettingsWindow.Page
 
     var body: some View {
-        TabView(selection: $tab) {
-            GeneralSettings().tabItem { Label(Tab.general.title, systemImage: Tab.general.symbol) }.tag(Tab.general)
-            DownloadSettings().tabItem { Label(Tab.downloads.title, systemImage: Tab.downloads.symbol) }.tag(Tab.downloads)
-            ToolSettings().tabItem { Label(Tab.tools.title, systemImage: Tab.tools.symbol) }.tag(Tab.tools)
-            AboutSettings().tabItem { Label(Tab.about.title, systemImage: Tab.about.symbol) }.tag(Tab.about)
+        Group {
+            switch page {
+            case .general: GeneralSettings()
+            case .downloads: DownloadSettings()
+            case .tools: ToolSettings()
+            case .about: AboutSettings()
+            }
         }
-        .frame(width: 560, height: 470)
+        .frame(width: 580, height: page == .tools ? 430 : 520)
     }
 }
 

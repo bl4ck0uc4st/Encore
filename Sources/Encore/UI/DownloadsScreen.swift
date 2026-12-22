@@ -105,46 +105,40 @@ struct DownloadsScreen: View {
         }
         .foregroundStyle(Gel.velvet.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { StageBackdrop(gel: .velvet, spot: Spot(radius: 250)).continuesUnderSidebar().ignoresSafeArea() }
+        .background { StageBackdrop(gel: .velvet, spot: Spot(radius: 280)).continuesUnderSidebar().ignoresSafeArea(edges: .vertical) }
     }
 }
 
-/// A short stretch of curtain. The light moves across it as the whole batch comes in.
+/// A short stretch of curtain that turns gold from left to right as the whole batch comes in.
 private struct DownloadsHeader: View {
     @EnvironmentObject private var queue: DownloadQueue
 
     var body: some View {
         // Totals change with every report, so this view listens to the queue's steady pulse.
         let _ = queue.pulse
-        let overall = queue.overall
-        HStack(alignment: .bottom) {
+        HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(Theme.poster(38, .black))
+                Text(title).font(Theme.poster(42, .black))
                 Text(line).font(.system(size: 14.5, weight: .medium)).foregroundStyle(Theme.cream).monospacedDigit()
             }
             Spacer()
             if queue.isBusy {
-                Button("Pause all") { queue.pauseAll() }.buttonStyle(StageButton())
+                Button("Pause all") { queue.pauseAll() }.buttonStyle(StageButton(isDark: true))
             } else if queue.isPaused {
                 Button("Resume all") { queue.resumeAll() }.buttonStyle(StageButton(isStrong: true))
             }
         }
         .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.4), radius: 5)
-        .padding(.horizontal, 30)
-        .padding(.bottom, 20)
-        .frame(height: 138, alignment: .bottom)
-        .background {
-            StageBackdrop(gel: .velvet, spot: Spot(center: UnitPoint(x: 0.08 + 0.84 * (overall ?? 0.02), y: 0.9), radius: 130, brightness: overall == nil ? 0.45 : 1))
-                .animation(.easeInOut(duration: 0.6), value: overall)
-                .continuesUnderSidebar()
-        }
-        .clipped()
+        .shadow(color: .black.opacity(0.55), radius: 5)
+        .padding(.horizontal, 28)
+        .padding(.top, 12)
+        .frame(height: 134)
+        .background { ProgressCurtain(gel: .house, progress: queue.overall).continuesUnderSidebar() }
     }
 
     private var title: String {
         let running = queue.unfinished.count
-        if running > 0 { return "\(running) downloading" }
+        if running > 0 { return "\(running) to go" }
         return queue.isPaused ? "Paused" : "All saved"
     }
 
@@ -170,10 +164,12 @@ private struct RowBox<Content: View>: View {
 }
 
 private struct RowText: View {
+    enum Tone { case plain, moving, problem }
+
     let title: String
     let detail: String
     let status: String
-    var isProblem = false
+    var tone = Tone.plain
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -182,10 +178,18 @@ private struct RowText: View {
             Text(status)
                 .font(.system(size: 12.5, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(isProblem ? AnyShapeStyle(Theme.warning) : AnyShapeStyle(.primary))
+                .foregroundStyle(color)
                 .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var color: Color {
+        switch tone {
+        case .plain: return Theme.quiet
+        case .moving: return Theme.progress
+        case .problem: return Theme.warning
+        }
     }
 }
 
@@ -194,20 +198,21 @@ private struct DownloadRow: View {
     @EnvironmentObject private var queue: DownloadQueue
 
     private var problem: Problem? { if case .failed(let problem) = item.phase { return problem } else { return nil } }
-    private var isFinishing: Bool {
+    private var mode: LitArtwork.Mode {
         switch item.phase {
-        case .finishing, .finding, .starting: return true
-        default: return false
+        case .finishing, .finding, .starting: return .finishing
+        case .downloading: return .moving
+        default: return .resting
         }
     }
 
     var body: some View {
         RowBox {
-            LitArtwork(urls: [item.artwork], progress: item.fraction, symbol: item.request.isVideo ? "play.rectangle" : "waveform", isFinishing: isFinishing)
+            LitArtwork(urls: [item.artwork], progress: item.fraction, symbol: item.request.isVideo ? "play.rectangle" : "waveform", mode: mode)
                 .frame(width: item.request.isVideo ? 128 : 72, height: 72)
                 .frame(width: 128)
             RowText(title: item.request.title, detail: [item.request.subtitle, item.request.summary].filter { !$0.isEmpty }.joined(separator: ", "),
-                    status: item.status, isProblem: problem != nil)
+                    status: item.status, tone: problem != nil ? .problem : (item.phase.isRunning ? .moving : .plain))
             controls
         }
         .accessibilityElement(children: .combine)
@@ -256,11 +261,11 @@ private struct GroupRow: View {
         let fraction = items.isEmpty ? 0 : items.reduce(0) { $0 + ($1.phase == .done ? 1 : $1.fraction) } / Double(items.count)
         VStack(spacing: 0) {
             RowBox {
-                LitArtwork(urls: [group.artwork, items.first?.artwork], progress: fraction, symbol: "music.note.list", isFinishing: false)
+                LitArtwork(urls: [group.artwork, items.first?.artwork], progress: fraction, symbol: "music.note.list", mode: active ? .moving : .resting)
                     .frame(width: 72, height: 72)
                     .frame(width: 128)
                 RowText(title: group.name, detail: "\(group.isSpotify ? "Spotify" : "YouTube") playlist, \(Wording.count(items.count, word))",
-                        status: status(fraction), isProblem: !failed.isEmpty && !active)
+                        status: status(fraction), tone: active ? .moving : (failed.isEmpty ? .plain : .problem))
                 HStack(spacing: 8) {
                     if !failed.isEmpty, !active { Button("Retry failed") { queue.retryFailed(in: group.id) }.buttonStyle(QuietButton()) }
                     IconButton(symbol: isOpen ? "chevron.up" : "chevron.down", label: isOpen ? "Hide \(word)s" : "Show \(word)s") {
