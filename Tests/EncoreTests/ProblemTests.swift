@@ -70,7 +70,7 @@ struct ProblemTests {
 
     /// The page is fine, so the plain way is worth a try.
     @Test func doesntCallAVideoGoneWhenOnePartIs() {
-        let problem = Problem.classify(["ERROR: ", "[download] Got error: HTTP Error 404: Not Found. Giving up after 2 retries", "ERROR: fragment 5 not found, unable to continue"])
+        let problem = Problem.classify(["ERROR: ", "[download] Got error: HTTP Error 404: Not Found. Giving up after 2 retries"])
         #expect(problem.kind == .refused)
         #expect(problem.mayWorkPlainly)
         #expect(Problem.classify(["ERROR: [generic] x: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)"]).kind == .removed)

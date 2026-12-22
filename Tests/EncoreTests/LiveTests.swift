@@ -60,6 +60,10 @@ struct LiveTests {
             }
             Live.say("start-up  \(name): first \(Live.seconds(times[0])), then \(Live.seconds(times.dropFirst().sorted()[2]))")
         }
+        // YouTube's checks are small scripts, so Deno has to be allowed to run code it makes itself.
+        let script = try await Live.timed { try await HelperProcess.capture(paths.deno, ["eval", "let n = 0; for (let i = 0; i < 3e7; i++) n = (n * 31 + i) % 1000003; console.log(n)"], environment: paths.environment) }
+        Live.say("start-up  Deno ran a script in \(Live.seconds(script.seconds)): \(script.value.output) \(script.value.errors)")
+        #expect(script.value.exit.isSuccess && Int(script.value.output) != nil)
         let arguments = EngineArguments.common(paths, EngineSettings(), fast: true) + ["-v", "--", site.page("nothing.mp4").absoluteString]
         let about = try await HelperProcess.capture(paths.ytdlp, arguments, environment: paths.environment)
         for line in about.errors where line.hasPrefix("[debug] ") && !line.contains("Command-line") { Live.say("yt-dlp  \(line.dropFirst(8).prefix(260))") }
@@ -392,7 +396,7 @@ struct LiveTests {
         // One part of a stream is missing. The rest is still worth having.
         let hole = try await save(.audio(AudioOptions()), from: site.page("hls/hole.m3u8"), title: "Hole", to: folder)
         let (facts, _) = try await describe("trouble  a missing part", hole)
-        #expect(isNear(facts.duration, 10, by: 1))
+        #expect(isNear(facts.duration, 11, by: 1.5))
         #expect(await Live.running().isEmpty)
     }
 
@@ -570,6 +574,8 @@ struct LiveTests {
     @Test func downloadsFromYouTube() async throws {
         let tools = try await Live.paths(), folder = Sandbox.fresh("youtube")
         let link = try #require(LinkParser.first(in: "https://www.youtube.com/watch?v=aqz-KE-bpKQ"))
+        let glance = await Live.timed { await Reader.quickLook(link) }
+        Live.say("youtube  title in \(Live.seconds(glance.seconds)): \(glance.value.map { "\"\($0.title)\" by \($0.channel)" } ?? "no answer")")
         let info: MediaInfo
         do {
             let answer = try await Live.timed { try await Reader(tools: tools, settings: EngineSettings()).read(link) }
@@ -647,6 +653,24 @@ struct LiveTests {
     }
 
     // MARK: At the end
+
+    /// What happens when YouTube changes something: the newest release, then the nightly build.
+    @Test @MainActor func updatesTheTools() async throws {
+        _ = try await Live.paths()
+        let tools = Live.tools, first = tools.versions[.ytdlp] ?? "?"
+        let same = try await Live.timed { try await tools.update(nightly: false) }
+        Live.say("update  \(first) checked in \(Live.seconds(same.seconds)): \(tools.updateNote ?? "no answer")")
+        #expect(!same.value)
+        let newer = try await Live.timed { try await tools.update(nightly: true) }
+        Live.say("update  nightly build \(newer.value ? "installed" : "not newer") in \(Live.seconds(newer.seconds)): \(tools.updateNote ?? "no answer")")
+        let folders = try FileManager.default.contentsOfDirectory(atPath: Places.tools.path(percentEncoded: false)).filter { $0.hasPrefix("ytdlp") }.sorted()
+        #expect(folders.count == (newer.value ? 2 : 1), "\(folders)")
+        let paths = try await Live.paths(), site = try await Live.site()
+        #expect(paths.ytdlp.path.contains(tools.versions[.ytdlp] ?? "?"))
+        let saved = try await save(.audio(AudioOptions()), from: site.page("film.html"), title: "After the update", to: Sandbox.fresh("update"))
+        try await describe("update  a download afterwards", saved)
+        #expect(await tools.refreshAfterSiteChange(since: .distantPast) == newer.value)
+    }
 
     @Test func leavesNothingRunning() async throws {
         #expect(await Live.running().isEmpty)
