@@ -13,7 +13,7 @@ struct PhoneSheet: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            CodeStage().frame(width: 338)
+            CodeStage().frame(width: 360)
             Group {
                 switch page {
                 case .code: CodePage(page: $page)
@@ -25,7 +25,7 @@ struct PhoneSheet: View {
             .padding(.bottom, 20)
             .frame(width: 432, alignment: .topLeading)
         }
-        .frame(height: 536)
+        .frame(height: 506)
         .onAppear { phone.look() }
     }
 }
@@ -38,15 +38,16 @@ private struct CodeStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var address: String? { phone.isOn && !phone.isBlocked && phone.number != nil ? phone.address : nil }
+    private var entrance: AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.86).combined(with: .opacity) }
 
     var body: some View {
         let isLit = address != nil
         ZStack {
-            StageBackdrop(gel: .velvet, spot: Spot(center: UnitPoint(x: 0.5, y: 0.47), radius: 156, brightness: isLit ? 1 : 0.14))
+            StageBackdrop(gel: .velvet, spot: Spot(center: UnitPoint(x: 0.5, y: 0.47), radius: 172, brightness: isLit ? 1 : 0.14))
             GeometryReader { space in
                 Group {
                     if let address, let code = QRCode(address) {
-                        Disc(code: code).transition(reduceMotion ? .opacity : .scale(scale: 0.86).combined(with: .opacity))
+                        Disc(code: code).transition(entrance)
                     } else {
                         dark
                     }
@@ -57,17 +58,22 @@ private struct CodeStage: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.cream)
                 .shadow(color: .black.opacity(0.6), radius: 4)
+                .lineLimit(1)
+                .padding(.horizontal, 22)
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 26)
+                .padding(.bottom, 24)
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.45), value: isLit)
         .animation(.easeOut(duration: 0.2), value: phone.isVisited)
+        .animation(.easeOut(duration: 0.2), value: phone.arrival)
     }
 
     @ViewBuilder
     private var caption: some View {
         if address != nil {
-            if phone.isVisited {
+            if let title = phone.arrival {
+                Label("Got \(title)", systemImage: "arrow.down.circle.fill")
+            } else if phone.isVisited {
                 Label("Your phone is connected", systemImage: "checkmark.circle.fill")
             } else {
                 Text("Point your phone's camera here")
@@ -77,9 +83,12 @@ private struct CodeStage: View {
 
     private var dark: some View {
         VStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 46, weight: .light)).accessibilityHidden(true)
-            Text(message).font(.system(size: 14, weight: .medium)).multilineTextAlignment(.center).frame(maxWidth: 230)
-                .fixedSize(horizontal: false, vertical: true)
+            Group {
+                Image(systemName: symbol).font(.system(size: 46, weight: .light)).accessibilityHidden(true)
+                Text(message).font(.system(size: 14, weight: .medium)).multilineTextAlignment(.center).frame(maxWidth: 230)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .shadow(color: .black.opacity(0.5), radius: 4)
             if !phone.isOn {
                 Button("Turn it on") { phone.turnOn() }.buttonStyle(StageButton(isStrong: true)).keyboardShortcut(.defaultAction)
             } else if phone.isBlocked {
@@ -89,7 +98,6 @@ private struct CodeStage: View {
             }
         }
         .foregroundStyle(Theme.cream)
-        .shadow(color: .black.opacity(0.5), radius: 4)
     }
 
     private var symbol: String {
@@ -103,17 +111,19 @@ private struct CodeStage: View {
         return phone.number == nil ? "This Mac isn't on a network. Connect it to the same Wi-Fi as your phone." : "One moment"
     }
 
-    /// The code on a cream pool of light. The light fades out well before it reaches the squares.
+    /// The code on a cream pool of light. The cream reaches well past the corners, because a camera
+    /// needs a clear border, and only then melts into the lit velvet.
     private struct Disc: View {
         let code: QRCode
 
         var body: some View {
             ZStack {
                 Circle()
-                    .fill(RadialGradient(stops: [.init(color: Color(hex: 0xFFFAF1), location: 0), .init(color: Color(hex: 0xFFF6E8), location: 0.86),
-                                                 .init(color: Color(hex: 0xFFE9CC), location: 1)], center: .center, startRadius: 0, endRadius: 145))
-                    .frame(width: 290, height: 290)
-                QRCodeView(code: code).frame(width: 200, height: 200)
+                    .fill(RadialGradient(stops: [.init(color: Color(hex: 0xFFFAF1), location: 0), .init(color: Color(hex: 0xFFF5E6), location: 0.88),
+                                                 .init(color: Color(hex: 0xFFE6C4, opacity: 0.86), location: 0.94), .init(color: Color(hex: 0xFFD9A8, opacity: 0), location: 1)],
+                                         center: .center, startRadius: 0, endRadius: 170))
+                    .frame(width: 340, height: 340)
+                QRCodeView(code: code).frame(width: 204, height: 204)
             }
         }
     }
@@ -152,7 +162,7 @@ private struct CodePage: View {
                     .font(.system(size: 13))
                 }
             }
-            Text("Only phones with this code get in, and only on the same Wi-Fi. Nothing leaves your network.")
+            Text("Only phones with this code get in, and only on the same Wi-Fi. Links go straight to this Mac, never through the internet.")
                 .font(.system(size: 13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Button("It doesn't open on my phone") { isHelping = true }
@@ -182,7 +192,7 @@ private struct Help: View {
         VStack(alignment: .leading, spacing: 11) {
             Text("If the page doesn't open").font(.system(size: 14, weight: .bold))
             line("wifi", "Put both on the same Wi-Fi. Guest networks usually keep devices apart, and a VPN on the phone can too.")
-            line("shield", "If your Mac's firewall is on, open System Settings, Network, Firewall, Options, and allow incoming connections for Encore.")
+            line("shield", "If macOS asks whether Encore may accept incoming connections, choose Allow. You can change that later in System Settings, Network, Firewall, Options.")
             line("iphone", "If a browser on the phone asks to find devices on your local network, allow it.")
             line("moon.zzz", "Your Mac has to be awake, with Encore open.")
             Button("Open Network Settings") {
@@ -269,7 +279,7 @@ private struct AddressBox: View {
             Text(address)
                 .font(.system(size: 12, design: .monospaced))
                 .textSelection(.enabled)
-                .lineLimit(2)
+                .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel("Address for your phone")

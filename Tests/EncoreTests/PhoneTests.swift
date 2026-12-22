@@ -165,6 +165,40 @@ struct PhoneDoorTests {
     }
 }
 
+struct PhonePictureTests {
+    private func picture(_ data: Data?) throws -> NSBitmapImageRep { try #require(NSBitmapImageRep(data: try #require(data))) }
+
+    /// Phones round the corners themselves, so the icon has to reach all the way into them.
+    @MainActor
+    @Test func fillsTheHomeScreenIconToTheEdges() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Resources/AppIcon.icns").standardizedFileURL
+        let icon = try picture(PhonePage.icon(from: file))
+        #expect(icon.pixelsWide == 512)
+        #expect(icon.pixelsHigh == 512)
+        for (x, y) in [(0, 0), (511, 0), (0, 511), (511, 511)] {
+            let corner = try #require(icon.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            #expect(corner.alphaComponent > 0.99, "\(x) \(y)")
+            #expect(corner.redComponent > corner.greenComponent + 0.08, "\(x) \(y)")
+        }
+        let middle = try #require(icon.colorAt(x: 256, y: 259)?.usingColorSpace(.sRGB))
+        #expect(min(middle.redComponent, middle.greenComponent, middle.blueComponent) > 0.9)
+    }
+
+    @MainActor
+    @Test func shrinksPictures() throws {
+        let demo = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Demo/v1.jpg").standardizedFileURL
+        let large = try #require(NSImage(contentsOf: demo))
+        // Some files claim to be a few centimetres wide.
+        large.size = NSSize(width: 128, height: 72)
+        let data = PhonePage.thumbnail(large)
+        let small = try picture(data)
+        #expect(small.pixelsWide == 800)
+        #expect(small.pixelsHigh == 450)
+        #expect((data?.count ?? 0) < 200_000)
+        #expect(PhonePage.thumbnail(NSImage(size: NSSize(width: 10, height: 10))) == nil)
+    }
+}
+
 struct QRCodeTests {
     /// Draws the code in the sheet's colours and reads it back like a camera would.
     @MainActor
