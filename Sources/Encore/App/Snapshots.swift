@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 
 #if DEBUG
+import WebKit
+
 /// Debug builds can lay out every screen with made-up content for the pictures in the README:
 /// Encore --snapshots <output folder> --artwork <demo pictures>
 /// Each window is announced on standard output so a script can photograph it.
@@ -93,6 +95,30 @@ private struct Studio {
         await shootSheet("phone", light, PhoneSheet().environmentObject(ready).environmentObject(demo.phone))
         await shootSheet("phone-shortcut", dark, PhoneSheet(page: .shortcut).environmentObject(ready).environmentObject(demo.phone))
         await shootSheet("phone-off", light, PhoneSheet().environmentObject(ready).environmentObject(PhoneDesk()))
+        await shootPage("phone-page", dark)
+        await shootPage("phone-page-light", light)
+    }
+
+    /// The page on a phone, served by the real server and drawn by the engine an iPhone uses.
+    private func shootPage(_ name: String, _ appearance: NSAppearance?) async {
+        let model = demo.model(.downloads) { _ in }
+        demo.fill(model.phone, from: model.queue)
+        let desk = model.phone, ports = AsyncStream<UInt16>.makeStream()
+        let server = PhoneServer(secret: demo.secret, names: ["127.0.0.1"], news: { if case .listening(let port) = $0 { ports.continuation.yield(port) } },
+                                 answer: { await desk.answer($0) })
+        server.start(on: nil)
+        defer { server.stop() }
+        var waiting = ports.stream.makeAsyncIterator()
+        guard let port = await waiting.next(), let page = URL(string: "http://127.0.0.1:\(port)/\(demo.secret)/") else { return }
+        // Twice as large, so the picture is as sharp as a phone's screen.
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 780, height: 1688))
+        view.appearance = appearance
+        view.pageZoom = 2
+        view.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
+        view.load(URLRequest(url: page))
+        try? await Task.sleep(for: .seconds(4))
+        guard let picture = try? await view.takeSnapshot(configuration: nil), let data = picture.tiffRepresentation else { return print("PAGE \(name) has no picture") }
+        try? NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])?.write(to: output.appending(path: "\(name).png"))
     }
 
     private func shoot(_ name: String, _ appearance: NSAppearance?, _ model: AppModel, size: NSSize = NSSize(width: 1240, height: 820)) async {
@@ -299,9 +325,23 @@ private struct Demo {
         return desk
     }
 
+    let secret = "k7m2xw9pq4rtd8hvc3ny6bfg5sze"
+
     /// An address from no real network, with a made-up secret.
-    private func connect(_ desk: PhoneDesk) {
-        desk.pretend(number: "192.168.1.20", name: "Studio-Mac.local", port: 51515, secret: "k7m2xw9pq4rtd8hvc3ny6bfg5sze")
+    private func connect(_ desk: PhoneDesk, _ items: [PhoneDesk.Item] = []) {
+        desk.pretend(number: "192.168.1.20", name: "Studio-Mac.local", port: 51515, secret: secret, mac: "Studio Mac", items: items)
+    }
+
+    /// Links that came from a phone: the first one is still on its way.
+    func fill(_ desk: PhoneDesk, from queue: DownloadQueue) {
+        func item(_ title: String, _ note: String, _ stage: PhoneDesk.Item.Stage, _ picture: URL) -> PhoneDesk.Item {
+            PhoneDesk.Item(link: .playlist(id: "demo"), title: title, note: note, stage: stage, picture: try? Data(contentsOf: picture))
+        }
+        connect(desk, [
+            item("Northern lights over Jasper, filmed in one night", "Slow Light Films, 4K video", queue.items.first.map { .queued($0.id) } ?? .opened, video(1)),
+            item("The lighthouse keeper's morning", "Slow Light Films, 1080p video", .saved("Saved, 688 MB"), video(3)),
+            item("Copper Wire", "Mara Quill, M4A song", .saved("Saved, 3.2 MB"), cover(5)),
+        ])
     }
 
     // MARK: Downloads

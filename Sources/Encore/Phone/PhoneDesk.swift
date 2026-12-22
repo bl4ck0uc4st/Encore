@@ -45,6 +45,7 @@ final class PhoneDesk: ObservableObject {
 
     private weak var model: AppModel?
     private var secret = ""
+    private var mac: String?
     private var server: PhoneServer?
     private var monitor: NWPathMonitor?
     private var path: NWPath?
@@ -211,8 +212,10 @@ final class PhoneDesk: ObservableObject {
     }
 
     /// For previews, pictures and tests.
-    func pretend(number: String, name: String, port: UInt16, secret: String) {
+    func pretend(number: String, name: String, port: UInt16, secret: String, mac: String? = nil, items: [Item] = []) {
         isOn = true
+        self.mac = mac
+        self.items = items
         self.number = number
         self.name = name
         self.port = port
@@ -239,7 +242,7 @@ final class PhoneDesk: ObservableObject {
         switch path {
         case "":
             let nonce = PhoneSecret.make()
-            let page = PhonePage.html(base: base, mac: PhoneNetwork.computerName ?? "your Mac", other: address(byName: true), nonce: nonce)
+            let page = PhonePage.html(base: base, mac: mac ?? PhoneNetwork.computerName ?? "your Mac", other: address(byName: true), nonce: nonce)
             return PhoneResponse(status: 200, type: "text/html; charset=utf-8", body: Data(page.utf8), policy: PhonePage.policy(nonce: nonce))
         case "app.webmanifest":
             var response = PhoneResponse.json(PhonePage.manifest(base: base))
@@ -502,7 +505,8 @@ final class PhoneDesk: ObservableObject {
         // The sheet with the code would hide what there is to pick from.
         model.showPhone = false
         AppDelegate.shared?.showMain()
-        model.open(text: link.url.absoluteString)
+        // Someone may be watching a film on the stage. The list waits behind it.
+        model.open(text: link.url.absoluteString, interrupting: false)
         model.show(Toast(text: "From your phone: \(link.shortName)", symbol: "iphone"))
     }
 }
