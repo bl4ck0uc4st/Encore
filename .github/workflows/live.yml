@@ -1,0 +1,51 @@
+name: Live tests
+
+# Runs the engine with the real yt-dlp, FFmpeg and Deno: installs them, saves test films from a small
+# website on the runner, and tries a few public pages. Slow and dependent on other sites, so it only
+# runs on its own branch or by hand.
+on:
+  push:
+    branches: [live]
+  workflow_dispatch:
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  live:
+    name: Real programs on a real Mac
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          swift --version
+          sysctl -n machdep.cpu.brand_string hw.ncpu
+          python3 --version
+
+      - name: Build
+        run: swift build --build-tests
+
+      - name: Run the live tests
+        env:
+          ENCORE_LIVE: "1"
+        run: swift test --skip-build --disable-xctest --filter LiveTests 2>&1 | tee "$RUNNER_TEMP/live.log"
+
+      - name: Results
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP" && [[ -f live.log ]] || exit 0
+          grep '^LIVE' live.log | cut -c7- || true
+          echo
+          grep -E '✘|✔|Test run' live.log || true
