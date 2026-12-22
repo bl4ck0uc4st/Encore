@@ -2,7 +2,7 @@
 # Builds Encore.app from source.
 #   ./build.sh              build into ./build/Encore.app
 #   ./build.sh --install    build, copy to /Applications and open it
-#   ./build.sh --universal  build for Apple silicon and Intel together (needs the full Xcode app)
+#   ./build.sh --universal  build for Apple silicon and Intel together
 #   ./build.sh --dmg        also make ./build/Encore.dmg
 set -euo pipefail
 
@@ -38,18 +38,29 @@ if ! xcrun --find swift >/dev/null 2>&1; then
   exit 1
 fi
 
-ARCHS=()
-if [[ "$UNIVERSAL" -eq 1 ]]; then ARCHS=(--arch arm64 --arch x86_64); fi
-
 echo "==> Building $APP_NAME"
-swift build --package-path "$ROOT" -c release ${ARCHS[@]+"${ARCHS[@]}"}
-BIN_DIR="$(swift build --package-path "$ROOT" -c release ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)"
+PROGRAMS=()
+build_for() {
+  swift build --package-path "$ROOT" -c release "$@"
+  PROGRAMS+=("$(swift build --package-path "$ROOT" -c release "$@" --show-bin-path)/$APP_NAME")
+}
+if [[ "$UNIVERSAL" -eq 1 ]]; then
+  # One processor type at a time. Asking for both at once only works with the full Xcode app.
+  build_for --arch arm64
+  build_for --arch x86_64
+else
+  build_for
+fi
 
 APP="$ROOT/build/$APP_NAME.app"
 echo "==> Putting $APP_NAME.app together"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+if [[ "${#PROGRAMS[@]}" -gt 1 ]]; then
+  lipo -create "${PROGRAMS[@]}" -output "$APP/Contents/MacOS/$APP_NAME"
+else
+  cp "${PROGRAMS[0]}" "$APP/Contents/MacOS/$APP_NAME"
+fi
 strip -x "$APP/Contents/MacOS/$APP_NAME" 2>/dev/null || true
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"

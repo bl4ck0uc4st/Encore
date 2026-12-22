@@ -1,0 +1,137 @@
+name: Development pictures
+
+# Only for development, delete this file when Encore is finished. It photographs every screen and
+# the opened disk image, and keeps the pictures on a side branch called screens-<branch>.
+on:
+  push:
+    branches: [dev, engine, player, release]
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  screens:
+    name: Screens
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Photograph the screens
+        run: scripts/snapshots.sh "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pictures-screens
+          path: ${{ runner.temp }}/shots
+          retention-days: 3
+
+  disk-image:
+    name: Disk image on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: macOS 26, runner: macos-26, key: "26" }
+          - { system: macOS 27, runner: xcode-27, key: "27" }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      KEY: ${{ matrix.key }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          ./build.sh --universal --dmg
+          cp build/Encore.dmg "$RUNNER_TEMP/designed.dmg"
+
+      - name: Try the other ways of making it
+        continue-on-error: true
+        run: |
+          python3 -V
+          rm -rf build/dmg-tools
+          ENCORE_PYTHON="$(command -v python3)" scripts/make_dmg.sh build/Encore.app "$RUNNER_TEMP/newer.dmg"
+          cat build/dmg-tools/ready
+          scripts/check_dmg.sh "$RUNNER_TEMP/newer.dmg" --universal --designed
+          ENCORE_PLAIN_DMG=1 scripts/make_dmg.sh build/Encore.app "$RUNNER_TEMP/plain.dmg"
+          scripts/check_dmg.sh "$RUNNER_TEMP/plain.dmg" --universal
+          ls -la "$RUNNER_TEMP"/*.dmg
+
+      - name: Photograph the window
+        run: |
+          cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
+          import CoreGraphics
+          import Foundation
+          let owner = CommandLine.arguments[1]
+          for window in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] {
+              guard window["kCGWindowOwnerName"] as? String == owner, window["kCGWindowLayer"] as? Int == 0,
+                    let bounds = window["kCGWindowBounds"] as? [String: Double], let id = window["kCGWindowNumber"] as? Int else { continue }
+              print(id, Int(bounds["Width"] ?? 0), Int(bounds["Height"] ?? 0), Int(bounds["X"] ?? 0), Int(bounds["Y"] ?? 0), window["kCGWindowName"] as? String ?? "?")
+          }
+          SWIFT
+          swiftc -O -o "$RUNNER_TEMP/windows" "$RUNNER_TEMP/windows.swift"
+          out="$RUNNER_TEMP/shots"
+          shoot() {
+            "$RUNNER_TEMP/windows" Finder
+            screencapture -x "$out/dmg-$KEY-$1-desktop.png" || true
+            id="$("$RUNNER_TEMP/windows" Finder | awk '$2 > 300 && $3 > 200 { print $1; exit }')"
+            if [[ -n "$id" ]]; then screencapture -x -l"$id" "$out/dmg-$KEY-$1.png" || true; fi
+          }
+          hdiutil attach -quiet "$RUNNER_TEMP/designed.dmg"
+          open /Volumes/Encore
+          sleep 6
+          shoot light
+          osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' || defaults write -g AppleInterfaceStyle Dark
+          sleep 5
+          shoot dark
+          osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' || true
+          ls -la "$out"
+
+      - name: See how macOS reacts to a downloaded copy
+        continue-on-error: true
+        run: |
+          spctl --status || true
+          ditto /Volumes/Encore/Encore.app /Applications/Encore.app
+          xattr -w com.apple.quarantine "0083;$(printf '%x' "$(date +%s)");Safari;$(uuidgen)" /Applications/Encore.app
+          spctl --assess --type execute --verbose=4 /Applications/Encore.app || true
+          open /Applications/Encore.app || true
+          sleep 8
+          screencapture -x "$RUNNER_TEMP/shots/first-open-$KEY.png" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-disk-image-${{ matrix.key }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 3
+
+  keep:
+    name: Keep the pictures on a side branch
+    needs: [screens, disk-image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pictures-*
+          path: pictures
+          merge-multiple: true
+      - name: Push them
+        run: |
+          cd pictures
+          git init -q -b "screens-${GITHUB_REF_NAME//\//-}"
+          git config user.name "Vraj Patel"
+          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
+          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
