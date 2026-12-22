@@ -140,10 +140,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openClipboard()
     }
     @objc func menuFocusLink(_ sender: Any?) {
+        model.leaveStage()
         showMain()
         NotificationCenter.default.post(name: .focusLinkField, object: nil)
     }
     @objc func menuPhone(_ sender: Any?) {
+        model.leaveStage()
         showMain()
         model.showPhone = true
     }

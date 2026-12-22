@@ -35,6 +35,12 @@ jobs:
         run: swift build --build-tests 2>&1 | tee "$RUNNER_TEMP/compile.log" | grep -vE '^\[[0-9]+/[0-9]+\]' 
       - name: Test
         run: swift test --skip-build --disable-xctest
+      - name: Build the app and the disk image
+        if: ${{ !cancelled() }}
+        run: |
+          ./build.sh --dmg
+          scripts/check_app.sh build/Encore.app --launch
+          scripts/check_dmg.sh build/Encore.dmg --designed
       - name: Photograph the screens
         if: ${{ !cancelled() }}
         run: scripts/snapshots.sh "$RUNNER_TEMP/shots"
