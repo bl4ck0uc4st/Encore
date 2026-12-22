@@ -50,12 +50,18 @@ jobs:
     name: Build Encore ${{ needs.version.outputs.version }}
     needs: version
     if: needs.version.outputs.is_new == 'true'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 40
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+
+      # The newest Xcode on this machine knows the look of macOS 26. Machines with macOS 26 itself are scarce.
+      - name: Take the newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)"
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
 
       - name: Test
         run: swift test --disable-xctest
