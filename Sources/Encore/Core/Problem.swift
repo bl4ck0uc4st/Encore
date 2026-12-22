@@ -47,6 +47,8 @@ struct Problem: Error, Hashable, Codable {
 
     /// Worth one more go without the parallel parts or the saved page data.
     var mayWorkPlainly: Bool { [.refused, .versionGone, .unknown, .siteChanged].contains(kind) }
+    /// yt-dlp gives up on the whole video when it can't fetch or add the picture a site names for it.
+    var mayComeFromCover: Bool { kind == .converting || details.lowercased().contains("unsupported url scheme") }
     /// Newer download tools often fix these.
     var mayNeedUpdate: Bool { kind == .siteChanged || kind == .refused }
     var canRetry: Bool { ![.privateVideo, .removed, .region, .protected, .unsupported].contains(kind) }
@@ -70,7 +72,7 @@ struct Problem: Error, Hashable, Codable {
         ("no supported javascript runtime", .toolMissing),
         ("drm protected", .protected), ("drm protection", .protected),
         ("requested format is not available", .versionGone),
-        ("http error 403", .refused), ("page needs to be reloaded", .refused),
+        ("http error 403", .refused), ("page needs to be reloaded", .refused), ("not found, unable to continue", .refused),
         ("challenge solving failed", .siteChanged), ("unable to extract", .siteChanged), ("no video formats found", .siteChanged),
         ("signature extraction failed", .siteChanged), ("only images are available", .siteChanged), ("not available on this app", .siteChanged),
         ("video unavailable", .removed), ("video is unavailable", .removed), ("video is not available", .removed),

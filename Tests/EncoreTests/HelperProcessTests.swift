@@ -119,6 +119,20 @@ struct HelperProcessTests {
         #expect(ProcessInfo.processInfo.systemUptime - start < 4)
     }
 
+    /// yt-dlp puts off the polite signal until every part it's fetching is complete.
+    @Test func doesntWaitLongForAnAnswer() async throws {
+        let printed = Collector<String>()
+        let task = Task {
+            try await HelperProcess().run(shell, ["-c", "trap '' INT; echo ready; while :; do sleep 0.05; done"], environment: environment, output: { printed.add($0) })
+        }
+        while printed.values.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        let start = ProcessInfo.processInfo.systemUptime
+        task.cancel()
+        let exit = try await task.value
+        #expect(exit.signal == SIGTERM)
+        #expect(ProcessInfo.processInfo.systemUptime - start < 1.5)
+    }
+
     @Test func forcesAStubbornProgram() async throws {
         let printed = Collector<String>()
         let task = Task {

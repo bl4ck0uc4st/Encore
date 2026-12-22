@@ -70,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return .terminateLater
     }
 
+    func applicationWillTerminate(_ notification: Notification) { HelperProcess.endAll() }
+
     /// encore://add?url=… from a bookmark or Shortcuts. It only opens the link, never downloads by itself.
     func application(_ application: NSApplication, open urls: [URL]) {
         showMain()

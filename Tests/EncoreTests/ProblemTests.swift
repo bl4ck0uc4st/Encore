@@ -68,6 +68,28 @@ struct ProblemTests {
         #expect(problem.details == "ERROR: [download] Got error: HTTP Error 403: Forbidden. Giving up after 3 retries")
     }
 
+    /// The page is fine, so the plain way is worth a try.
+    @Test func doesntCallAVideoGoneWhenOnePartIs() {
+        let problem = Problem.classify(["ERROR: ", "[download] Got error: HTTP Error 404: Not Found. Giving up after 2 retries", "ERROR: fragment 5 not found, unable to continue"])
+        #expect(problem.kind == .refused)
+        #expect(problem.mayWorkPlainly)
+        #expect(Problem.classify(["ERROR: [generic] x: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)"]).kind == .removed)
+    }
+
+    /// yt-dlp's words for a cover without a full address, one that isn't a picture and one it can't convert.
+    @Test(arguments: [
+        "ERROR: Unable to handle request: Unsupported url scheme: \"\" (requests, urllib, websockets)",
+        "ERROR: Postprocessing: Unable to embed using ffprobe & ffmpeg; Error opening output files: Invalid argument",
+        "ERROR: Preprocessing: Conversion failed!",
+    ])
+    func suspectsTheCover(_ line: String) { #expect(Problem.classify([line]).mayComeFromCover) }
+
+    @Test func doesntBlameTheCoverForEverything() {
+        #expect(!Problem.classify(["ERROR: Unsupported URL: https://example.com/"]).mayComeFromCover)
+        #expect(!Problem(.refused).mayComeFromCover)
+        #expect(!Problem(.diskFull).mayComeFromCover)
+    }
+
     @Test func survivesSilence() {
         #expect(Problem.classify([]) == Problem(.unknown))
         #expect(Problem.classify(["ERROR:"]).kind == .unknown)

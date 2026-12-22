@@ -49,6 +49,12 @@ struct ArgumentTests {
         #expect(value(after: "--concurrent-fragments", in: list) == "1")
     }
 
+    @Test func isPatientOnlyOnThePlainWay() {
+        #expect(value(after: "--fragment-retries", in: download()) == "2")
+        #expect(download().contains("fragment:0.3"))
+        #expect(value(after: "--fragment-retries", in: download(fast: false)) == "5")
+    }
+
     @Test func reusesASavedPage() {
         let list = download(info: URL(filePath: "/tmp/a b/page.json"))
         #expect(list.suffix(2) == ["--load-info-json", "/tmp/a b/page.json"])
@@ -161,6 +167,12 @@ struct ArgumentTests {
         #expect(!list.contains { $0.hasPrefix("--embed") })
         #expect(video { $0.skipSponsors = true }.contains("--sponsorblock-remove"))
         #expect(!video({ $0.skipSponsors = true }, isYouTube: false).contains("--sponsorblock-remove"))
+    }
+
+    @Test func leavesOnlyTheCoverOut() {
+        let list = video()
+        #expect(list.contains("--embed-thumbnail") && list.contains("--convert-thumbnails"))
+        #expect(EngineArguments.withoutCover(list) == list.filter { !["--embed-thumbnail", "--convert-thumbnails", "jpg"].contains($0) })
     }
 
     @Test func picksSound() {
