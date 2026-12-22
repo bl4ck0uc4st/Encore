@@ -1,6 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
-import UserNotifications
+@preconcurrency import UserNotifications
 
 // MARK: - Dock
 

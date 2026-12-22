@@ -113,18 +113,21 @@ final class SpotifyDesk: ObservableObject {
 
     private func match(_ tracks: [SpotifyTrack]) async {
         let finder = SongFinder(tools: tools.paths, settings: Pref.engineSettings())
+        var next = tracks.makeIterator()
         await withTaskGroup(of: (String, Match).self) { group in
-            var next = tracks.makeIterator()
-            func addOne() {
-                guard let track = next.next() else { return }
+            for _ in 0..<6 {
+                guard let track = next.next() else { break }
                 matches[track.id] = .searching
                 group.addTask { (track.id, await Self.look(for: track, finder)) }
             }
-            for _ in 0..<6 { addOne() }
             while let (id, result) = await group.next() {
                 if Task.isCancelled { return }
-                matches[id] = result
-                addOne()
+                // Keep a choice the person made while the search was running.
+                if case .searching? = matches[id] { matches[id] = result }
+                if let track = next.next() {
+                    matches[track.id] = .searching
+                    group.addTask { (track.id, await Self.look(for: track, finder)) }
+                }
             }
         }
     }
