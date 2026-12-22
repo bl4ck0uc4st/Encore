@@ -20,7 +20,7 @@ defaults:
 jobs:
   build:
     name: Build and test
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -55,7 +55,7 @@ jobs:
       fail-fast: false
       matrix:
         # The newer systems are only tried when someone starts this by hand, because their machines are scarce.
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"system":"macOS 15","runner":"macos-15"},{"system":"macOS 26","runner":"macos-26"},{"system":"macOS 27","runner":"xcode-27"}]' || '[{"system":"macOS 15","runner":"macos-15"}]') }}
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"system":"macOS 15","runner":"macos-15-intel"},{"system":"macOS 26","runner":"macos-26"},{"system":"macOS 27","runner":"xcode-27"}]' || '[{"system":"macOS 15","runner":"macos-15-intel"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
