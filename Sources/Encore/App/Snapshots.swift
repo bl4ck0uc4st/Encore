@@ -80,36 +80,6 @@ private struct Studio {
         await shoot("playlist", light, demo.model(.video) { $0.desk.show(.list(demo.videos), text: "youtube.com/playlist?list=weekend-builds") })
         await shoot("search", dark, demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) })
         await shoot("search-songs", light, demo.model(.audio) { $0.desk.show(.search(demo.lanternSongs), text: demo.lanternSongs.words) })
-        await KeyCheck.run(demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) }, demo.aurora, demo.single(.show))
-        await shoot("tmp-looking", dark, demo.model(.video) { $0.desk.show(.search(SearchPage(words: "how to tie a bowline", kind: .videos)), text: "how to tie a bowline") })
-        await shoot("tmp-again", light, demo.model(.audio) {
-            var page = demo.lanternSongs
-            page.words = "paper boats"
-            page.phase = .looking(isSlow: false)
-            $0.desk.show(.search(page), text: page.words)
-        })
-        await shoot("tmp-nothing", dark, demo.model(.audio) {
-            $0.desk.show(.search(demo.lanternSongs), text: "lanterns")
-            $0.desk.show(.search(SearchPage(words: "lantrens", kind: .songs, phase: .failed(Problem(.nothingFound)))), text: "lantrens")
-        })
-        await shoot("tmp-broken", light, demo.model(.video) {
-            $0.desk.show(.search(SearchPage(words: "night skies", kind: .videos, phase: .failed(Problem(.search, details: "No answer after 45 seconds.")))), text: "night skies")
-        })
-        await shoot("tmp-reading", dark, demo.model(.video) {
-            $0.desk.show(.search(demo.nightSkies), text: "night skies")
-            $0.desk.show(.reading(MediaDesk.Preview(link: .playlist(id: "x"), title: demo.aurora.title, channel: demo.aurora.channel, artwork: demo.aurora.artwork)), text: "https://www.youtube.com/watch?v=aurora")
-        })
-        await shoot("tmp-opened", dark, demo.model(.video) {
-            $0.desk.show(.search(demo.nightSkies), text: "night skies")
-            $0.desk.show(.ready(demo.aurora), text: "https://www.youtube.com/watch?v=aurora", quality: 1080)
-        })
-        await shoot("tmp-narrow", light, demo.model(.video) {
-            var page = demo.nightSkies
-            page.words = "night skies over the desert, filmed from a hot-air balloon at first light"
-            page.results[0].title = "Camping under the Milky Way, four nights in the dunes with one small tent, a stove and far too many blankets"
-            $0.desk.show(.search(page), text: page.words)
-            $0.desk.picked = "night2"
-        }, size: NSSize(width: 940, height: 640))
         await shoot("problem", dark, demo.model(.video) { $0.desk.show(.failed(Problem(.privateVideo, details: "ERROR: Private video")), text: "youtube.com/watch?v=private") })
         let setup = demo.model(.video) { _ in }
         setup.tools.pretend(.installing, rows: demo.toolRows, versions: [:])

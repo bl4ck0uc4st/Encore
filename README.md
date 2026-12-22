@@ -35,24 +35,24 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/video.png" alt="The Video screen with qualities from 4K to 144p and a bar for each file size">
+      <img src="docs/images/video.webp" alt="The Video screen with qualities from 4K to 144p and a bar for each file size">
       <h3>Every version YouTube has</h3>
       From 8K down to 144p, as MP4, MKV or WebM. Each row shows how big the file will be, so you see what a step up costs before you take it. Want a certain codec? Tick <b>Show every version</b>.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/audio.png" alt="The Audio screen with eight formats, from M4A to ringtone">
+      <img src="docs/images/audio.webp" alt="The Audio screen with eight formats, from M4A to ringtone">
       <h3>Just the sound</h3>
       M4A, MP3, Opus, FLAC, ALAC, WAV or OGG, with the cover and details filled in. A full album in one video becomes one song per chapter. Pick 30 seconds and it's a ringtone.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/spotify.png" alt="A Spotify playlist where each song shows whether it was matched">
+      <img src="docs/images/spotify.webp" alt="A Spotify playlist where each song shows whether it was matched">
       <h3>Spotify playlists</h3>
       Paste a song, album or playlist. Encore finds each song on YouTube Music, shows you the match, and saves it with title, artist, album and cover.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/downloads.png" alt="Downloads whose pictures light up from left to right">
+      <img src="docs/images/downloads.webp" alt="Downloads whose pictures light up from left to right">
       <h3>Pictures that light up</h3>
       There's no progress bar. The artwork itself goes from dark to lit as the file comes in, several parts at a time, so downloads run as fast as your connection allows.
     </td>
@@ -61,14 +61,36 @@
 
 ### Then the curtain opens
 
-<img src="docs/images/stage.png" alt="A song on stage: its cover stands in coloured stage lights above the running order of the playlist">
+<img src="docs/images/stage.webp" alt="A song on stage: its cover stands in coloured stage lights above the running order of the playlist">
 
 Press play on anything you saved. The curtain opens, the stage lights move with the bass and the beat, and when the last song ends it closes and asks for an encore. Films get a darker house and a screen, and their colours fall on the curtains beside it.
 
+### Send links from your phone
+
+<table>
+  <tr>
+    <td width="34%" valign="top"><img src="docs/images/phone-page.webp" alt="Encore's page on a phone, with a field for a link and the download's picture lighting up"></td>
+    <td valign="top">
+      <p>Find something on the couch, watch it arrive on your Mac.</p>
+      <ol>
+        <li>Click <b>From your phone</b> in Encore and scan the code.</li>
+        <li>Paste a link on your phone, or send it from the iPhone's Share menu.</li>
+        <li>The same picture lights up on both.</li>
+      </ol>
+      <p>It works over your own Wi-Fi, without an account or an app on your phone, and it's off until you turn it on. <a href="docs/PHONE.md">How to set it up, and what keeps it private</a>.</p>
+      <img src="docs/images/phone.webp" alt="Encore's window with a code in the spotlight and three steps">
+    </td>
+  </tr>
+</table>
+
+### Search without a browser
+
+<img src="docs/images/search.webp" alt="Results for night skies, with a fan of pictures in the spotlight and a download button on every row">
+
+Type a few words instead of a link. **Video** looks on YouTube and **Audio** on YouTube Music. Open a result to see every quality, or press its arrow and it downloads with your usual one.
+
 ### Small things that save time
 
-- **Search without a browser.** Type a few words instead of a link and pick from the results.
-- **Send links from your phone.** Scan a code once, then paste links on your phone and watch them download on your Mac.
 - **One shortcut, anywhere.** Copy a link in any app and press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd>. Encore saves it with your usual quality.
 - **Clips and GIFs.** Drag two handles to keep only a part, or turn up to 30 seconds into a GIF.
 - **No sponsors.** Leave out sponsor segments, using the open SponsorBlock database.
@@ -164,7 +186,7 @@ Encore has no account, no analytics and no server of its own. It talks to YouTub
 
 **Uninstall:** choose **Encore → Uninstall Encore…** in the menu bar. It lists what goes, with sizes: the app, its tools, history and settings. Your videos and songs stay unless you tick them.
 
-<img src="docs/images/uninstall.png" width="430" alt="The uninstall window lists the app, tools, history and settings, with saved files left unticked">
+<img src="docs/images/uninstall.webp" width="430" alt="The uninstall window lists the app, tools, history and settings, with saved files left unticked">
 
 ## When something goes wrong
 
@@ -191,9 +213,9 @@ swift test --disable-xctest
 
 ## Credits
 
-Encore stands on the work of [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) in the build by [Jellyfin](https://github.com/jellyfin/jellyfin-ffmpeg), [Deno](https://deno.com) and [SponsorBlock](https://sponsor.ajay.app). They are free software with their own licenses, and Encore downloads them from their makers. The lettering in the pictures is [Archivo](https://github.com/Omnibus-Type/Archivo).
+Encore stands on the work of [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) in the build by [Jellyfin](https://github.com/jellyfin/jellyfin-ffmpeg), [Deno](https://deno.com) and [SponsorBlock](https://sponsor.ajay.app). They are free software with their own licences, and Encore downloads them from their makers. The lettering in the pictures is [Archivo](https://github.com/Omnibus-Type/Archivo).
 
-Encore isn't connected with YouTube, Google, Spotify or Apple. Only download what you made yourself, what its license allows, or what you have permission to keep, and support the artists you like.
+Encore isn't connected with YouTube, Google, Spotify or Apple. Only download what you made yourself, what its licence allows, or what you have permission to keep, and support the artists you like.
 
 ---
 

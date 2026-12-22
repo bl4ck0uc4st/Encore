@@ -22,7 +22,7 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 
 Encore needs three free programs: **yt-dlp** reads links and downloads, **FFmpeg** joins picture and sound, and **Deno** runs the checks YouTube asks for. Encore gets them from their makers on GitHub, compares each one with its published fingerprint, and keeps them in its own folder. That's about 130 MB, once. Nothing else on your Mac changes and you don't need a password.
 
-<img src="images/setup.png" width="430" alt="The setup window with a lamp for each tool that lights up as it arrives">
+<img src="images/setup.webp" width="430" alt="The setup window with a lamp for each tool that lights up as it arrives">
 
 You can close the window and paste a link while the tools are still coming. The download starts when they're there.
 
@@ -41,7 +41,7 @@ Nothing downloads until you press the button.
 
 Type a few words in the same field and press <kbd>Return</kbd>. **Video** looks on YouTube and **Audio** on YouTube Music.
 
-<img src="images/search.png" width="820" alt="Search results for night skies, with pictures, lengths and view counts">
+<img src="images/search.webp" width="820" alt="Search results for night skies, with pictures, lengths and view counts">
 
 - Click a result, or pick it with the arrow keys and press <kbd>Return</kbd>, to see every quality and format.
 - Press the round button, or <kbd>⌘</kbd> <kbd>Return</kbd>, to download it right away with your usual quality.
@@ -49,7 +49,7 @@ Type a few words in the same field and press <kbd>Return</kbd>. **Video** looks 
 
 ## Video
 
-<img src="images/video.png" width="820" alt="The Video screen with a list of qualities and file sizes">
+<img src="images/video.webp" width="820" alt="The Video screen with a list of qualities and file sizes">
 
 Each row is one size. The bar and the number show how big the file will be, sound included. **Best for Mac** marks the largest one that plays everywhere on your Mac.
 
@@ -70,7 +70,7 @@ Each row is one size. The bar and the number show how big the file will be, soun
 
 ## Audio
 
-<img src="images/audio.png" width="820" alt="The Audio screen with eight formats">
+<img src="images/audio.webp" width="820" alt="The Audio screen with eight formats">
 
 **M4A** is the sound as YouTube stores it. It isn't converted, so it's quick and as good as it gets. The others are there for players and apps that need them. YouTube's sound is already compressed, so FLAC or WAV make a bigger file, not a better one.
 
@@ -87,7 +87,7 @@ A link to a video inside a playlist opens the video. **Get the whole playlist** 
 
 ## Spotify
 
-<img src="images/spotify.png" width="820" alt="A Spotify playlist with a match for every song">
+<img src="images/spotify.webp" width="820" alt="A Spotify playlist with a match for every song">
 
 Paste a link to a song, album, playlist or artist. You can also select songs in the Spotify app, copy them and paste them into Encore. That's the way to go for more than 100 songs, because Spotify's public pages stop there.
 
@@ -106,7 +106,7 @@ Live versions, covers, karaoke and sped-up versions are only picked when the son
 
 ## Downloads
 
-<img src="images/downloads.png" width="820" alt="Downloads in progress, with pictures that light up from left to right">
+<img src="images/downloads.webp" width="820" alt="Downloads in progress, with pictures that light up from left to right">
 
 The picture is the progress bar. The part that has arrived is lit.
 
@@ -120,7 +120,7 @@ The Dock icon and the menu bar show how far everything is, and macOS tells you w
 
 ## The stage
 
-<img src="images/stage.png" width="820" alt="A song on stage under coloured lights">
+<img src="images/stage.webp" width="820" alt="A song on stage under coloured lights">
 
 Click the picture of anything you saved and the curtain opens.
 
@@ -135,7 +135,7 @@ MKV and WebM files open in your usual player instead, because macOS can't play t
 
 ## Send links from your phone
 
-<img src="images/phone.png" width="560" alt="A code to scan in the spotlight, with three steps beside it">
+<img src="images/phone.webp" width="560" alt="A code to scan in the spotlight, with three steps beside it">
 
 1. In Encore, click **From your phone** at the bottom of the sidebar and turn it on.
 2. Scan the code with your phone's camera and open the page.
@@ -194,6 +194,6 @@ Encore says what happened and what to do next. The usual ones:
 
 ## Uninstall
 
-<img src="images/uninstall.png" width="430" alt="The uninstall window with everything it removes">
+<img src="images/uninstall.webp" width="430" alt="The uninstall window with everything it removes">
 
 Choose **Encore → Uninstall Encore…** in the menu bar, or use the button under Settings, About. Encore moves itself to the Trash and removes its tools, history and settings. Your videos and songs stay, unless you tick them. Then they go to the Trash too, where you can still get them back.

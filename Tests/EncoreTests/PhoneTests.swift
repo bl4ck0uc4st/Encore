@@ -448,9 +448,10 @@ struct PhoneDeskTests {
     }
 }
 
-/// The real page from the real server, in the engine an iPhone uses.
+/// The real page from the real server, in the engine an iPhone uses. It only asks for news while someone
+/// can see it, so this needs a person at the screen: ENCORE_BROWSER=1 swift test --filter PhoneBrowserTests
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .enabled(if: ProcessInfo.processInfo.environment["ENCORE_BROWSER"] != nil))
 struct PhoneBrowserTests {
     @Test func sendsALinkAndWatchesIt() async throws {
         _ = Sandbox.folder

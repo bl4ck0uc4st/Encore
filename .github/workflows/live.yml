@@ -47,7 +47,9 @@ jobs:
       - name: Build
         run: swift build --build-tests
 
+      # YouTube turns most build machines away, so this reports what happened instead of failing.
       - name: Run the live tests
+        continue-on-error: true
         env:
           ENCORE_LIVE: "1"
         run: swift test --skip-build --disable-xctest --filter LiveTests 2>&1 | tee "$RUNNER_TEMP/live.log"
