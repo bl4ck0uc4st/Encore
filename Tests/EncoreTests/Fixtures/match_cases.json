@@ -1,0 +1,403 @@
+[
+ {
+  "name": "topic audio beats video",
+  "query": {
+   "title": "Never Gonna Give You Up",
+   "artists": [
+    "Rick Astley"
+   ],
+   "duration_ms": 213573
+  },
+  "candidates": [
+   {
+    "id": "mv",
+    "title": "Rick Astley - Never Gonna Give You Up (Official Video)",
+    "channel": "Rick Astley",
+    "duration": 213,
+    "view_count": 1500000000,
+    "verified": true,
+    "ytm_song": false
+   },
+   {
+    "id": "topic",
+    "title": "Never Gonna Give You Up",
+    "channel": "Rick Astley - Topic",
+    "duration": 214,
+    "view_count": 9000000,
+    "verified": null,
+    "ytm_song": true
+   }
+  ],
+  "expected": {
+   "verdict": "accept",
+   "id": "topic"
+  }
+ },
+ {
+  "name": "live version rejected",
+  "query": {
+   "title": "Yellow",
+   "artists": [
+    "Coldplay"
+   ],
+   "duration_ms": 266773
+  },
+  "candidates": [
+   {
+    "id": "live",
+    "title": "Coldplay - Yellow (Live at Glastonbury)",
+    "channel": "Coldplay",
+    "duration": 290,
+    "view_count": 9000000,
+    "verified": true,
+    "ytm_song": false
+   },
+   {
+    "id": "ok",
+    "title": "Coldplay - Yellow (Official Video)",
+    "channel": "Coldplay",
+    "duration": 269,
+    "view_count": 900000000,
+    "verified": true,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "accept",
+   "id": "ok"
+  }
+ },
+ {
+  "name": "remaster suffix ignored",
+  "query": {
+   "title": "Come Together - Remastered 2009",
+   "artists": [
+    "The Beatles"
+   ],
+   "duration_ms": 259946
+  },
+  "candidates": [
+   {
+    "id": "ok",
+    "title": "Come Together (Remastered 2009)",
+    "channel": "The Beatles - Topic",
+    "duration": 260,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": true
+   },
+   {
+    "id": "cov",
+    "title": "Come Together - Beatles cover",
+    "channel": "Some Band",
+    "duration": 258,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "accept",
+   "id": "ok"
+  }
+ },
+ {
+  "name": "feat in title and artists",
+  "query": {
+   "title": "Stay (with Justin Bieber)",
+   "artists": [
+    "The Kid LAROI",
+    "Justin Bieber"
+   ],
+   "duration_ms": 141805
+  },
+  "candidates": [
+   {
+    "id": "ok",
+    "title": "The Kid LAROI, Justin Bieber - STAY (Official Audio)",
+    "channel": "TheKidLAROIVEVO",
+    "duration": 142,
+    "view_count": 1000000,
+    "verified": true,
+    "ytm_song": false
+   },
+   {
+    "id": "sp",
+    "title": "STAY - The Kid LAROI, Justin Bieber (sped up)",
+    "channel": "vibes",
+    "duration": 120,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "accept",
+   "id": "ok"
+  }
+ },
+ {
+  "name": "diacritics",
+  "query": {
+   "title": "Déjame Entrar",
+   "artists": [
+    "Carlos Vives"
+   ],
+   "duration_ms": 245000
+  },
+  "candidates": [
+   {
+    "id": "ok",
+    "title": "Dejame Entrar",
+    "channel": "Carlos Vives - Topic",
+    "duration": 246,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "accept",
+   "id": "ok"
+  }
+ },
+ {
+  "name": "japanese title in quotes",
+  "query": {
+   "title": "夜に駆ける",
+   "artists": [
+    "YOASOBI"
+   ],
+   "duration_ms": 261013
+  },
+  "candidates": [
+   {
+    "id": "ok",
+    "title": "YOASOBI「夜に駆ける」 Official Music Video",
+    "channel": "Ayase / YOASOBI",
+    "duration": 262,
+    "view_count": 1000000,
+    "verified": true,
+    "ytm_song": false
+   },
+   {
+    "id": "cov",
+    "title": "夜に駆ける / YOASOBI (cover)",
+    "channel": "Someone",
+    "duration": 261,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "accept",
+   "id": "ok"
+  }
+ },
+ {
+  "name": "karaoke only",
+  "query": {
+   "title": "Someone Like You",
+   "artists": [
+    "Adele"
+   ],
+   "duration_ms": 285000
+  },
+  "candidates": [
+   {
+    "id": "k",
+    "title": "Adele - Someone Like You (Karaoke Version)",
+    "channel": "Sing King",
+    "duration": 285,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   },
+   {
+    "id": "s",
+    "title": "Someone Like You (Slowed + Reverb)",
+    "channel": "lofi",
+    "duration": 340,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "reject",
+   "id": null
+  }
+ },
+ {
+  "name": "wanted remix",
+  "query": {
+   "title": "Cola - Elderbrook Remix",
+   "artists": [
+    "CamelPhat",
+    "Elderbrook"
+   ],
+   "duration_ms": 300000
+  },
+  "candidates": [
+   {
+    "id": "orig",
+    "title": "CamelPhat, Elderbrook - Cola (Official Video)",
+    "channel": "Defected Records",
+    "duration": 224,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   },
+   {
+    "id": "rmx",
+    "title": "Cola (Elderbrook Remix)",
+    "channel": "CamelPhat - Topic",
+    "duration": 301,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "accept",
+   "id": "rmx"
+  }
+ },
+ {
+  "name": "long video needs check",
+  "query": {
+   "title": "Thriller",
+   "artists": [
+    "Michael Jackson"
+   ],
+   "duration_ms": 357000
+  },
+  "candidates": [
+   {
+    "id": "v",
+    "title": "Michael Jackson - Thriller (Official 4K Video)",
+    "channel": "Michael Jackson",
+    "duration": 822,
+    "view_count": 1000000000,
+    "verified": true,
+    "ytm_song": false
+   },
+   {
+    "id": "e",
+    "title": "Michael Jackson - Thriller (Lyrics)",
+    "channel": "LyricHub",
+    "duration": 372,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "check",
+   "id": "e"
+  }
+ },
+ {
+  "name": "wrong artist same title",
+  "query": {
+   "title": "Hello",
+   "artists": [
+    "Adele"
+   ],
+   "duration_ms": 295502
+  },
+  "candidates": [
+   {
+    "id": "x",
+    "title": "Hello",
+    "channel": "Lionel Richie - Topic",
+    "duration": 250,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   },
+   {
+    "id": "y",
+    "title": "Hello",
+    "channel": "Evanescence",
+    "duration": 295,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "reject",
+   "id": null
+  }
+ },
+ {
+  "name": "one hour loop rejected",
+  "query": {
+   "title": "Blinding Lights",
+   "artists": [
+    "The Weeknd"
+   ],
+   "duration_ms": 200040
+  },
+  "candidates": [
+   {
+    "id": "h",
+    "title": "The Weeknd - Blinding Lights (1 Hour Loop)",
+    "channel": "Loop Nation",
+    "duration": 3600,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   },
+   {
+    "id": "n",
+    "title": "Nightcore - Blinding Lights",
+    "channel": "NC",
+    "duration": 170,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "reject",
+   "id": null
+  }
+ },
+ {
+  "name": "live track wants live",
+  "query": {
+   "title": "Creep - Live",
+   "artists": [
+    "Radiohead"
+   ],
+   "duration_ms": 250000
+  },
+  "candidates": [
+   {
+    "id": "studio",
+    "title": "Creep",
+    "channel": "Radiohead - Topic",
+    "duration": 238,
+    "view_count": 1000000,
+    "verified": null,
+    "ytm_song": true
+   },
+   {
+    "id": "live",
+    "title": "Radiohead - Creep (Live)",
+    "channel": "Radiohead",
+    "duration": 251,
+    "view_count": 1000000,
+    "verified": true,
+    "ytm_song": false
+   }
+  ],
+  "expected": {
+   "verdict": "accept",
+   "id": "live"
+  }
+ }
+]

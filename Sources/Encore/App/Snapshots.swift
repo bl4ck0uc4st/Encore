@@ -1,0 +1,253 @@
+import AppKit
+import SwiftUI
+
+#if DEBUG
+/// Debug builds can lay out every screen with made-up content for the pictures in the README:
+/// Encore --snapshots <output folder> --artwork <demo pictures>
+/// Each window is announced on standard output so a script can photograph it.
+@MainActor
+enum Snapshots {
+    static func runIfAsked() -> Bool {
+        let arguments = CommandLine.arguments
+        guard let flag = arguments.firstIndex(of: "--snapshots"), arguments.indices.contains(flag + 1) else { return false }
+        let output = URL(filePath: arguments[flag + 1], directoryHint: .isDirectory)
+        var artwork = output
+        if let art = arguments.firstIndex(of: "--artwork"), arguments.indices.contains(art + 1) { artwork = URL(filePath: arguments[art + 1], directoryHint: .isDirectory) }
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        Places.override = URL.temporaryDirectory.appending(path: "EncoreSnapshots", directoryHint: .isDirectory)
+        Places.create()
+        let app = NSApplication.shared
+        app.setActivationPolicy(.regular)
+        if let icon = NSImage(contentsOf: artwork.appending(path: "AppIcon-1024.png")) { app.applicationIconImage = icon }
+        Task { @MainActor in
+            await Studio(output: output, demo: Demo(artwork: artwork)).shootAll()
+            exit(0)
+        }
+        app.run()
+        return true
+    }
+}
+
+@MainActor
+private struct Studio {
+    let output: URL
+    let demo: Demo
+
+    func shootAll() async {
+        let dark = NSAppearance(named: .darkAqua), light = NSAppearance(named: .aqua)
+        await shoot("video", dark, demo.model(.video) { $0.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: 1080) })
+        await shoot("audio", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) })
+        await shoot("spotify", dark, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
+        await shoot("downloads", dark, demo.model(.downloads) { _ in })
+        await shoot("start", dark, demo.model(.video) { _ in })
+        await shoot("start-light", light, demo.model(.spotify) { _ in })
+        await shoot("video-light", light, demo.model(.video) { $0.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: 2160) })
+        await shoot("versions", dark, demo.model(.video) {
+            UserDefaults.standard.set(true, forKey: Pref.showVersions)
+            $0.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: 1080)
+            $0.desk.version = demo.aurora.versions.first { $0.video == .av1 }
+            $0.desk.clipOn = true
+            $0.desk.clip = ClipRange(start: 134, end: 151)
+        })
+        UserDefaults.standard.removeObject(forKey: Pref.showVersions)
+        await shoot("playlist", light, demo.model(.video) { $0.desk.show(.list(demo.videos), text: "youtube.com/playlist?list=weekend-builds") })
+        await shoot("problem", dark, demo.model(.video) { $0.desk.show(.failed(Problem(.privateVideo, details: "ERROR: Private video")), text: "youtube.com/watch?v=private") })
+        let setup = demo.model(.video) { _ in }
+        setup.tools.pretend(.installing, rows: demo.toolRows, versions: [:])
+        await shootSheet("setup", light, SetupSheet().environmentObject(setup).environmentObject(setup.tools))
+        let ready = demo.model(.video) { _ in }
+        ready.tools.pretend(.ready, rows: [:], versions: demo.versions)
+        for tab in SettingsView.Tab.allCases {
+            await shootSheet("settings-\(tab.rawValue)", tab == .tools ? dark : light, SettingsView(tab: tab).environmentObject(ready).environmentObject(ready.tools))
+        }
+        await shootSheet("uninstall", light, UninstallSheet().environmentObject(ready))
+    }
+
+    private func shoot(_ name: String, _ appearance: NSAppearance?, _ model: AppModel, size: NSSize = NSSize(width: 1240, height: 820)) async {
+        let window = AppDelegate.window(for: RootView().environmentObject(model))
+        window.setContentSize(size)
+        await photograph(window, name, appearance)
+    }
+
+    private func shootSheet(_ name: String, _ appearance: NSAppearance?, _ view: some View) async {
+        let hosting = NSHostingController(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
+        let window = NSWindow(contentViewController: hosting)
+        window.styleMask = [.titled, .closable]
+        window.title = "Encore"
+        await photograph(window, name, appearance)
+    }
+
+    private func photograph(_ window: NSWindow, _ name: String, _ appearance: NSAppearance?) async {
+        window.appearance = appearance
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        try? await Task.sleep(for: .seconds(1.6))
+        // Drawn by the app itself, in case the screen can't be photographed.
+        if let view = window.contentView, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: picture)
+            try? picture.representation(using: .png, properties: [:])?.write(to: output.appending(path: "\(name)-drawn.png"))
+        }
+        let done = output.appending(path: "\(name).done")
+        print("SHOT \(name) \(window.windowNumber)")
+        fflush(stdout)
+        for _ in 0..<60 where !FileManager.default.fileExists(atPath: done.path) { try? await Task.sleep(for: .milliseconds(100)) }
+        window.orderOut(nil)
+    }
+}
+
+/// Invented videos, songs and artists.
+@MainActor
+private struct Demo {
+    let artwork: URL
+    private func video(_ number: Int) -> URL { artwork.appending(path: "v\(number).jpg") }
+    private func cover(_ number: Int) -> URL { artwork.appending(path: String(format: "c%02d.jpg", number)) }
+
+    private func stream(_ id: String, _ height: Int, _ codec: VideoCodec, fps: Double = 60, mb: Double, hdr: Bool = false, seconds: Double = 768) -> MediaStream {
+        var stream = MediaStream(id: id)
+        stream.height = height
+        stream.width = height * 16 / 9
+        stream.fps = fps
+        stream.video = codec
+        stream.isHDR = hdr
+        stream.bytes = Int64(mb * 1_000_000)
+        stream.kbps = mb * 8000 / seconds
+        stream.note = "\(height)p"
+        return stream
+    }
+
+    var aurora: MediaInfo {
+        var info = MediaInfo(id: "aurora", page: URL(string: "https://www.youtube.com/watch?v=aurora")!, title: "Northern lights over Jasper, filmed in one night",
+                             channel: "Slow Light Films", duration: 768, artwork: video(1), isYouTube: true)
+        info.streams = [
+            stream("701", 2160, .av1, mb: 1840, hdr: true), stream("401", 2160, .av1, mb: 1510), stream("315", 2160, .vp9, mb: 2050),
+            stream("400", 1440, .av1, mb: 820), stream("308", 1440, .vp9, mb: 990),
+            stream("299", 1080, .h264, mb: 398), stream("399", 1080, .av1, mb: 331), stream("303", 1080, .vp9, mb: 362),
+            stream("298", 720, .h264, mb: 222), stream("135", 480, .h264, fps: 30, mb: 74), stream("134", 360, .h264, fps: 30, mb: 38),
+            stream("133", 240, .h264, fps: 30, mb: 21), stream("160", 144, .h264, fps: 30, mb: 11),
+        ]
+        var sound = MediaStream(id: "140")
+        sound.audio = "mp4a.40.2"
+        sound.kbps = 129
+        sound.bytes = 12_400_000
+        info.streams.append(sound)
+        return info
+    }
+
+    var lanterns: MediaInfo {
+        var info = MediaInfo(id: "lanterns", page: URL(string: "https://www.youtube.com/watch?v=lanterns")!, title: "Paper Lanterns, live in the garden",
+                             channel: "Mara Quill", duration: 2712, artwork: cover(2), isYouTube: true)
+        info.chapters = ["Opening", "Paper Lanterns", "Low Tide", "Copper Wire", "Garden Song", "Last Bus", "Encore"].enumerated().map {
+            Chapter(title: $0.element, start: Double($0.offset) * 380, end: Double($0.offset + 1) * 380)
+        }
+        var aac = MediaStream(id: "140")
+        aac.audio = "mp4a.40.2"
+        aac.kbps = 129
+        aac.bytes = 43_900_000
+        var opus = MediaStream(id: "251")
+        opus.audio = "opus"
+        opus.kbps = 134
+        opus.bytes = 45_600_000
+        info.streams = [aac, opus]
+        return info
+    }
+
+    private let songs: [(String, String, Double, Int)] = [
+        ("Glass Harbour", "The Night Ferry", 224, 3), ("Copper Wire", "Mara Quill", 198, 5), ("Tail Lights", "Owen & the Atlas", 241, 9),
+        ("Slow Weather", "June Harrow", 263, 6), ("Paper Lanterns", "Mara Quill", 272, 2), ("Northbound", "Static Meadow", 211, 4),
+        ("Second Sunrise", "Polar Radio", 236, 11), ("Low Tide", "The Night Ferry", 189, 7), ("Windows Down", "Kit Marlowe Trio", 205, 8),
+        ("Violet Hour", "June Harrow", 254, 10), ("Parking Lot Stars", "Static Meadow", 218, 12), ("Last Bus", "Mara Quill", 231, 5),
+    ]
+
+    var drive: SpotifyCollection {
+        let tracks = songs.enumerated().map { index, song in
+            SpotifyTrack(id: "demo\(index)", title: song.0, artists: [song.1], duration: song.2, artwork: cover(song.3))
+        }
+        return SpotifyCollection(kind: .playlist, id: "demo", name: "Late Drive Home", owner: "Vraj", artwork: cover(1), tracks: tracks)
+    }
+
+    var chosen: Set<String> { Set(drive.tracks.map(\.id)) }
+
+    var matches: [String: SpotifyDesk.Match] {
+        var result: [String: SpotifyDesk.Match] = [:]
+        for (index, track) in drive.tracks.enumerated() {
+            let match = SongMatch(candidate: SongCandidate(id: "abcdefghij\(index % 10)", title: track.title, channel: track.artistLine), verdict: .accept, score: 1)
+            result[track.id] = index == 3 ? .unsure(match) : (index == 6 ? .missing : .found(match))
+        }
+        return result
+    }
+
+    var videos: PlaylistInfo {
+        let titles = [("How a film projector works", 5, 612.0), ("Building a balloon from tissue paper", 4, 845), ("A night walk in the rain", 2, 1920),
+                      ("The lighthouse keeper's morning", 3, 540), ("Camping under the Milky Way", 6, 1284), ("Northern lights over Jasper", 1, 768)]
+        return PlaylistInfo(id: "demo", page: URL(string: "https://www.youtube.com/playlist?list=demo")!, title: "Weekend watching", channel: "Slow Light Films",
+                            entries: titles.enumerated().map { PlaylistEntry(id: "v\($0.offset)", page: URL(string: "https://www.youtube.com/watch?v=v\($0.offset)")!, title: $0.element.0,
+                                                                             channel: "Slow Light Films", duration: $0.element.2, artwork: video($0.element.1)) })
+    }
+
+    var toolRows: [HelperKind: HelperTools.Row] {
+        [.ytdlp: .init(received: 55_660_414, total: 55_660_414, isDone: true), .ffmpeg: .init(received: 20_400_000, total: 32_904_768),
+         .deno: .init(received: 9_100_000, total: 39_730_351)]
+    }
+    var versions: [HelperKind: String] { [.ytdlp: "2026.12.12", .ffmpeg: "8.1.3-2", .deno: "2.9.9"] }
+
+    // MARK: Downloads
+
+    private func request(_ title: String, _ subtitle: String, _ picture: URL, _ work: DownloadRequest.Work, group: GroupInfo? = nil, position: Int? = nil) -> DownloadRequest {
+        DownloadRequest(page: URL(string: "https://www.youtube.com/watch?v=demo")!, title: title, subtitle: subtitle, artwork: picture, duration: 240,
+                        work: work, folder: Pref.folder(forMusic: false), group: group, position: position)
+    }
+
+    var items: [Download] {
+        var film = VideoOptions()
+        film.shortSide = 2160
+        var hd = VideoOptions()
+        hd.shortSide = 1080
+        let first = Download(request("Northern lights over Jasper, filmed in one night", "Slow Light Films", video(1), .video(film)))
+        first.pretend(.downloading, fraction: 0.78, speed: 38_400_000, secondsLeft: 11)
+        let second = Download(request("The lighthouse keeper's morning", "Slow Light Films", video(3), .video(hd)))
+        second.pretend(.downloading, fraction: 0.42, speed: 21_700_000, secondsLeft: 9)
+        let joining = Download(request("How a film projector works", "Bench Notes", video(5), .video(hd)))
+        joining.pretend(.finishing("Joining picture and sound", nil), fraction: 1)
+        let info = GroupInfo(id: UUID(), name: "Late Drive Home", artwork: cover(1), isSpotify: true, count: 24)
+        let group = (0..<24).map { index -> Download in
+            let song = songs[index % songs.count]
+            let item = Download(request(song.0, song.1, cover(song.3), .song(SpotifyTrack(id: "x\(index)", title: song.0, artists: [song.1], duration: song.2), nil, .m4a, bitrate: 320), group: info, position: index + 1))
+            if index < 7 { item.pretend(.done, fraction: 1) } else if index < 12 { item.pretend(.downloading, fraction: 0.3, speed: 2_900_000, secondsLeft: 2) }
+            return item
+        }
+        let failed = Download(request("Members meeting, December", "Harbour Club", video(4), .video(hd)))
+        failed.pretend(.failed(Problem(.privateVideo, details: "ERROR: Private video")), fraction: 0)
+        return [first, second] + group + [joining, failed]
+    }
+
+    var saved: [HistoryItem] {
+        func entry(_ kind: HistoryItem.Kind, _ title: String, _ subtitle: String, _ summary: String, _ mb: Double, _ picture: URL, hours: Double) -> HistoryItem {
+            let id = UUID()
+            try? FileManager.default.copyItem(at: picture, to: Places.artwork.appending(path: "\(id).jpg"))
+            // The entry points at its own picture so it counts as a file that's still there.
+            return HistoryItem(id: id, kind: kind, title: title, subtitle: subtitle, summary: summary, files: [Places.artwork.appending(path: "\(id).jpg").path],
+                               folder: Places.artwork.path, bytes: Int64(mb * 1_000_000), date: Date().addingTimeInterval(-hours * 3600), artwork: "\(id).jpg")
+        }
+        return [entry(.video, "Camping under the Milky Way", "Slow Light Films", "4K video", 1420, video(6), hours: 1),
+                entry(.audio, "Copper Wire", "Mara Quill", "M4A audio", 3.2, cover(5), hours: 3),
+                entry(.collection, "Sunday Records", "Spotify", "31 songs", 142, cover(7), hours: 26),
+                entry(.video, "A night walk in the rain", "Slow Light Films", "1080p video", 688, video(2), hours: 50)]
+    }
+
+    func model(_ section: AppSection, _ prepare: (AppModel) -> Void) -> AppModel {
+        let isDownloads = section == .downloads
+        let tools = HelperTools()
+        tools.pretend(.ready, rows: [:], versions: versions)
+        let model = AppModel(tools: tools, history: HistoryStore(items: isDownloads ? saved : []), pretending: items)
+        model.section = section
+        prepare(model)
+        return model
+    }
+}
+#else
+enum Snapshots {
+    static func runIfAsked() -> Bool { false }
+}
+#endif

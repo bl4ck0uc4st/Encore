@@ -1,0 +1,219 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+struct SoundTags: Sendable, Hashable {
+    var title = ""
+    var artist = ""
+    var albumArtist: String?
+    var album: String?
+    var number: Int?
+    var total: Int?
+    var date: String?
+    var source: String?
+
+    var arguments: [String] {
+        var pairs: [(String, String)] = [("title", title), ("artist", artist)]
+        if let albumArtist { pairs.append(("album_artist", albumArtist)) }
+        if let album { pairs.append(("album", album)) }
+        if let number { pairs.append(("track", total.map { "\(number)/\($0)" } ?? "\(number)")) }
+        if let date { pairs.append(("date", date)) }
+        if let source { pairs.append(("comment", source)) }
+        return pairs.filter { !$0.1.isEmpty }.flatMap { ["-metadata", "\($0.0)=\($0.1)"] }
+    }
+}
+
+/// Everything Encore does with FFmpeg after a download: converting, tagging, cutting and GIFs.
+struct MediaKit: Sendable {
+    let tools: ToolPaths
+
+    struct Facts: Sendable {
+        var duration: Double?
+        var soundCodec: String?
+        var pictureCodec: String?
+        var width: Int?
+        var height: Int?
+        var fps: Double?
+        var isHDR = false
+    }
+
+    // MARK: Running FFmpeg
+
+    func run(_ arguments: [String], length: Double? = nil, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
+        let log = LineLog(limit: 40)
+        let exit = try await HelperProcess().run(
+            tools.ffmpeg,
+            ["-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-y"] + arguments,
+            environment: tools.environment,
+            output: { line in
+                guard let length, length > 0, line.hasPrefix("out_time_us="), let micro = Double(line.dropFirst(12)) else { return }
+                progress(min(1, max(0, micro / 1_000_000 / length)))
+            },
+            errors: { log.add($0) })
+        try Task.checkCancellation()
+        guard exit.isSuccess else {
+            let text = log.lines.joined(separator: "\n")
+            if text.contains("No space left") { throw Problem(.diskFull, details: text) }
+            throw Problem(.converting, details: text)
+        }
+    }
+
+    func facts(_ file: URL) async throws -> Facts {
+        let result = try await HelperProcess.capture(
+            tools.ffprobe,
+            ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,avg_frame_rate,color_transfer:stream_disposition=attached_pic:format=duration",
+             "-of", "json", file.path],
+            environment: tools.environment)
+        guard result.exit.isSuccess, let json = try? JSON(text: result.output) else {
+            throw Problem(.converting, details: result.errors.joined(separator: "\n"))
+        }
+        var facts = Facts()
+        facts.duration = json["format"]["duration"].string.flatMap(Double.init)
+        for stream in json["streams"].array {
+            switch stream["codec_type"].string {
+            case "audio" where facts.soundCodec == nil:
+                facts.soundCodec = stream["codec_name"].string
+            case "video" where facts.pictureCodec == nil && stream["disposition"]["attached_pic"].int != 1:
+                facts.pictureCodec = stream["codec_name"].string
+                facts.width = stream["width"].int
+                facts.height = stream["height"].int
+                let rate = (stream["avg_frame_rate"].string ?? "").split(separator: "/").compactMap { Double($0) }
+                if rate.count == 2, rate[1] > 0 { facts.fps = rate[0] / rate[1] }
+                facts.isHDR = ["smpte2084", "arib-std-b67"].contains(stream["color_transfer"].string ?? "")
+            default: break
+            }
+        }
+        return facts
+    }
+
+    // MARK: Sound
+
+    /// Writes a finished sound file. The original is copied untouched whenever the format allows it.
+    func sound(_ input: URL, codec: String?, to output: URL, format: AudioFormat, bitrate: Int, tags: SoundTags,
+               cover: URL?, range: ClipRange? = nil, length: Double?, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
+        var pictureNote: URL?
+        if let cover, [.opus, .ogg].contains(format) {
+            pictureNote = output.deletingLastPathComponent().appending(path: "cover-\(UUID().uuidString).txt")
+            try Self.pictureNote(for: cover).write(to: pictureNote!, atomically: true, encoding: .utf8)
+        }
+        defer { if let pictureNote { try? FileManager.default.removeItem(at: pictureNote) } }
+        let arguments = Self.soundArguments(input: input, codec: codec, output: output, format: format, bitrate: bitrate,
+                                            tags: tags, cover: cover, pictureNote: pictureNote, range: range)
+        try await run(arguments, length: range?.length ?? length, progress: progress)
+    }
+
+    static func soundArguments(input: URL, codec: String?, output: URL, format: AudioFormat, bitrate: Int, tags: SoundTags,
+                               cover: URL?, pictureNote: URL?, range: ClipRange?) -> [String] {
+        var list: [String] = []
+        var range = range
+        if format == .ringtone {
+            let start = range?.start ?? 0
+            range = ClipRange(start: start, end: min(range?.end ?? start + 30, start + AudioFormat.ringtoneLimit))
+        }
+        if let range { list += ["-ss", seconds(range.start), "-to", seconds(range.end)] }
+        list += ["-i", input.path]
+
+        let picture = cover != nil && pictureNote == nil && format.holdsArtwork
+        if picture, let cover { list += ["-i", cover.path] }
+        if let pictureNote { list += ["-f", "ffmetadata", "-i", pictureNote.path] }
+        list += ["-map", "0:a:0"]
+        if picture { list += ["-map", "1:v:0"] }
+        list += ["-map_metadata", pictureNote == nil ? "-1" : "1", "-map_chapters", "-1"]
+
+        switch format {
+        case .m4a:
+            list += codec == "aac" ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "256k"]
+        case .mp3:
+            list += ["-c:a", "libmp3lame", "-b:a", "\(bitrate)k", "-id3v2_version", "3", "-write_id3v1", "0"]
+        case .opus:
+            list += codec == "opus" ? ["-c:a", "copy"] : ["-c:a", "libopus", "-b:a", "160k"]
+        case .flac:
+            list += ["-c:a", "flac", "-sample_fmt", "s16"]
+        case .alac:
+            list += ["-c:a", "alac", "-sample_fmt", "s16p"]
+        case .wav:
+            list += ["-c:a", "pcm_s16le"]
+        case .ogg:
+            list += ["-c:a", "libvorbis", "-q:a", "6"]
+        case .ringtone:
+            let length = range?.length ?? 30
+            list += ["-af", "afade=t=in:d=0.3,afade=t=out:st=\(seconds(max(0, length - 1.5))):d=1.5", "-c:a", "aac", "-b:a", "256k", "-f", "ipod"]
+        }
+        if picture {
+            list += ["-c:v", "copy", "-disposition:v:0", "attached_pic"]
+            if format == .mp3 || format == .flac {
+                list += ["-metadata:s:v:0", "title=Album cover", "-metadata:s:v:0", "comment=Cover (front)"]
+            }
+        }
+        if format == .m4a || format == .alac { list += ["-movflags", "+faststart"] }
+        list += tags.arguments
+        return list + [output.path]
+    }
+
+    /// Ogg files carry their cover as a text field in the FLAC picture layout.
+    static func pictureNote(for cover: URL) throws -> String {
+        let image = try Data(contentsOf: cover)
+        func word(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).bigEndian) { Data($0) } }
+        let type = Data("image/jpeg".utf8)
+        var block = word(3) + word(type.count) + type + word(0)
+        block += word(0) + word(0) + word(0) + word(0) + word(image.count) + image
+        let escaped = block.base64EncodedString().replacingOccurrences(of: "=", with: "\\=")
+        return ";FFMETADATA1\nMETADATA_BLOCK_PICTURE=\(escaped)\n"
+    }
+
+    // MARK: Pictures
+
+    /// A square or full-frame JPEG that every player accepts, from whatever the site sent.
+    static func cover(from data: Data, square: Bool, side: Int = 1000, to output: URL) throws {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw Problem(.converting, details: "The cover couldn't be read.") }
+        let short = min(image.width, image.height)
+        let area = square ? CGRect(x: (image.width - short) / 2, y: (image.height - short) / 2, width: short, height: short)
+                          : CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        guard let cropped = image.cropping(to: area) else { throw Problem(.converting, details: "The cover couldn't be cropped.") }
+        let scale = min(1, Double(side) / Double(max(cropped.width, cropped.height)))
+        let size = CGSize(width: max(1, (Double(cropped.width) * scale).rounded()), height: max(1, (Double(cropped.height) * scale).rounded()))
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+            throw Problem(.converting, details: "The cover couldn't be drawn.")
+        }
+        context.interpolationQuality = .high
+        context.draw(cropped, in: CGRect(origin: .zero, size: size))
+        guard let final = context.makeImage(),
+              let target = CGImageDestinationCreateWithURL(output as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw Problem(.converting, details: "The cover couldn't be saved.")
+        }
+        CGImageDestinationAddImage(target, final, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
+        guard CGImageDestinationFinalize(target) else { throw Problem(.converting, details: "The cover couldn't be saved.") }
+    }
+
+    /// A looping GIF with its own colour palette, small enough to send in a chat.
+    func gif(_ input: URL, to output: URL, length: Double?, progress: @escaping @Sendable (Double) -> Void) async throws {
+        let filter = "fps=15,scale='min(540,iw)':-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+        try await run(["-i", input.path, "-filter_complex", filter, "-an", "-loop", "0", output.path], length: length, progress: progress)
+    }
+
+    /// Re-encodes the picture as HEVC with the Mac's own video chip, so QuickTime and Photos can open it.
+    func convertForApple(_ input: URL, to output: URL, facts: Facts, progress: @escaping @Sendable (Double) -> Void) async throws {
+        let lines = min(facts.width ?? 3840, facts.height ?? 2160)
+        let base: Double
+        switch lines {
+        case 2160...: base = 26
+        case 1440...: base = 14
+        case 1080...: base = 8
+        default: base = 4
+        }
+        let rate = Int(base * ((facts.fps ?? 30) > 40 ? 1.5 : 1) * 1000)
+        var list = ["-i", input.path, "-map", "0:v:0", "-map", "0:a?", "-map_metadata", "0",
+                    "-c:v", "hevc_videotoolbox", "-b:v", "\(rate)k", "-maxrate", "\(rate * 3 / 2)k", "-bufsize", "\(rate * 3)k",
+                    "-tag:v", "hvc1", "-allow_sw", "1"]
+        if facts.isHDR { list += ["-profile:v", "main10", "-pix_fmt", "p010le"] } else { list += ["-pix_fmt", "nv12"] }
+        list += facts.soundCodec == "aac" ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "256k"]
+        list += ["-movflags", "+faststart", output.path]
+        try await run(list, length: facts.duration, progress: progress)
+    }
+
+    static func seconds(_ value: Double) -> String { String(format: "%.3f", max(0, value)) }
+}

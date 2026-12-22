@@ -1,0 +1,115 @@
+import Foundation
+
+/// Something that went wrong, in words that say what to do next.
+struct Problem: Error, Hashable, Codable {
+    enum Kind: String, Codable, CaseIterable {
+        case offline, privateVideo, removed, region, age, signIn, members, live, upcoming, slowDown, refused, siteChanged
+        case toolMissing, versionGone, protected, unsupported, diskFull, folder, converting, noMatch, spotify, cookies
+        case cancelled, unknown
+    }
+
+    var kind: Kind
+    var details = ""
+
+    init(_ kind: Kind, details: String = "") {
+        self.kind = kind
+        self.details = details
+    }
+
+    var message: String {
+        switch kind {
+        case .offline: return "You're offline. Check your connection, then try again."
+        case .privateVideo: return "This video is private. Ask the owner for access, or try another link."
+        case .removed: return "This video isn't available anymore."
+        case .region: return "This video is blocked in your country."
+        case .age: return "YouTube wants you signed in for this one. Turn on your browser's sign-in in Settings, then try again."
+        case .signIn: return "YouTube wants proof you're a person. Wait a while, or turn on your browser's sign-in in Settings."
+        case .members: return "This video is for channel members. Turn on your browser's sign-in in Settings if you're a member."
+        case .live: return "This is still live. Try again after it ends."
+        case .upcoming: return "This hasn't started yet. Try again after it has been shown."
+        case .slowDown: return "YouTube is asking Encore to slow down. Wait a few minutes, then try again."
+        case .refused: return "YouTube refused this download. Try again in a moment."
+        case .siteChanged: return "YouTube changed something. Update the download tools, then try again."
+        case .toolMissing: return "A download tool is missing or damaged. Reinstall the tools in Settings."
+        case .versionGone: return "That version isn't offered anymore. Pick another quality."
+        case .protected: return "This is copy-protected and can't be downloaded."
+        case .unsupported: return "Encore can't download from this link."
+        case .diskFull: return "There isn't enough space on this disk. Free some up, then try again."
+        case .folder: return "Encore can't save to that folder. Pick another one in Settings."
+        case .converting: return "The download worked, but converting it failed. Try another format."
+        case .noMatch: return "No good match on YouTube Music. Paste a YouTube link for this song."
+        case .spotify: return "Couldn't read this from Spotify. Check that the link is public, then try again."
+        case .cookies: return "Encore couldn't read your browser's sign-in. For Safari, allow Full Disk Access in System Settings."
+        case .cancelled: return "Stopped."
+        case .unknown: return "Something went wrong with this download."
+        }
+    }
+
+    /// Worth one more go without the parallel parts or the saved page data.
+    var mayWorkPlainly: Bool { [.refused, .versionGone, .unknown, .siteChanged].contains(kind) }
+    /// Newer download tools often fix these.
+    var mayNeedUpdate: Bool { kind == .siteChanged || kind == .refused }
+    var canRetry: Bool { ![.privateVideo, .removed, .region, .protected, .unsupported].contains(kind) }
+
+    /// Checked in order, so specific wording comes before general wording.
+    private static let patterns: [(String, Kind)] = [
+        ("not a bot", .signIn),
+        ("confirm your age", .age), ("age-restricted", .age), ("inappropriate for some users", .age),
+        ("private video", .privateVideo), ("video is private", .privateVideo),
+        ("members-only", .members), ("join this channel", .members), ("available to this channel's members", .members),
+        ("not available in your country", .region), ("geo restriction", .region), ("blocked it in your country", .region),
+        ("live event will begin", .upcoming), ("premieres in", .upcoming), ("premiere will begin", .upcoming),
+        ("rate-limited by youtube", .slowDown), ("ip is likely being blocked", .slowDown), ("http error 429", .slowDown),
+        ("too many requests", .slowDown),
+        ("no space left on device", .diskFull), ("errno 28", .diskFull),
+        ("could not find safari cookies", .cookies), ("failed to load cookies", .cookies), ("find-generic-password failed", .cookies),
+        ("could not find chrome cookies", .cookies), ("could not find firefox cookies", .cookies), ("cannot decrypt", .cookies),
+        ("ffmpeg not found", .toolMissing), ("ffprobe and ffmpeg not found", .toolMissing), ("ffmpeg is not installed", .toolMissing),
+        ("no supported javascript runtime", .toolMissing),
+        ("drm protected", .protected),
+        ("requested format is not available", .versionGone),
+        ("http error 403", .refused),
+        ("challenge solving failed", .siteChanged), ("unable to extract", .siteChanged), ("no video formats found", .siteChanged),
+        ("signature extraction failed", .siteChanged), ("only images are available", .siteChanged),
+        ("video unavailable", .removed), ("has been removed", .removed), ("no longer available", .removed),
+        ("account associated with this video has been terminated", .removed), ("playlist does not exist", .removed),
+        ("http error 404", .removed), ("http error 410", .removed),
+        ("unsupported url", .unsupported), ("is not a valid url", .unsupported),
+        ("failed to resolve", .offline), ("failed to establish a new connection", .offline), ("nodename nor servname", .offline),
+        ("network is unreachable", .offline), ("internet connection appears to be offline", .offline),
+        ("connection reset", .offline), ("timed out", .offline), ("no route to host", .offline),
+        ("permission denied", .folder), ("operation not permitted", .folder), ("read-only file system", .folder),
+        ("postprocessing:", .converting), ("conversion failed", .converting),
+    ]
+
+    /// Works out what happened from yt-dlp's error lines.
+    static func classify(_ lines: [String]) -> Problem {
+        let errors = lines.filter { $0.hasPrefix("ERROR:") }
+        let details = (errors.isEmpty ? Array(lines.suffix(6)) : errors).joined(separator: "\n")
+        for source in [errors, lines] {
+            let text = source.joined(separator: "\n").lowercased()
+            guard !text.isEmpty else { continue }
+            // YouTube writes both kinds of apostrophe.
+            let plain = text.replacingOccurrences(of: "\u{2019}", with: "'")
+            if let hit = patterns.first(where: { plain.contains($0.0) }) { return Problem(hit.1, details: details) }
+        }
+        return Problem(.unknown, details: details)
+    }
+
+    static func wrap(_ error: Error) -> Problem {
+        if let problem = error as? Problem { return problem }
+        if error is CancellationError { return Problem(.cancelled) }
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain {
+            if ns.code == NSURLErrorCancelled { return Problem(.cancelled) }
+            return Problem(.offline, details: ns.localizedDescription)
+        }
+        if ns.domain == NSCocoaErrorDomain {
+            if ns.code == NSFileWriteOutOfSpaceError { return Problem(.diskFull, details: ns.localizedDescription) }
+            if [NSFileWriteNoPermissionError, NSFileReadNoPermissionError, NSFileWriteVolumeReadOnlyError].contains(ns.code) {
+                return Problem(.folder, details: ns.localizedDescription)
+            }
+        }
+        return Problem(.unknown, details: ns.localizedDescription)
+    }
+}

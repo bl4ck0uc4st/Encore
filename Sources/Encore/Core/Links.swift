@@ -1,0 +1,159 @@
+import Foundation
+
+enum SpotifyKind: String, Codable, Hashable {
+    case track, album, playlist, artist
+}
+
+/// What a pasted address points to.
+enum Link: Hashable {
+    case video(id: String, list: String?, music: Bool)
+    case playlist(id: String)
+    case channel(URL)
+    case spotify(SpotifyKind, String)
+    case spotifyShort(URL)
+    case other(URL)
+
+    var isSpotify: Bool {
+        switch self {
+        case .spotify, .spotifyShort: return true
+        default: return false
+        }
+    }
+
+    var isYouTube: Bool {
+        switch self {
+        case .video, .playlist, .channel: return true
+        default: return false
+        }
+    }
+
+    /// The clean page address, without tracking parameters.
+    var url: URL {
+        switch self {
+        case .video(let id, _, let music):
+            return URL(string: "https://\(music ? "music" : "www").youtube.com/watch?v=\(id)")!
+        case .playlist(let id):
+            return URL(string: "https://www.youtube.com/playlist?list=\(id)")!
+        case .spotify(let kind, let id):
+            return URL(string: "https://open.spotify.com/\(kind.rawValue)/\(id)")!
+        case .channel(let url), .spotifyShort(let url), .other(let url):
+            return url
+        }
+    }
+
+    var shortName: String {
+        switch self {
+        case .video(_, _, let music): return music ? "YouTube Music link" : "YouTube link"
+        case .playlist: return "YouTube playlist"
+        case .channel: return "YouTube channel"
+        case .spotify(let kind, _): return "Spotify \(kind.rawValue)"
+        case .spotifyShort: return "Spotify link"
+        case .other(let url): return "Link from \(url.host()?.replacingOccurrences(of: "www.", with: "") ?? "the web")"
+        }
+    }
+}
+
+enum LinkParser {
+    static func first(in text: String) -> Link? { all(in: text).first }
+
+    /// Finds every supported address in pasted or dropped text. Spotify copies a selection of
+    /// songs as one address per line, so a long list is normal.
+    static func all(in text: String) -> [Link] {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.utf8.count < 400_000 else { return [] }
+        let separators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "<>\"|"))
+        let tokens = trimmed.components(separatedBy: separators).filter { !$0.isEmpty }
+        var seen = Set<Link>()
+        var links: [Link] = []
+        for token in tokens {
+            guard let link = parse(token, alone: tokens.count == 1), seen.insert(link).inserted else { continue }
+            links.append(link)
+        }
+        return links
+    }
+
+    private static func parse(_ token: String, alone: Bool) -> Link? {
+        var text = token.trimmingCharacters(in: CharacterSet(charactersIn: ".,;'()[]{}"))
+        if text.lowercased().hasPrefix("spotify:") { return spotifyURI(text) }
+        let lower = text.lowercased()
+        if !lower.hasPrefix("http://") && !lower.hasPrefix("https://") {
+            guard !text.contains("://"), !text.contains("@") || lower.contains("youtube.com/") else { return nil }
+            let known = ["youtube.com/", "www.youtube.com/", "m.youtube.com/", "music.youtube.com/", "youtu.be/",
+                         "open.spotify.com/", "spotify.link/"]
+            let looksLikeAddress = text.range(of: #"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/\S+$"#, options: .regularExpression) != nil
+            guard known.contains(where: lower.hasPrefix) || (alone && looksLikeAddress) else { return nil }
+            text = "https://" + text
+        }
+        guard let parts = URLComponents(string: text) ?? URLComponents(string: text.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? ""),
+              let host = parts.host?.lowercased(), host.contains("."), let url = parts.url else { return nil }
+        if isYouTube(host) { return youTube(parts, host: host) }
+        if host == "open.spotify.com" || host == "play.spotify.com" { return spotify(path: parts.path) }
+        if ["spotify.link", "www.spotify.link", "spoti.fi", "spotify.app.link"].contains(host) { return .spotifyShort(url) }
+        return .other(url)
+    }
+
+    // MARK: YouTube
+
+    private static func isYouTube(_ host: String) -> Bool {
+        host == "youtu.be" || ["youtube.com", "youtube-nocookie.com"].contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
+    private static func youTube(_ parts: URLComponents, host: String) -> Link? {
+        let query = Dictionary((parts.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
+        let path = parts.path.split(separator: "/").map(String.init)
+        let music = host.hasPrefix("music.")
+        let list = query["list"].flatMap { isListID($0) ? $0 : nil }
+        // Lists that start with RD are endless mixes made for one listener, so keep just the video.
+        let playableList = list.flatMap { $0.hasPrefix("RD") ? nil : $0 }
+
+        if host == "youtu.be", let id = path.first, isVideoID(id) { return .video(id: id, list: playableList, music: false) }
+        if let id = query["v"], isVideoID(id) { return .video(id: id, list: playableList, music: music) }
+        switch path.first?.lowercased() {
+        case "shorts", "live", "embed", "v":
+            if path.count > 1, isVideoID(path[1]) { return .video(id: path[1], list: playableList, music: music) }
+        case "playlist":
+            if let list { return .playlist(id: list) }
+        case "browse":
+            if path.count > 1, path[1].hasPrefix("VL") { return .playlist(id: String(path[1].dropFirst(2))) }
+        case "channel", "c", "user":
+            if path.count > 1, let url = URL(string: "https://www.youtube.com/\(path[0])/\(path[1])/videos") { return .channel(url) }
+        case let handle? where handle.hasPrefix("@"):
+            if let url = URL(string: "https://www.youtube.com/\(path[0])/videos") { return .channel(url) }
+        default:
+            break
+        }
+        return nil
+    }
+
+    static func isVideoID(_ text: String) -> Bool {
+        text.range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil
+    }
+
+    private static func isListID(_ text: String) -> Bool {
+        text.range(of: #"^[A-Za-z0-9_-]{2,64}$"#, options: .regularExpression) != nil
+    }
+
+    // MARK: Spotify
+
+    private static func spotify(path: String) -> Link? {
+        var parts = path.split(separator: "/").map(String.init)
+        if let first = parts.first, first.lowercased().hasPrefix("intl-") { parts.removeFirst() }
+        if parts.first == "embed" { parts.removeFirst() }
+        if parts.count >= 4, parts[0] == "user", parts[2] == "playlist" { parts.removeFirst(2) }
+        guard parts.count >= 2, let kind = SpotifyKind(rawValue: parts[0].lowercased()), isSpotifyID(parts[1]) else { return nil }
+        return .spotify(kind, parts[1])
+    }
+
+    private static func spotifyURI(_ text: String) -> Link? {
+        var parts = text.split(separator: ":").map(String.init)
+        guard parts.count >= 3 else { return nil }
+        parts.removeFirst()
+        if parts.count >= 4, parts[0] == "user" { parts.removeFirst(2) }
+        guard parts.count >= 2, let kind = SpotifyKind(rawValue: parts[0].lowercased()), isSpotifyID(parts[1]) else { return nil }
+        return .spotify(kind, parts[1])
+    }
+
+    static func isSpotifyID(_ text: String) -> Bool {
+        text.range(of: #"^[0-9A-Za-z]{22}$"#, options: .regularExpression) != nil
+    }
+}

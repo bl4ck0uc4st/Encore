@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Encore</string>
+	<key>CFBundleExecutable</key>
+	<string>Encore</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.bl4ck0uc4st.Encore</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Encore</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>Encore link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>encore</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Vraj Patel</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Encore adds your finished songs and playlists to Apple Music when you ask it to.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Encore saves files here because you chose this folder.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Encore saves files here because you chose this folder.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Encore saves files here because you chose this folder.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Encore saves files here because you chose this disk.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Encore saves files here because you chose this disk.</string>
+</dict>
+</plist>
