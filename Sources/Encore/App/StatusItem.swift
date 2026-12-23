@@ -1,6 +1,7 @@
 import AppKit
+import SwiftUI
 
-/// Encore's menu bar item: a play button whose rim lights up as downloads come in.
+/// Encore's menu bar item: the mark, and a ring around it that fills as downloads come in.
 @MainActor
 final class StatusItem: NSObject, NSMenuDelegate {
     static let shared = StatusItem()
@@ -39,11 +40,11 @@ final class StatusItem: NSObject, NSMenuDelegate {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
             let ring = bounds.insetBy(dx: 1.8, dy: 1.8)
             let center = NSPoint(x: bounds.midX, y: bounds.midY)
-            let circle = NSBezierPath(ovalIn: ring)
-            circle.lineWidth = 1.5
-            NSColor.black.withAlphaComponent(progress == nil ? 1 : 0.32).setStroke()
-            circle.stroke()
             if let progress {
+                let circle = NSBezierPath(ovalIn: ring)
+                circle.lineWidth = 1.5
+                NSColor.black.withAlphaComponent(0.32).setStroke()
+                circle.stroke()
                 let arc = NSBezierPath()
                 arc.appendArc(withCenter: center, radius: ring.width / 2, startAngle: 90, endAngle: 90 - 360 * max(0.02, progress), clockwise: true)
                 arc.lineWidth = 1.9
@@ -51,17 +52,17 @@ final class StatusItem: NSObject, NSMenuDelegate {
                 NSColor.black.setStroke()
                 arc.stroke()
             }
-            let play = NSBezierPath()
-            play.move(to: NSPoint(x: 7.1, y: 5.6))
-            play.line(to: NSPoint(x: 12.7, y: 9))
-            play.line(to: NSPoint(x: 7.1, y: 12.4))
-            play.close()
-            play.lineJoinStyle = .round
-            play.lineWidth = 0.9
-            NSColor.black.setFill()
-            play.fill()
-            NSColor.black.setStroke()
-            play.stroke()
+            // The mark's own shape. At this size the E needs all the room, so it stands alone when nothing runs.
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.saveGState()
+            context.translateBy(x: 0, y: bounds.height)
+            context.scaleBy(x: 1, y: -1)
+            let side: CGFloat = progress == nil ? 15.4 : 9.2
+            let shape = PlayShape(isE: progress == nil).path(in: CGRect(x: center.x - side * (progress == nil ? 0.43 : 0.36), y: center.y - side / 2, width: side, height: side))
+            context.addPath(shape.cgPath)
+            context.setFillColor(NSColor.black.cgColor)
+            context.fillPath()
+            context.restoreGState()
             return true
         }
         image.isTemplate = true
@@ -109,6 +110,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
             }
         }
         menu.addItem(.separator())
+        if AppModel.shared.updater.hasNews, let release = AppModel.shared.updater.release { add(menu, "Install Encore \(release.name) and Reopen", #selector(installUpdate)) }
         add(menu, "Settings…", #selector(settings))
         add(menu, "Quit Encore", #selector(quit))
     }
@@ -126,6 +128,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
     @objc private func openDownloads() { AppDelegate.shared?.showMain(.downloads) }
     @objc private func pauseAll() { queue.pauseAll() }
     @objc private func resumeAll() { queue.resumeAll() }
+    @objc private func installUpdate() { AppModel.shared.installUpdate() }
     @objc private func settings() { SettingsWindow.shared.show() }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func reveal(_ sender: NSMenuItem) {

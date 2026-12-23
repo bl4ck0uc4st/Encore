@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-/// One thing to put on the stage.
+/// One thing to play.
 struct StagePiece: Identifiable, Hashable {
     enum Kind { case film, sound, picture }
 
@@ -32,17 +32,35 @@ struct SetList: Hashable {
 
     private(set) var pieces: [StagePiece]
     private(set) var index: Int
+    /// The places in the order they're played.
+    private(set) var order: [Int]
+    private(set) var isShuffled = false
+    /// Starts over at the end.
+    var repeats = false
 
     init(_ pieces: [StagePiece], startingAt index: Int = 0) {
         self.pieces = pieces
         self.index = pieces.indices.contains(index) ? index : 0
+        order = Array(pieces.indices)
     }
 
     var current: StagePiece? { pieces.indices.contains(index) ? pieces[index] : nil }
     var isPlaylist: Bool { pieces.count > 1 }
     /// Neighbours skip files macOS can't open.
-    var following: Int? { pieces.indices.first { $0 > index && !pieces[$0].isRefused } }
-    var preceding: Int? { pieces.indices.last { $0 < index && !pieces[$0].isRefused } }
+    var following: Int? {
+        let place = order.firstIndex(of: index) ?? 0
+        return order.dropFirst(place + 1).first { !pieces[$0].isRefused } ?? (repeats ? order.first { !pieces[$0].isRefused } : nil)
+    }
+    var preceding: Int? { order.prefix(order.firstIndex(of: index) ?? 0).last { !pieces[$0].isRefused } }
+
+    /// What's playing stays on, and everything else is mixed behind it. Off puts the order back.
+    mutating func shuffle(_ on: Bool) {
+        isShuffled = on
+        order = on ? [index] + pieces.indices.filter { $0 != index }.shuffled() : Array(pieces.indices)
+        if pieces.isEmpty { order = [] }
+    }
+
+    mutating func restart() { index = order.first ?? 0 }
 
     @discardableResult
     mutating func advance() -> Bool {

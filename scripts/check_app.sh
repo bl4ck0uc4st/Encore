@@ -27,6 +27,9 @@ plutil -lint "$PLIST" >/dev/null || fail "Info.plist is broken"
 [[ "$(value CFBundleIdentifier)" == "io.github.bl4ck0uc4st.Encore" ]] || fail "the bundle identifier is wrong"
 [[ -s "$APP/Contents/Resources/AppIcon.icns" ]] || fail "the icon is missing"
 [[ -s "$APP/Contents/Resources/LICENSE.txt" ]] || fail "the licence is missing"
+for file in Fonts/DMSans-Regular.ttf Fonts/DMSans-Medium.ttf Fonts/DMSans-SemiBold.ttf Fonts/DMSans-Bold.ttf Fonts/OFL.txt Scene/day.jpg Scene/night.jpg Scene/meadow.png; do
+  [[ -s "$APP/Contents/Resources/$file" ]] || fail "$file is missing"
+done
 echo "Encore $(value CFBundleShortVersionString), build $(value CFBundleVersion)"
 
 codesign --verify --deep --strict --verbose=2 "$APP" 2>&1 | sed 's/^/  /'

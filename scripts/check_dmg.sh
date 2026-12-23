@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Opens a disk image quietly, checks what's inside, and closes it again.
 #   scripts/check_dmg.sh <Encore.dmg> [--universal] [--designed]
-#   --designed   it has to have the window with the curtain, not the plain one
+#   --designed   it has to have the drawn window, not the plain one
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

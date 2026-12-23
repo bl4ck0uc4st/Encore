@@ -54,7 +54,7 @@ final class FilmPlayer: StagePlayer {
         ratio = facts.ratio ?? 16.0 / 9
 
         let item = AVPlayerItem(asset: asset)
-        // Tiny copies of the picture tell the curtain which colours to catch.
+        // Tiny copies of the picture tell the night around the screen which colours to catch.
         let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 36,

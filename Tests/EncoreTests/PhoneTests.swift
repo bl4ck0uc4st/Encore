@@ -2,6 +2,7 @@ import AppKit
 import CoreImage
 import Foundation
 import Network
+import SwiftUI
 import Testing
 import WebKit
 @testable import Encore
@@ -172,8 +173,7 @@ struct PhonePictureTests {
     /// Phones round the corners themselves, so the icon has to reach all the way into them.
     @MainActor
     @Test func fillsTheHomeScreenIconToTheEdges() throws {
-        let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Resources/AppIcon.icns").standardizedFileURL
-        let icon = try picture(PhonePage.icon(from: file))
+        let icon = try picture(PhonePage.icon())
         #expect(icon.pixelsWide == 512)
         #expect(icon.pixelsHigh == 512)
         for (x, y) in [(0, 0), (511, 0), (0, 511), (511, 511)] {
@@ -181,7 +181,8 @@ struct PhonePictureTests {
             #expect(corner.alphaComponent > 0.99, "\(x) \(y)")
             #expect(corner.redComponent > corner.greenComponent + 0.08, "\(x) \(y)")
         }
-        let middle = try #require(icon.colorAt(x: 256, y: 259)?.usingColorSpace(.sRGB))
+        // The middle arm of the E.
+        let middle = try #require(icon.colorAt(x: 250, y: 256)?.usingColorSpace(.sRGB))
         #expect(min(middle.redComponent, middle.greenComponent, middle.blueComponent) > 0.9)
     }
 
@@ -216,9 +217,9 @@ struct QRCodeTests {
         let side = 640, square = 14
         let context = try #require(CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-        context.setFillColor(NSColor(Theme.cream).cgColor)
+        context.setFillColor(NSColor(Color(hex: 0xFFFAF3)).cgColor)
         context.fill(CGRect(x: 0, y: 0, width: side, height: side))
-        context.setFillColor(NSColor(Gel.velvet.ink).cgColor)
+        context.setFillColor(NSColor(Color(hex: 0x2A1631)).cgColor)
         for y in 0..<code.size {
             for x in 0..<code.size where code.isDark(x, y) {
                 context.fill(CGRect(x: 60 + x * square, y: side - 60 - (y + 1) * square, width: square, height: square))

@@ -1,82 +1,73 @@
 import SwiftUI
 
-/// The field for links and searches. Return opens a link or looks for words. It's dark on the
-/// curtain, and white with a coloured button when it stands alone in the spotlight.
+extension Notification.Name {
+    static let focusLinkField = Notification.Name("Encore.focusLinkField")
+}
+
+enum AppInfo {
+    /// Only programs that weren't put into an app have none, which is how the pictures are taken.
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1" }
+    static let repository = URL(string: "https://github.com/bl4ck0uc4st/Encore")!
+}
+
+/// The field for links and searches. Return opens a link or looks for words.
 struct LinkField: View {
     @Binding var text: String
     var prompt: String
-    /// Set for the big field on an empty stage.
-    var spotlight: Gel?
-    /// The words that are on the stage already.
+    /// The words that were searched for already.
     var searched: String?
     var isBusy = false
     let submit: (String) -> Void
-    let paste: () -> Void
     @FocusState private var isFocused: Bool
 
-    private var isLarge: Bool { spotlight != nil }
-    private var ink: Color { spotlight?.ink ?? .white }
     private var holdsWords: Bool { if case .words = Typed(String(text.prefix(500))) { return true } else { return false } }
 
-    static func prompt(isAudio: Bool) -> String { isAudio ? "Paste a link or search for a song" : "Paste a link or search YouTube" }
-
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: holdsWords ? "magnifyingglass" : "link")
-                .font(.system(size: isLarge ? 15 : 13, weight: .semibold))
-                .foregroundStyle(ink.opacity(0.7))
-                .frame(width: isLarge ? 20 : 17)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        HStack(spacing: 10) {
+            Image(systemName: text.isEmpty || holdsWords ? "magnifyingglass" : "link").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.faint).frame(width: 18)
             TextField("", text: $text)
                 .textFieldStyle(.plain)
-                .font(.system(size: isLarge ? 17 : 14))
-                .foregroundStyle(ink)
+                .font(.app(14))
+                .foregroundStyle(Theme.text)
                 .focused($isFocused)
                 .onSubmit(go)
                 .accessibilityLabel(prompt)
-                .background(alignment: .leading) { if text.isEmpty { hint } }
+                .background(alignment: .leading) {
+                    if text.isEmpty { Text(prompt).font(.app(14)).foregroundStyle(Theme.faint).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true) }
+                }
             if isBusy {
-                ProgressView().controlSize(.small)
-            } else if !text.isEmpty {
+                ProgressView().controlSize(.small).padding(.trailing, 5)
+            } else if text.isEmpty {
+                Text("⌘ L")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Theme.faint)
+                    .padding(.horizontal, 7)
+                    .frame(height: 24)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.desk))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.line))
+                    .accessibilityHidden(true)
+            } else {
                 Button {
                     text = ""
                     isFocused = true
                 } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(ink.opacity(0.6))
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.faint).frame(width: 26, height: 30).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Clear")
                 .accessibilityLabel("Clear the field")
-            }
-            if let spotlight {
-                button.buttonStyle(FilledButton(gel: spotlight))
-            } else {
-                button.buttonStyle(StageButton())
+                if holdsWords, text != searched { Button("Search", action: go).buttonStyle(MainButton(isSmall: true)) }
             }
         }
-        .padding(.leading, isLarge ? 20 : 14)
-        .padding(.trailing, isLarge ? 10 : 5)
-        .frame(height: isLarge ? 54 : 40)
-        .background(Capsule().fill(isLarge ? Color(hex: 0xFFFDFA) : Color(hex: 0x140A0F, opacity: 0.80)))
-        .overlay(Capsule().strokeBorder(ink.opacity(isFocused ? 0.6 : (isLarge ? 0 : 0.26)), lineWidth: 1))
-        .shadow(color: .black.opacity(isLarge ? 0.28 : 0), radius: 14, y: 6)
-        .colorScheme(isLarge ? .light : .dark)
+        .padding(.leading, 13)
+        .padding(.trailing, 6)
+        .frame(height: 42)
+        .background(shape.fill(Theme.card))
+        .overlay(shape.strokeBorder(isFocused ? Theme.ring : Theme.line, lineWidth: isFocused ? 2 : 1))
+        .contentShape(shape)
+        .onTapGesture { isFocused = true }
         .onReceive(NotificationCenter.default.publisher(for: .focusLinkField)) { _ in isFocused = true }
-    }
-
-    /// macOS picks its own colour for a field's prompt, which is too faint to read on white.
-    private var hint: some View {
-        Text(prompt)
-            .font(.system(size: isLarge ? 17 : 14))
-            .foregroundStyle((isLarge ? ink : Theme.cream).opacity(0.66))
-            .lineLimit(1)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    /// New words are ready to go. Otherwise the clipboard is the quickest way to something new.
-    @ViewBuilder
-    private var button: some View {
-        if holdsWords, text != searched { Button("Search", action: go) } else { Button("Paste", action: paste) }
     }
 
     private func go() {
@@ -86,170 +77,89 @@ struct LinkField: View {
     }
 }
 
-/// The field above whatever is on the stage. Things opened from a search have a way back next to it.
-struct StageBar: View {
-    @Binding var text: String
-    var prompt = "Paste another link"
-    var searched: String?
-    var isBusy = false
-    let submit: (String) -> Void
-    var back: (() -> Void)?
-    @EnvironmentObject private var model: AppModel
-
-    private let backWidth: CGFloat = 82
-
-    var body: some View {
-        HStack(spacing: 10) {
-            if let back {
-                Button(action: back) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold))
-                        Text("Back").font(.system(size: 13, weight: .semibold))
-                    }
-                    .foregroundStyle(.white)
-                    .frame(width: backWidth, height: 40)
-                    .background(Capsule().fill(Color(hex: 0x140A0F, opacity: 0.80)))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.26)))
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .help("Back (Esc)")
-                .accessibilityLabel("Back")
-            }
-            LinkField(text: $text, prompt: prompt, searched: searched, isBusy: isBusy, submit: submit, paste: model.openClipboard)
-                .frame(maxWidth: 620)
-            // As wide as the button, so the field stays in the middle.
-            if back != nil { Color.clear.frame(width: backWidth, height: 1) }
-        }
-        .padding(.top, 14)
-        .padding(.horizontal, 24)
-    }
-}
-
-extension Notification.Name {
-    static let focusLinkField = Notification.Name("Encore.focusLinkField")
-}
-
-/// Shown under the paste field when a link is waiting on the clipboard.
-struct ClipboardChip: View {
-    let offer: ClipboardOffer
-    let gel: Gel
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(offer.title)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(gel.ink)
-            Button("Use it") { model.takeClipboardOffer() }
-                .buttonStyle(ChipButton(gel: gel))
-            Button {
-                model.dismissClipboardOffer()
-            } label: {
-                Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(gel.ink.opacity(0.8)).padding(4)
-            }
-            .buttonStyle(.plain)
-            .help("Dismiss")
-            .accessibilityLabel("Dismiss")
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .padding(.vertical, 5)
-        .background(Capsule().fill(Theme.cream.opacity(0.9)))
-        .transition(.scale(scale: 0.95).combined(with: .opacity))
-    }
-
-    private struct ChipButton: ButtonStyle {
-        let gel: Gel
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .font(.system(size: 12.5, weight: .semibold))
-                .padding(.horizontal, 12)
-                .frame(height: 26)
-                .foregroundStyle(.white)
-                .background(Capsule().fill(gel.ink.opacity(configuration.isPressed ? 0.8 : 1)))
-        }
-    }
-}
-
-/// The empty stage: one big spotlight and one thing to do.
-struct EmptyStage: View {
-    let gel: Gel
+/// The start of a tool, and what went wrong if something did: a wide open space for a link.
+struct DropZone: View {
+    let sketch: Sketch
     let title: String
-    let prompt: String
     let hint: String
-    @Binding var text: String
+    /// What the second button looks for, if there's something to search.
+    var search: String?
     var problem: Problem?
-    let submit: (String) -> Void
     var retry: (() -> Void)?
     /// Set when there are search results to go back to.
     var back: (() -> Void)?
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        GeometryReader { space in
-            let radius = min(306, space.size.height * 0.43, space.size.width * 0.45)
-            ZStack {
-                VStack(spacing: 18) {
-                    Text(problem?.headline ?? title)
-                        .font(Theme.poster(problem == nil ? 78 : 50, .black))
-                        .foregroundStyle(gel.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .frame(maxWidth: radius * 1.7)
-                    if let problem {
-                        Text(problem.message)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(gel.ink)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: 380)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    LinkField(text: $text, prompt: prompt, spotlight: gel, submit: submit, paste: model.openClipboard)
-                        .frame(width: min(460, radius * 1.62))
-                    if let problem {
-                        recovery(problem)
-                    } else if let offer = model.clipboardOffer {
-                        ClipboardChip(offer: offer, gel: gel)
-                    }
-                }
-                Text(hint)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.cream)
-                    .multilineTextAlignment(.center)
-                    .shadow(color: .black.opacity(0.6), radius: 4)
-                    .padding(.horizontal, 30)
-                    .padding(.bottom, 20)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            }
-            .frame(width: space.size.width, height: space.size.height)
-            .background { StageBackdrop(gel: gel, spot: Spot(radius: radius)).continuesUnderSidebar() }
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        VStack(spacing: 0) {
+            SketchView(sketch: sketch, width: 164).opacity(problem == nil ? 1 : 0.55).padding(.bottom, 18)
+            Text(problem?.headline ?? title).headline(28).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Text(problem?.message ?? hint)
+                .font(.app(15))
+                .foregroundStyle(Theme.quiet)
+                .multilineTextAlignment(.center)
+                .lineSpacing(2)
+                .frame(maxWidth: 430)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
+                .padding(.bottom, 22)
+            if let problem { recovery(problem) } else { start }
         }
-        .ignoresSafeArea(edges: .vertical)
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(shape.fill(Theme.card))
+        .overlay(shape.strokeBorder(style: StrokeStyle(lineWidth: 1.6, dash: [7, 6])).foregroundStyle(Theme.ring.opacity(0.65)))
+        .padding(.horizontal, 32)
+        .padding(.top, 4)
+        .padding(.bottom, 30)
+    }
+
+    private var start: some View {
+        VStack(spacing: 18) {
+            HStack(spacing: 11) {
+                Button { model.openClipboard() } label: { Label("Paste link", systemImage: "doc.on.clipboard") }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
+                if let search {
+                    Button { NotificationCenter.default.post(name: .focusLinkField, object: nil) } label: { Label(search, systemImage: "magnifyingglass") }.buttonStyle(LineButton())
+                }
+            }
+            if let offer = model.clipboardOffer { ClipboardChip(offer: offer) }
+        }
     }
 
     private func recovery(_ problem: Problem) -> some View {
-        HStack(spacing: 8) {
-            if let back { Button("Back to the results", action: back).buttonStyle(InkButton(gel: gel)).keyboardShortcut(.cancelAction) }
-            if problem.canRetry, let retry { Button("Try again", action: retry).buttonStyle(InkButton(gel: gel)) }
-            if [.age, .signIn, .members, .cookies, .toolMissing].contains(problem.kind) {
-                Button("Open Settings") { SettingsWindow.shared.show() }.buttonStyle(InkButton(gel: gel))
-            }
-            if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(InkButton(gel: gel)) }
+        HStack(spacing: 10) {
+            if problem.canRetry, let retry { Button("Try again", action: retry).buttonStyle(MainButton()) }
+            if let back { Button("Back to the results", action: back).buttonStyle(LineButton()) }
+            if [.age, .signIn, .members, .cookies].contains(problem.kind) { Button("Open Settings") { SettingsWindow.shared.show(.downloads) }.buttonStyle(LineButton()) }
+            if problem.kind == .toolMissing { Button("Open Settings") { SettingsWindow.shared.show(.tools) }.buttonStyle(LineButton()) }
+            if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton()) }
         }
     }
 }
 
-struct InkButton: ButtonStyle {
-    let gel: Gel
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .padding(.horizontal, 14)
-            .frame(height: 30)
-            .foregroundStyle(.white)
-            .background(Capsule().fill(gel.ink.opacity(configuration.isPressed ? 0.8 : 1)))
+/// Shown when a link is waiting on the clipboard.
+struct ClipboardChip: View {
+    let offer: ClipboardOffer
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "link").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.softInk)
+            Text(offer.title).font(.app(13, .medium)).lineLimit(1)
+            Button("Use it") { model.takeClipboardOffer() }.buttonStyle(WordButton()).padding(.leading, 4)
+            Button { model.dismissClipboardOffer() } label: {
+                Image(systemName: "xmark").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Theme.faint).frame(width: 22, height: 22).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss")
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(.leading, 13)
+        .padding(.trailing, 6)
+        .frame(height: 36)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.soft))
+        .transition(.scale(scale: 0.95).combined(with: .opacity))
     }
 }
 
@@ -267,9 +177,4 @@ struct CopyDetailsButton: View {
             copied = true
         }
     }
-}
-
-enum AppInfo {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
-    static let repository = URL(string: "https://github.com/bl4ck0uc4st/Encore")!
 }

@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     static func main() {
         Pref.registerDefaults()
+        Assets.registerFonts()
         if Snapshots.runIfAsked() { return }
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -25,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.build(target: self)
+        Look.apply()
         model.start()
         showMain()
         StatusItem.shared.update()
@@ -54,7 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard model.queue.isBusy, !Uninstaller.isRunning else {
+        // After uninstalling, saving anything would bring Encore's folder back.
+        if Uninstaller.isRunning { return .terminateNow }
+        guard model.queue.isBusy, !model.updater.isRestarting else {
             model.queue.stopForQuit()
             return .terminateNow
         }
@@ -70,7 +74,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return .terminateLater
     }
 
-    func applicationWillTerminate(_ notification: Notification) { HelperProcess.endAll() }
+    func applicationWillTerminate(_ notification: Notification) {
+        HelperProcess.endAll()
+        if !Uninstaller.isRunning { model.updater.installWhileQuitting() }
+    }
 
     /// encore://add?url=… from a bookmark or Shortcuts. It only opens the link, never downloads by itself.
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -89,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func showMain(_ section: AppSection? = nil) {
         if let section {
-            model.leaveStage()
+            model.hidePlayer()
             model.section = section
         }
         let window = window ?? makeWindow()
@@ -112,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     static func window(for view: some View) -> NSWindow {
         let hosting = NSHostingView(rootView: view)
         hosting.sizingOptions = [.minSize]
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 800),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 820),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = "Encore"
@@ -121,12 +128,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.contentView = hosting
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        window.minSize = NSSize(width: 940, height: 640)
+        window.minSize = NSSize(width: 960, height: 660)
+        window.backgroundColor = NSColor(Theme.desk)
         return window
     }
 
     /// Music from a window that's gone would be a riddle.
-    func windowWillClose(_ notification: Notification) { model.leaveStage() }
+    func windowWillClose(_ notification: Notification) { model.closePlayer() }
 
     // MARK: Menu commands
 
@@ -140,15 +148,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openClipboard()
     }
     @objc func menuFocusLink(_ sender: Any?) {
-        model.leaveStage()
+        model.hidePlayer()
         showMain()
         NotificationCenter.default.post(name: .focusLinkField, object: nil)
     }
     @objc func menuPhone(_ sender: Any?) {
-        model.leaveStage()
+        model.hidePlayer()
         showMain()
         model.showPhone = true
     }
+    @objc func menuUpdates(_ sender: Any?) {
+        showMain()
+        model.checkForUpdates()
+    }
+    @objc func menuHome(_ sender: Any?) { showMain(.home) }
     @objc func menuVideo(_ sender: Any?) { showMain(.video) }
     @objc func menuAudio(_ sender: Any?) { showMain(.audio) }
     @objc func menuSpotify(_ sender: Any?) { showMain(.spotify) }
@@ -174,5 +187,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func quickDownload() {
         let text = NSPasteboard.general.string(forType: .string) ?? NSPasteboard.general.string(forType: .URL) ?? ""
         QuickDownload.shared.start(text, model: model)
+    }
+}
+
+extension NSApplication {
+    /// Quits even while a sheet is open, which macOS would refuse. None of Encore's hold anything that could get lost.
+    func quitForSure() {
+        for window in windows { window.preventsApplicationTerminationWhenModal = false }
+        terminate(nil)
+        // Something else held it back. Everything is saved by now.
+        HelperProcess.endAll()
+        exit(0)
     }
 }

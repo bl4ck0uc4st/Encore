@@ -32,6 +32,14 @@ enum Pref {
     static let phoneSecret = "phoneSecret"
     static let phonePort = "phonePort"
     static let phoneByName = "phoneAddressByName"
+    static let look = "look"
+    static let autoUpdate = "installUpdatesAutomatically"
+    static let lastUpdateCheck = "lastUpdateCheck"
+    /// The version that ran last, to say when a new one has taken over.
+    static let lastVersion = "lastVersion"
+    /// Set when downloads were stopped only for an update.
+    static let carryOn = "carryOnAfterUpdate"
+    static let downloadsAsList = "downloadsAsList"
 
     static func registerDefaults(_ defaults: UserDefaults = .standard) {
         defaults.register(defaults: [
@@ -39,7 +47,7 @@ enum Pref {
             songFormat: AudioFormat.m4a.rawValue, bitrate: 320, extras: true, subtitles: false, subtitleLanguage: "en",
             skipSponsors: false, convertForApple: false, showVersions: false, parallel: 3, speedLimit: 0.0,
             cookies: BrowserCookies.off.rawValue, nightly: false, notify: true, clipboard: true, playlistFile: true,
-            menuBar: true, shortcut: true, addToMusic: false, lastSection: "video",
+            menuBar: true, shortcut: true, addToMusic: false, lastSection: "video", look: Look.system.rawValue, autoUpdate: true,
         ])
     }
 

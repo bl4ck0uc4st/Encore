@@ -6,6 +6,8 @@ struct Bands: Equatable, Sendable {
     var low = 0.0
     var mid = 0.0
     var high = 0.0
+    /// The same moment in finer steps, from the deepest tones to the highest, for the skyline.
+    var bars: [Double] = []
 }
 
 /// Splits a short stretch of sound into bass, middle and treble. The result is loudness, where 1 is
@@ -14,10 +16,17 @@ final class BandSplitter {
     static let size = 2048
     /// Kick drums and bass lines, voices and guitars, cymbals.
     static let edges: [ClosedRange<Double>] = [35...150, 250...2500, 5000...14000]
+    /// How many bars the skyline knows. Each covers the same musical distance.
+    static let bars = 30
+    private static let steps: [ClosedRange<Double>] = (0..<bars).map { bar in
+        func pitch(_ step: Int) -> Double { 42 * pow(13_000 / 42, Double(step) / Double(bars)) }
+        return pitch(bar)...pitch(bar + 1)
+    }
 
     private static let power = vDSP_Length(11)
     private let setup: FFTSetup
     private let bins: [ClosedRange<Int>]
+    private let fine: [ClosedRange<Int>]
     private var window = [Float](repeating: 0, count: BandSplitter.size)
     private var shaped = [Float](repeating: 0, count: BandSplitter.size)
     private var real = [Float](repeating: 0, count: BandSplitter.size / 2)
@@ -28,10 +37,12 @@ final class BandSplitter {
         guard sampleRate > 0, let setup = vDSP_create_fftsetup(Self.power, FFTRadix(kFFTRadix2)) else { return nil }
         self.setup = setup
         let width = sampleRate / Double(Self.size)
-        bins = Self.edges.map { edge in
+        func range(_ edge: ClosedRange<Double>) -> ClosedRange<Int> {
             let first = min(Self.size / 2 - 1, max(1, Int((edge.lowerBound / width).rounded())))
             return first...min(Self.size / 2 - 1, max(first, Int((edge.upperBound / width).rounded())))
         }
+        bins = Self.edges.map(range)
+        fine = Self.steps.map(range)
         vDSP_hann_window(&window, vDSP_Length(Self.size), Int32(vDSP_HANN_DENORM))
     }
 
@@ -51,7 +62,7 @@ final class BandSplitter {
                 vDSP_zvmags(&pair, 1, &energy, 1, half)
             }
         }
-        return Bands(low: loudness(bins[0]), mid: loudness(bins[1]), high: loudness(bins[2]))
+        return Bands(low: loudness(bins[0]), mid: loudness(bins[1]), high: loudness(bins[2]), bars: fine.map(loudness))
     }
 
     private func loudness(_ range: ClosedRange<Int>) -> Double {
@@ -63,7 +74,7 @@ final class BandSplitter {
     }
 }
 
-/// Turns loudness into light for one band. Quiet songs still fill the stage, and a beat stands out
+/// Turns loudness into light for one band. Quiet songs still fill the sky, and a beat stands out
 /// from whatever was going on around it.
 struct Dimmer {
     /// Decibels below which there's no light, and how many it takes from dark to full.
@@ -85,6 +96,19 @@ struct Dimmer {
         let level = min(1, max(0, (decibels - (peak - span)) / span))
         usual += (level - usual) * (1 - exp(-seconds / 0.7))
         return min(1, 0.52 * pow(level, 1.5) + 1.25 * max(0, level - usual))
+    }
+}
+
+/// Turns the loudness of every bar into a height from 0 to 1, compared with the loudest one lately.
+struct Skyline {
+    private var peak = -30.0
+    private static let span = 36.0
+
+    mutating func heights(_ loudness: [Double], after seconds: Double) -> [Double] {
+        // High tones carry less energy in almost all music. This evens them out by about 3 decibels an octave.
+        let levels = loudness.enumerated().map { 20 * log10(max($1, 0.000_001)) + Double($0) * 0.85 }
+        peak = max(levels.max() ?? -60, peak - 2.5 * seconds, -46)
+        return levels.map { pow(min(1, max(0, ($0 - (peak - Self.span)) / Self.span)), 1.7) }
     }
 }
 
@@ -140,6 +164,7 @@ final class LightScore: @unchecked Sendable {
     private var splitter: BandSplitter?
     private var dimmers = [Dimmer(floor: -34, span: 20, expecting: -20), Dimmer(floor: -38, span: 20, expecting: -24),
                            Dimmer(floor: -52, span: 22, expecting: -40)]
+    private var skyline = Skyline()
 
     init(_ url: URL) { self.url = url }
 
@@ -216,7 +241,8 @@ final class LightScore: @unchecked Sendable {
                 let heard = splitter.split(samples.baseAddress! + Int(centre(place + offset) - from) - half)
                 return Bands(low: dimmers[0].light(heard.low, after: 1 / Self.rate),
                              mid: dimmers[1].light(heard.mid, after: 1 / Self.rate),
-                             high: dimmers[2].light(heard.high, after: 1 / Self.rate))
+                             high: dimmers[2].light(heard.high, after: 1 / Self.rate),
+                             bars: skyline.heights(heard.bars, after: 1 / Self.rate))
             }
         }
     }

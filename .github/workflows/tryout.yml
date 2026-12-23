@@ -1,0 +1,41 @@
+name: Try it for real
+
+# Updates, quits, takes a link from an iPhone, plays, and uninstalls, with the real app and the real programs.
+# Slow, and Macs with graphics are scarce, so it only runs by hand.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: tryout-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  tryout:
+    name: Encore on a real Mac
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)"
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Try everything
+        run: scripts/tryout.sh "$RUNNER_TEMP/pictures"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 7

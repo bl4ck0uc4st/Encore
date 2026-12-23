@@ -434,7 +434,7 @@ final class PhoneDesk: ObservableObject {
             group.addTask { try await work() }
             group.addTask {
                 try await Task.sleep(for: .seconds(90))
-                throw Problem(.offline, details: "No answer after 90 seconds.")
+                throw Problem(.noAnswer, details: "No answer after 90 seconds.")
             }
             defer { group.cancelAll() }
             guard let first = try await group.next() else { throw CancellationError() }

@@ -4,7 +4,7 @@ Find something on your phone, send it to your Mac, and watch it download.
 
 ## Set it up
 
-1. In Encore on your Mac, click **From your phone** at the bottom of the sidebar and turn it on.
+1. In Encore on your Mac, click **From your phone** in the sidebar and turn it on.
 2. Scan the code with your phone's camera and open the page.
 3. Keep the page on your Home Screen. You only scan once.
 

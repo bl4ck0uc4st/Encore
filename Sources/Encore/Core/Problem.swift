@@ -3,7 +3,7 @@ import Foundation
 /// Something that went wrong, in words that say what to do next.
 struct Problem: Error, Hashable, Codable {
     enum Kind: String, Codable, CaseIterable {
-        case offline, privateVideo, removed, region, age, signIn, members, live, upcoming, slowDown, refused, siteChanged
+        case offline, noAnswer, privateVideo, removed, region, age, signIn, members, live, upcoming, slowDown, refused, siteChanged
         case toolMissing, versionGone, protected, unsupported, diskFull, folder, converting, noMatch, spotify, cookies
         case nothingFound, search
         case cancelled, unknown
@@ -20,6 +20,7 @@ struct Problem: Error, Hashable, Codable {
     var message: String {
         switch kind {
         case .offline: return "You're offline. Check your connection, then try again."
+        case .noAnswer: return "The site didn't answer. Check your connection, or try again in a moment."
         case .privateVideo: return "This video is private. Ask the owner for access, or try another link."
         case .removed: return "This video isn't available anymore."
         case .region: return "This video is blocked in your country."
@@ -90,10 +91,11 @@ struct Problem: Error, Hashable, Codable {
         ("unsupported url", .unsupported), ("is not a valid url", .unsupported), ("no video could be found", .unsupported),
         ("there is no video in this post", .unsupported),
         ("login required", .age), ("login details are needed", .age), ("log in to", .age), ("please sign in", .age), ("registered users", .age),
+        // The Mac is online here. It's the other side that doesn't answer.
+        ("connection reset", .noAnswer), ("connection refused", .noAnswer), ("timed out", .noAnswer), ("without response", .noAnswer),
+        ("incompleteread", .noAnswer), ("content too short", .noAnswer), ("certificate_verify_failed", .noAnswer), ("http error 50", .noAnswer),
         ("failed to resolve", .offline), ("failed to establish a new connection", .offline), ("nodename nor servname", .offline),
-        ("network is unreachable", .offline), ("internet connection appears to be offline", .offline),
-        ("connection reset", .offline), ("timed out", .offline), ("no route to host", .offline), ("connection refused", .offline),
-        ("without response", .offline), ("incompleteread", .offline), ("content too short", .offline), ("certificate_verify_failed", .offline),
+        ("network is unreachable", .offline), ("no route to host", .offline), ("internet connection appears to be offline", .offline),
         ("permission denied", .folder), ("operation not permitted", .folder), ("read-only file system", .folder),
         ("postprocessing:", .converting), ("conversion failed", .converting),
     ]
@@ -122,7 +124,8 @@ struct Problem: Error, Hashable, Codable {
         let ns = error as NSError
         if ns.domain == NSURLErrorDomain {
             if ns.code == NSURLErrorCancelled { return Problem(.cancelled) }
-            return Problem(.offline, details: ns.localizedDescription)
+            let isOffline = [NSURLErrorNotConnectedToInternet, NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff].contains(ns.code)
+            return Problem(isOffline ? .offline : .noAnswer, details: ns.localizedDescription)
         }
         if ns.domain == NSCocoaErrorDomain {
             if ns.code == NSFileWriteOutOfSpaceError { return Problem(.diskFull, details: ns.localizedDescription) }

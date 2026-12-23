@@ -35,215 +35,211 @@ extension Color {
     }
 }
 
-/// Each part of Encore is lit through its own coloured gel, the way stage lights are.
-/// `house` is the plain charcoal curtain behind the Downloads list, which turns gold as things arrive.
-enum Gel: String, CaseIterable, Hashable {
-    case velvet, peacock, fern, house
+/// The five colours that tell things apart. Words in `ink` can be read on `wash`.
+enum Tint: String, CaseIterable, Hashable {
+    case rose, amber, green, violet, sky
 
-    typealias Ramp = [(at: Double, hex: UInt32)]
-
-    /// Shades across one fold of the unlit curtain, from shadow to ridge and back.
-    var cloth: Ramp {
-        switch self {
-        case .velvet: return [(0, 0x6D0B22), (0.22, 0x99132F), (0.46, 0xCF2A4E), (0.62, 0xB01A3C), (0.84, 0x7D0F2A), (1, 0x6D0B22)]
-        case .peacock: return [(0, 0x08324D), (0.22, 0x0D4F76), (0.46, 0x1C83B4), (0.62, 0x11628C), (0.84, 0x0A3C5C), (1, 0x08324D)]
-        case .fern: return [(0, 0x0A3D24), (0.22, 0x115A37), (0.46, 0x22955C), (0.62, 0x167245), (0.84, 0x0D4A2C), (1, 0x0A3D24)]
-        case .house: return [(0, 0x242027), (0.22, 0x37323C), (0.46, 0x544C58), (0.62, 0x3F3944), (0.84, 0x2B272E), (1, 0x242027)]
-        }
-    }
-
-    /// The same folds in the spotlight.
-    var lit: Ramp {
-        switch self {
-        case .velvet: return [(0, 0xD2443F), (0.22, 0xF27D4F), (0.46, 0xFFC488), (0.62, 0xFFA66B), (0.84, 0xE25A48), (1, 0xD2443F)]
-        case .peacock: return [(0, 0x145F83), (0.22, 0x2788B3), (0.46, 0x7CCDE9), (0.62, 0x3A9CC7), (0.84, 0x176B92), (1, 0x145F83)]
-        case .fern: return [(0, 0x17653A), (0.22, 0x2A8B50), (0.46, 0x8AD6A3), (0.62, 0x3FA668), (0.84, 0x1A7042), (1, 0x17653A)]
-        case .house: return [(0, 0x5A3C1D), (0.22, 0x8A6234), (0.46, 0xD9A55F), (0.62, 0xA97A44), (0.84, 0x684824), (1, 0x5A3C1D)]
-        }
-    }
-
-    /// Darkness of the house when the spot is on.
-    var dim: Color {
-        switch self {
-        case .velvet: return Color(hex: 0x12040A)
-        case .peacock: return Color(hex: 0x030C14)
-        case .fern: return Color(hex: 0x020E08)
-        case .house: return Color(hex: 0x0C0A0D)
-        }
-    }
-
-    /// Light that spills past the edge of the spot.
-    var halo: Color {
-        switch self {
-        case .velvet: return Color(hex: 0xFF8A5C)
-        case .peacock: return Color(hex: 0x4FB6E0)
-        case .fern: return Color(hex: 0x58C586)
-        case .house: return Color(hex: 0xE0A85C)
-        }
-    }
-
-    /// Main buttons. White text on it passes 4.5:1.
-    var fill: Color {
-        switch self {
-        case .velvet: return Color(hex: 0xD3203F)
-        case .peacock: return Color(hex: 0x0B6F9C)
-        case .fern: return Color(hex: 0x167A45)
-        case .house: return Color(light: 0x5F5963, dark: 0x57515B)
-        }
-    }
-
-    /// Icons and small accents.
-    var accent: Color {
-        switch self {
-        case .velvet: return Color(light: 0xC81C3B, dark: 0xFF6B84)
-        case .peacock: return Color(light: 0x0B6F9C, dark: 0x5CC3EC)
-        case .fern: return Color(light: 0x14713F, dark: 0x69D28A)
-        case .house: return Color(light: 0x4A444E, dark: 0xD6D1D5)
-        }
-    }
-
-    /// Behind a selected row.
-    var wash: Color {
-        switch self {
-        case .velvet: return Color(light: 0xFBE4E8, dark: 0x4A1A28)
-        case .peacock: return Color(light: 0xDDEFF8, dark: 0x12384C)
-        case .fern: return Color(light: 0xDDF2E5, dark: 0x173B27)
-        case .house: return Theme.sunken
-        }
-    }
-
-    /// The bar that shows how big a file is.
-    var beam: LinearGradient {
-        let start: Color
-        switch self {
-        case .velvet: start = Color(hex: 0xEF4462)
-        case .peacock: start = Color(hex: 0x2C9ED2)
-        case .fern: start = Color(hex: 0x35B36C)
-        case .house: start = Color(hex: 0xC48A45)
-        }
-        return LinearGradient(colors: [start, Theme.light], startPoint: .leading, endPoint: .trailing)
-    }
-
-    /// Text set directly in the spotlight.
     var ink: Color {
         switch self {
-        case .velvet: return Color(hex: 0x33040F)
-        case .peacock: return Color(hex: 0x04202F)
-        case .fern: return Color(hex: 0x04240F)
-        case .house: return Color(hex: 0x241604)
+        case .rose: return Color(light: 0xD3275A, dark: 0xFF8FAE)
+        case .amber: return Color(light: 0xB85408, dark: 0xFFB876)
+        case .green: return Color(light: 0x0A7A4C, dark: 0x6FE0A8)
+        case .violet: return Color(light: 0x7244CE, dark: 0xC3A6FF)
+        case .sky: return Color(light: 0x0A71A6, dark: 0x7FD0F7)
         }
     }
-}
 
-extension AppSection {
-    var gel: Gel {
+    var wash: Color {
         switch self {
-        case .video: return .velvet
-        case .audio: return .peacock
-        case .spotify: return .fern
-        case .downloads: return .house
+        case .rose: return Color(light: 0xFDEAF0, dark: 0x3D1E3A)
+        case .amber: return Color(light: 0xFFEFDD, dark: 0x3B2632)
+        case .green: return Color(light: 0xDFF5E9, dark: 0x17342F)
+        case .violet: return Color(light: 0xF0EAFD, dark: 0x2D2255)
+        case .sky: return Color(light: 0xE0F1FB, dark: 0x182F4D)
         }
     }
 }
 
 enum Theme {
-    /// The warm light every gel shines into.
-    static let light = Color(hex: 0xFFC98A)
-    static let cream = Color(hex: 0xFFF1E4)
-    static let window = Color(light: 0xFFFFFF, dark: 0x1D1C1F)
-    static let sunken = Color(light: 0xF1EEF2, dark: 0x343138)
-    static let raised = Color(light: 0xFFFFFF, dark: 0x6A646D)
-    static let line = Color(light: 0xDAD4DC, dark: 0x4A464E)
-    static let quiet = Color(light: 0x5F5963, dark: 0xC4BEC3)
-    static let track = Color(light: 0xCFC8D1, dark: 0x5B565E)
-    static let warning = Color(light: 0x9A5300, dark: 0xFFC069)
-    /// Figures that change while something downloads.
-    static let progress = Color(light: 0x8A4B00, dark: 0xFFC98A)
+    static let desk = Color(light: 0xFAF7F9, dark: 0x0F0B1D)
+    /// The sidebar and the bar at the bottom.
+    static let chrome = Color(light: 0xFFFFFF, dark: 0x171130)
+    static let card = Color(light: 0xFFFFFF, dark: 0x1A1435)
+    static let text = Color(light: 0x2A1631, dark: 0xF6F1FF)
+    static let quiet = Color(light: 0x6B5B73, dark: 0xBCB0D3)
+    static let faint = Color(light: 0x76667E, dark: 0x9F93B8)
+    static let line = Color(light: 0xECE4EB, dark: 0x2D2549)
+    static let hover = Color(light: 0xF5EFF4, dark: 0x221A40)
+    static let sunken = Color(light: 0xF2EBF1, dark: 0x130E28)
+    static let raised = Color(light: 0xFFFFFF, dark: 0x2E2450)
+    static let track = Color(light: 0xEEE5EC, dark: 0x2B2349)
+    /// The main button, and whatever is chosen.
+    static let main = Color(light: 0xD3275A, dark: 0xFFB27C)
+    static let onMain = Color(light: 0xFFFFFF, dark: 0x35132A)
+    static let soft = Color(light: 0xFDEAF0, dark: 0x3A213F)
+    static let softInk = Color(light: 0xB81C4A, dark: 0xFFC59B)
+    static let ring = Color(light: 0xF3A0B8, dark: 0x8D5A5F)
+    static let warning = Tint.amber.ink
 
-    /// Headlines are set like a gig poster: heavy and narrow.
-    static func poster(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font {
-        .system(size: size, weight: weight).width(.condensed)
+    static let apricot = Color(hex: 0xFFB27C)
+    static let glow = LinearGradient(colors: [Color(hex: 0xFF9B57), Color(hex: 0xF0486A)], startPoint: .leading, endPoint: .trailing)
+}
+
+/// Light, dark, or whatever the Mac is set to.
+enum Look: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    var id: String { rawValue }
+    var label: String { self == .system ? "Same as macOS" : rawValue.capitalized }
+
+    @MainActor
+    static func apply() {
+        switch Look(rawValue: UserDefaults.standard.string(forKey: Pref.look) ?? "") ?? .system {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
     }
+}
+
+// MARK: - Type
+
+extension Font {
+    /// DM Sans, which comes with the app.
+    static func app(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        guard Assets.hasFont else { return .system(size: size, weight: weight) }
+        let name: String
+        switch weight {
+        case .bold, .heavy, .black: name = "DMSans-Bold"
+        case .semibold: name = "DMSans-SemiBold"
+        case .medium: name = "DMSans-Medium"
+        default: name = "DMSans-Regular"
+        }
+        return .custom(name, fixedSize: size)
+    }
+}
+
+extension View {
+    /// Headlines are bold and set tightly.
+    func headline(_ size: CGFloat) -> some View {
+        font(.app(size, .bold)).tracking(-size * 0.032)
+    }
+
+    func cardStyle(_ radius: CGFloat = 16, lifted: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(shape.fill(Theme.card).shadow(color: Color(hex: 0x3C143C, opacity: lifted ? 0.07 : 0), radius: 12, y: 6))
+            .overlay(shape.strokeBorder(Theme.line))
+    }
+
+    func rounded(_ radius: CGFloat) -> some View { clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous)) }
 }
 
 // MARK: - Buttons
 
-struct FilledButton: ButtonStyle {
-    var gel: Gel
-    var large = false
-    @Environment(\.isEnabled) private var isEnabled
+/// The one thing to do on a screen.
+struct MainButton: ButtonStyle {
+    var isSmall = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: large ? 16 : 13, weight: large ? .bold : .semibold))
-            .lineLimit(1)
-            .padding(.horizontal, large ? 22 : 14)
-            .frame(minHeight: large ? 48 : 30)
-            .frame(maxWidth: large ? .infinity : nil)
-            .foregroundStyle(.white)
-            .background(Capsule().fill(gel.fill))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1))
-            .brightness(configuration.isPressed ? -0.08 : 0)
-            .opacity(isEnabled ? 1 : 0.45)
-            .contentShape(Capsule())
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, isSmall: isSmall) }
+
+    private struct Face: View {
+        let configuration: Configuration
+        let isSmall: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @LocalState private var hovering = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: isSmall ? 9 : 11, style: .continuous)
+            configuration.label
+                .labelStyle(TightLabel())
+                .font(.app(isSmall ? 13 : 14, .bold))
+                .lineLimit(1)
+                .padding(.horizontal, isSmall ? 13 : 20)
+                .frame(height: isSmall ? 32 : 42)
+                .foregroundStyle(Theme.onMain)
+                .background(shape.fill(Theme.main).shadow(color: Color(hex: 0xB41446, opacity: isEnabled ? 0.18 : 0), radius: 3, y: 2))
+                .brightness(configuration.isPressed ? -0.08 : (hovering ? 0.03 : 0))
+                .opacity(isEnabled ? 1 : 0.45)
+                .contentShape(shape)
+                .onHover { hovering = $0 }
+        }
     }
 }
 
-struct QuietButton: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+/// Everything else that can be pressed.
+struct LineButton: ButtonStyle {
+    var isSmall = false
+    /// Without a border, for buttons inside rows.
+    var isQuiet = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .medium))
-            .lineLimit(1)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 28)
-            .foregroundStyle(Color.primary)
-            .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.16 : 0.09)))
-            .opacity(isEnabled ? 1 : 0.45)
-            .contentShape(Capsule())
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, isSmall: isSmall, isQuiet: isQuiet) }
+
+    private struct Face: View {
+        let configuration: Configuration
+        let isSmall: Bool
+        let isQuiet: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @LocalState private var hovering = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: isSmall ? 9 : 11, style: .continuous)
+            configuration.label
+                .labelStyle(TightLabel())
+                .font(.app(13.5, .semibold))
+                .lineLimit(1)
+                .padding(.horizontal, isSmall ? 12 : 17)
+                .frame(height: isSmall ? 32 : 42)
+                .foregroundStyle(Theme.text)
+                .background(shape.fill(fill))
+                .overlay(shape.strokeBorder(isQuiet ? .clear : Theme.line))
+                .opacity(isEnabled ? 1 : 0.45)
+                .contentShape(shape)
+                .onHover { hovering = $0 }
+        }
+
+        private var fill: Color {
+            if configuration.isPressed { return Theme.track }
+            if hovering { return Theme.hover }
+            return isQuiet ? Theme.sunken : Theme.card
+        }
     }
 }
 
-/// Buttons that sit on the curtain, in any appearance.
-struct StageButton: ButtonStyle {
-    var isStrong = false
-    /// For cloth that may be brightly lit behind the button.
-    var isDark = false
-    @Environment(\.isEnabled) private var isEnabled
-
+/// Words that can be pressed, such as "Show all".
+struct WordButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .lineLimit(1)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 30)
-            .foregroundStyle(isStrong ? Color(hex: 0x2A0610) : .white)
-            .background(Capsule().fill(background(configuration.isPressed)))
-            .overlay(Capsule().strokeBorder(.white.opacity(isDark ? 0.24 : 0)))
-            .opacity(isEnabled ? 1 : 0.5)
-            .contentShape(Capsule())
-    }
-
-    private func background(_ isPressed: Bool) -> Color {
-        if isStrong { return Theme.cream }
-        return isDark ? .black.opacity(isPressed ? 0.75 : 0.58) : .white.opacity(isPressed ? 0.3 : 0.2)
+            .font(.app(13, .semibold))
+            .foregroundStyle(Theme.softInk)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Rectangle())
     }
 }
 
-struct IconButton: View {
+struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.imageScale(.medium)
+            configuration.title
+        }
+    }
+}
+
+struct RoundButton: View {
     let symbol: String
     let label: String
-    var role: ButtonRole?
+    var isFilled = false
+    var size: CGFloat = 34
     let action: () -> Void
     @LocalState private var hovering = false
 
     var body: some View {
-        Button(role: role, action: action) {
+        Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(Color.primary.opacity(hovering ? 0.14 : 0.07)))
+                .font(.system(size: size * 0.38, weight: .semibold))
+                .foregroundStyle(hovering ? Theme.text : Theme.quiet)
+                .frame(width: size, height: size)
+                .background(Circle().fill(hovering ? Theme.track : (isFilled ? Theme.sunken : .clear)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -253,12 +249,254 @@ struct IconButton: View {
     }
 }
 
+/// A choice that's on or off. A tick says which.
+struct ChoiceChip: View {
+    let title: String
+    let symbol: String
+    @Binding var isOn: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @LocalState private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        Button {
+            isOn.toggle()
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: isOn ? "checkmark" : symbol).font(.system(size: 11.5, weight: .bold)).frame(width: 15)
+                Text(title).font(.app(13, .semibold)).lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .foregroundStyle(isOn ? Theme.softInk : Theme.quiet)
+            .background(shape.fill(isOn ? Theme.soft : (hovering ? Theme.hover : Theme.card)))
+            .overlay(shape.strokeBorder(isOn ? .clear : Theme.line))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.45)
+        .onHover { hovering = $0 }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// A row of small buttons where one is picked.
+struct Segments<Value: Hashable>: View {
+    struct Option {
+        let value: Value
+        let name: String
+        var symbol: String?
+    }
+
+    let options: [Option]
+    @Binding var selection: Value
+    let label: String
+    /// Every part as wide as the others.
+    var isEven = true
+    /// Without names there are only symbols.
+    var showsNames = true
+
+    init(_ options: [(Value, String)], selection: Binding<Value>, label: String, isEven: Bool = true) {
+        self.options = options.map { Option(value: $0.0, name: $0.1) }
+        _selection = selection
+        self.label = label
+        self.isEven = isEven
+    }
+
+    init(symbols options: [(Value, String, String)], selection: Binding<Value>, label: String, showsNames: Bool = true) {
+        self.options = options.map { Option(value: $0.0, name: $0.1, symbol: $0.2) }
+        _selection = selection
+        self.label = label
+        self.showsNames = showsNames
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(options, id: \.value) { option in
+                let isOn = option.value == selection
+                Button {
+                    selection = option.value
+                } label: {
+                    HStack(spacing: 6) {
+                        if let symbol = option.symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
+                        if showsNames { Text(option.name).font(.app(13, .semibold)).lineLimit(1) }
+                    }
+                    .foregroundStyle(isOn ? Theme.softInk : Theme.faint)
+                    .padding(.horizontal, 11)
+                    .frame(maxWidth: isEven ? .infinity : nil)
+                    .frame(height: 30)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(isOn ? Theme.raised : .clear)
+                        .shadow(color: Color(hex: 0x280A28, opacity: isOn ? 0.12 : 0), radius: 1.5, y: 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(showsNames ? "" : option.name)
+                .accessibilityLabel(option.name)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.sunken))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A pop-up menu that looks like the other buttons.
+struct ChoiceMenu<Value: Hashable>: View {
+    let options: [(Value, String)]
+    @Binding var selection: Value
+    let label: String
+
+    var body: some View {
+        Menu {
+            Picker(label, selection: $selection) {
+                ForEach(options, id: \.0) { Text($0.1).tag($0.0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 7) {
+                Text(options.first { $0.0 == selection }?.1 ?? "")
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Theme.faint)
+            }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(LineButton(isSmall: true))
+        .fixedSize()
+        .accessibilityLabel(label)
+    }
+}
+
+/// A symbol on a tinted square.
+struct Emblem: View {
+    let symbol: String
+    let tint: Tint
+    var size: CGFloat = 46
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .foregroundStyle(tint.ink)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(tint.wash))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A few words on a tinted ground.
+struct Badge: View {
+    let text: String
+    let tint: Tint
+
+    var body: some View {
+        Text(text)
+            .font(.app(11.5, .bold))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(tint.ink)
+            .padding(.horizontal, 8)
+            .frame(height: 22)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.wash))
+    }
+}
+
+struct CountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text(count, format: .number)
+            .font(.app(12, .bold))
+            .foregroundStyle(Theme.quiet)
+            .padding(.horizontal, 7)
+            .frame(minWidth: 22, minHeight: 20)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.sunken))
+    }
+}
+
+/// The heading of one part of a screen, with something to press at the far end.
+struct SectionHead<End: View>: View {
+    let title: String
+    var count: Int?
+    @ViewBuilder let end: End
+
+    init(_ title: String, count: Int? = nil, @ViewBuilder end: () -> End) {
+        self.title = title
+        self.count = count
+        self.end = end()
+    }
+
+    var body: some View {
+        HStack(spacing: 11) {
+            Text(title).headline(20).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            if let count { CountBadge(count: count) }
+            Spacer(minLength: 8)
+            end
+        }
+        .frame(minHeight: 30)
+    }
+}
+
+extension SectionHead where End == EmptyView {
+    init(_ title: String, count: Int? = nil) { self.init(title, count: count) { EmptyView() } }
+}
+
+struct Tick: View {
+    let isOn: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        ZStack {
+            shape.fill(isOn ? Theme.main : Theme.card)
+            shape.strokeBorder(isOn ? .clear : Theme.ring, lineWidth: 1.5)
+            if isOn { Image(systemName: "checkmark").font(.system(size: 10, weight: .black)).foregroundStyle(Theme.onMain) }
+        }
+        .frame(width: 18, height: 18)
+    }
+}
+
+/// The dot in front of something you pick one of.
+struct Dot: View {
+    let isOn: Bool
+
+    var body: some View {
+        Circle()
+            .strokeBorder(isOn ? Theme.main : Theme.ring.opacity(0.75), lineWidth: isOn ? 5.5 : 1.6)
+            .background(Circle().fill(Theme.card))
+            .frame(width: 18, height: 18)
+    }
+}
+
+/// How much has arrived.
+struct ProgressLine: View {
+    let fraction: Double
+    var isResting = false
+    var height: CGFloat = 7
+
+    var body: some View {
+        GeometryReader { space in
+            Capsule().fill(Theme.track)
+            Capsule()
+                .fill(isResting ? AnyShapeStyle(Theme.faint) : AnyShapeStyle(Theme.glow))
+                .frame(width: max(height, space.size.width * min(1, max(0, fraction))))
+                .opacity(fraction > 0 ? 1 : 0)
+        }
+        .frame(height: height)
+        .animation(.linear(duration: 0.25), value: fraction)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Glass
 
 extension View {
-    /// Liquid Glass where macOS has it, a frosted capsule where it doesn't.
+    /// Liquid Glass where macOS has it, frosted glass where it doesn't.
     @ViewBuilder
-    func floatingGlass(cornerRadius: CGFloat = 22) -> some View {
+    func floatingGlass(cornerRadius: CGFloat = 16) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
@@ -276,18 +514,43 @@ extension View {
             .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
             .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
     }
+}
 
-    /// Lets the curtain continue behind the sidebar on systems that support it.
-    @ViewBuilder
-    func continuesUnderSidebar() -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26, *) {
-            backgroundExtensionEffect()
-        } else {
-            self
+// MARK: - Window
+
+/// Empty places at the top of the window move it, as a title bar would.
+struct WindowHandle: NSViewRepresentable {
+    final class Handle: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                if UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") == "Minimize" { window?.performMiniaturize(nil) } else { window?.performZoom(nil) }
+            } else {
+                window?.performDrag(with: event)
+            }
         }
-        #else
-        self
-        #endif
     }
+
+    func makeNSView(context: Context) -> Handle { Handle() }
+    func updateNSView(_ view: Handle, context: Context) {}
+}
+
+// MARK: - Sheets
+
+extension View {
+    /// Lets Encore quit while this sheet is open. macOS refuses that unless someone says it's fine.
+    func quitsAnytime() -> some View { background(SheetPermit().accessibilityHidden(true)) }
+}
+
+private struct SheetPermit: NSViewRepresentable {
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.preventsApplicationTerminationWhenModal = false
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ view: Probe, context: Context) {}
 }

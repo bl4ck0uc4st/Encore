@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// The video, playlist or search currently on the stage, shared by the Video and Audio screens.
+/// The video, playlist or search that's open now, shared by the Video and Audio screens.
 @MainActor
 final class MediaDesk: ObservableObject {
     struct Preview: Equatable {
@@ -26,12 +26,15 @@ final class MediaDesk: ObservableObject {
     @Published private(set) var link: Link?
     /// Items ticked in a playlist.
     @Published var chosen: Set<String> = []
-    /// The latest search results, kept while something opened from them is on the stage.
+    /// The latest search results, kept while something opened from them is showing.
     @Published private(set) var page: SearchPage?
     /// The result the arrow keys are on.
     @Published var picked: SearchResult.ID?
 
-    // Choices for what's on the stage. They start from the saved defaults each time.
+    /// Someone asked for a clip before there was a video. The next one opens with that switched on.
+    @Published var wantsClip = false
+
+    // Choices for what's open. They start from the saved defaults each time.
     @Published var quality: Int?
     @Published var version: MediaStream?
     @Published var clipOn = false
@@ -123,7 +126,7 @@ final class MediaDesk: ObservableObject {
             var problem = Problem.wrap(error)
             guard problem.kind != .cancelled else { return }
             // The other problems speak of a video or a download.
-            if ![.offline, .slowDown, .signIn, .cookies, .search].contains(problem.kind) { problem.kind = .search }
+            if ![.offline, .noAnswer, .slowDown, .signIn, .cookies, .search].contains(problem.kind) { problem.kind = .search }
             answer.results = []
             answer.phase = .failed(problem)
         }
@@ -149,7 +152,7 @@ final class MediaDesk: ObservableObject {
         if case .search(let now) = state, now.kind != kind { search(now.words, kind) }
     }
 
-    /// One step back: from a video to the results it was picked from, and from those to the empty stage.
+    /// One step back: from a video to the results it was picked from, and from those to the start.
     func back() {
         task?.cancel()
         withAnimation(.snappy(duration: 0.45)) {
@@ -177,7 +180,7 @@ final class MediaDesk: ObservableObject {
                 group.addTask { try await reader.read(link) }
                 group.addTask {
                     try await Task.sleep(for: .seconds(90))
-                    throw Problem(.offline, details: "No answer after 90 seconds.")
+                    throw Problem(.noAnswer, details: "No answer after 90 seconds.")
                 }
                 defer { group.cancelAll() }
                 guard let first = try await group.next() else { throw CancellationError() }
@@ -199,6 +202,8 @@ final class MediaDesk: ObservableObject {
         version = nil
         switch result {
         case .media(let info):
+            clipOn = wantsClip && (info.duration ?? 0) > 3
+            wantsClip = false
             quality = info.quality(upTo: UserDefaults.standard.integer(forKey: Pref.quality))?.shortSide
             clip = ClipRange(start: 0, end: min(info.duration ?? 30, 30))
             splitChapters = false

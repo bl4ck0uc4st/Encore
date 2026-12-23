@@ -2,23 +2,25 @@ import AppKit
 import SwiftUI
 
 enum AppSection: String, Hashable, CaseIterable {
-    case video, audio, spotify, downloads
+    case home, video, audio, spotify, downloads
 
-    var title: String {
-        switch self {
-        case .video: return "Video"
-        case .audio: return "Audio"
-        case .spotify: return "Spotify"
-        case .downloads: return "Downloads"
-        }
-    }
+    var title: String { rawValue.capitalized }
 
     var symbol: String {
         switch self {
-        case .video: return "play.rectangle"
+        case .home: return "house"
+        case .video: return "movieclapper"
         case .audio: return "waveform"
         case .spotify: return "music.note.list"
-        case .downloads: return "arrow.down.circle"
+        case .downloads: return "arrow.down.to.line"
+        }
+    }
+
+    var tint: Tint {
+        switch self {
+        case .home, .video, .downloads: return .rose
+        case .audio: return .amber
+        case .spotify: return .green
         }
     }
 }
@@ -29,7 +31,7 @@ struct Toast: Equatable, Identifiable {
     var symbol = "checkmark.circle.fill"
     var isProblem = false
     var file: URL?
-    /// Something that can go straight onto the stage.
+    /// Something that can be played right away.
     var item: HistoryItem?
 }
 
@@ -45,11 +47,14 @@ final class AppModel: ObservableObject {
     @Published var showSetup = false
     @Published var showUninstall = false
     @Published var showPhone = false
+    @Published var showUpdate = false
     /// A supported link sitting on the clipboard, offered but never opened by itself.
     @Published private(set) var clipboardOffer: ClipboardOffer?
     @Published var duplicate: HistoryItem?
-    /// What's playing, if anything. It covers the whole window.
+    /// What's playing, if anything. Music goes on in the sidebar while the player is put away.
     @Published var stage: StageModel?
+    /// The player covers the whole window.
+    @Published private(set) var isPlayerOpen = false
 
     let tools: HelperTools
     let history: HistoryStore
@@ -57,6 +62,7 @@ final class AppModel: ObservableObject {
     let desk: MediaDesk
     let spotify: SpotifyDesk
     let phone = PhoneDesk()
+    let updater = Updater()
 
     private var toastTimer: Task<Void, Never>?
     private var seenClipboard = -1
@@ -70,8 +76,7 @@ final class AppModel: ObservableObject {
         queue = DownloadQueue(tools: tools, history: history, pretending: items)
         desk = MediaDesk(tools: tools)
         spotify = SpotifyDesk(tools: tools)
-        let last = UserDefaults.standard.string(forKey: Pref.lastSection).flatMap(AppSection.init(rawValue:)) ?? .video
-        section = last == .downloads ? .video : last
+        section = .home
         queue.onFinish = { [weak self] item in self?.finished(item) }
         queue.onIdle = { [weak self] saved, failed in self?.idle(saved: saved, failed: failed) }
         phone.attach(self)
@@ -87,6 +92,82 @@ final class AppModel: ObservableObject {
             tools.updateIfDue()
         }
         phone.startIfWanted()
+        updater.watch()
+        greetNewVersion()
+        #if DEBUG
+        // Presses the buttons that nobody can press on a build machine.
+        let test = ProcessInfo.processInfo.environment
+        if test["ENCORE_TEST_INSTALL"] != nil {
+            Task {
+                await updater.look()
+                guard updater.hasNews else { return }
+                showSetup = false
+                try? await Task.sleep(for: .seconds(1))
+                showUpdate = true
+                try? await Task.sleep(for: .seconds(2))
+                installUpdate()
+            }
+        }
+        if test["ENCORE_TEST_TOOLS"] != nil {
+            tools.install()
+            Task { showSetup = false }
+        }
+        if test["ENCORE_TEST_UNINSTALL"] != nil {
+            Task {
+                showSetup = false
+                try? await Task.sleep(for: .seconds(1))
+                showUninstall = true
+                try? await Task.sleep(for: .seconds(2))
+                do { try await Uninstaller.run(model: self, includingDownloads: false) } catch { NSLog("Uninstalling failed: \(error)") }
+            }
+        }
+        #endif
+    }
+
+    /// Picks up where the version before this one left off.
+    private func greetNewVersion() {
+        let defaults = UserDefaults.standard, before = defaults.string(forKey: Pref.lastVersion)
+        defaults.set(AppInfo.version, forKey: Pref.lastVersion)
+        if defaults.bool(forKey: Pref.carryOn) {
+            defaults.removeObject(forKey: Pref.carryOn)
+            if tools.isReady { queue.resumeAll() }
+        }
+        guard let before, let old = AppVersion(before), old < updater.current else { return }
+        show(Toast(text: "Encore is now version \(updater.current).", symbol: "sparkles"))
+    }
+
+    // MARK: Updates
+
+    /// What "Check for Updates" does: opens the news, or says there are none.
+    func checkForUpdates() {
+        Task {
+            await updater.look()
+            if updater.hasNews {
+                hidePlayer()
+                showUpdate = true
+            } else if case .failed(let problem) = updater.phase {
+                show(Toast(text: problem.kind == .offline ? problem.message : "Encore couldn't check for updates. Try again later.", symbol: "wifi.exclamationmark", isProblem: true))
+            } else {
+                show(Toast(text: "You have the newest version, \(updater.current)."))
+            }
+        }
+    }
+
+    func installUpdate() {
+        Task {
+            await updater.install { [self] in
+                UserDefaults.standard.set(queue.isBusy, forKey: Pref.carryOn)
+                let wasBusy = queue.isBusy
+                closePlayer()
+                queue.stopForQuit()
+                // Give yt-dlp a moment to close its files so they can resume.
+                if wasBusy { try? await Task.sleep(for: .seconds(1)) }
+            }
+            if case .failed = updater.phase {
+                UserDefaults.standard.removeObject(forKey: Pref.carryOn)
+                showUpdate = true
+            }
+        }
     }
 
     // MARK: Opening links
@@ -100,7 +181,7 @@ final class AppModel: ObservableObject {
             return false
         }
         clipboardOffer = nil
-        if interrupting { leaveStage() }
+        if interrupting { hidePlayer() }
         let songs = links.filter(\.isSpotify)
         whenToolsAreReady { [self] in
             if first.isSpotify {
@@ -158,7 +239,7 @@ final class AppModel: ObservableObject {
         seenClipboard = board.changeCount
         ClipboardOffer.look(at: board) { [weak self] offer in
             guard let self, offer != self.clipboardOffer else { return }
-            // Don't offer what's already on the stage.
+            // Don't offer what's open already.
             if case .link(let link)? = offer, link == self.desk.link { return }
             withAnimation(.snappy(duration: 0.3)) { self.clipboardOffer = offer }
         }
@@ -259,14 +340,37 @@ final class AppModel: ObservableObject {
         }
         self.stage?.leave()
         let next = StageModel(item)
-        withAnimation(.easeOut(duration: 0.35)) { stage = next }
+        stage = next
+        showPlayer()
         next.begin()
     }
 
-    func leaveStage() {
+    func showPlayer() {
+        guard stage != nil else { return }
+        withAnimation(.easeOut(duration: 0.35)) { isPlayerOpen = true }
+    }
+
+    /// Back to the app. Songs play on, films wait.
+    func hidePlayer() {
+        guard isPlayerOpen else { return }
+        if stage?.isFilm == true || stage?.scene != .show { stage?.rest() }
+        withAnimation(.easeOut(duration: 0.3)) { isPlayerOpen = false }
+    }
+
+    /// Stops whatever plays.
+    func closePlayer() {
         guard stage != nil else { return }
         stage?.leave()
-        withAnimation(.easeOut(duration: 0.3)) { stage = nil }
+        withAnimation(.easeOut(duration: 0.3)) {
+            isPlayerOpen = false
+            stage = nil
+        }
+    }
+
+    /// For pictures: puts something in the player without starting it.
+    func pretend(playing stage: StageModel, open: Bool) {
+        self.stage = stage
+        isPlayerOpen = open
     }
 
     func reveal(_ item: HistoryItem) {

@@ -64,6 +64,7 @@ fi
 strip -x "$APP/Contents/MacOS/$APP_NAME" 2>/dev/null || true
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp -R "$ROOT/Resources/Fonts" "$ROOT/Resources/Scene" "$APP/Contents/Resources/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE.txt"
 
 echo "==> Signing it for this Mac"

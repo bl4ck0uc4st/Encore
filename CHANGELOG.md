@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+- **A new look.** A home page, a sidebar, light and dark, and a new icon
+- **Updates by themselves.** Encore finds new versions, gets them in the background and installs them. You can also check by hand, from the menu or the top right corner
+- **A player in the open air.** The cover is the moon, a skyline moves with the music, and films run on a screen in the meadow. With shuffle and repeat, and music plays on while you do something else
+- **Downloads at a glance.** What's on its way with speed and time left, and everything you saved by day, as pictures or a list
+- **Small repairs.** Uninstalling leaves nothing behind, Encore quits even with a window open on top, and a site that doesn't answer is no longer called being offline
+
+If you have 1.0, download this one by hand once more. From here on, Encore updates itself.
+
+Needs macOS 14 or later, on Apple silicon or Intel. macOS asks before it opens Encore for the first time: open **System Settings → Privacy & Security** and click **Open Anyway**.
+
 ## 1.0.0
 
 The first version.

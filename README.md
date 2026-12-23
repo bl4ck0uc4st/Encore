@@ -1,24 +1,21 @@
 <p align="center">
-  <img src="docs/images/hero.jpg" alt="Encore's window on a theatre stage. A video stands in the spotlight, with every quality listed below it.">
+  <img src="docs/images/hero.jpg" alt="Encore's home page at sunset: a field for a link, five things to do, and what was saved last">
 </p>
 
-<h1 align="center">Encore</h1>
+<h3 align="center">Save YouTube videos in any quality, keep just the sound,<br>or turn a Spotify playlist into tagged songs</h3>
 
-<p align="center">
-  <strong>Save YouTube videos in any quality, keep just the sound,<br>or turn a Spotify playlist into tagged songs.</strong><br>
-  One native Mac app. Free, with no ads and no account.
-</p>
+<p align="center">One native Mac app. Free, with no ads and no account.</p>
 
 <p align="center">
   <a href="https://github.com/bl4ck0uc4st/Encore/releases/latest/download/Encore.dmg"><img src="docs/images/download.png" width="264" alt="Download for Mac"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bl4ck0uc4st/Encore/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/bl4ck0uc4st/Encore?color=B11A3E&label=version"></a>
-  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14_or_later-36040F?logo=apple&logoColor=white">
-  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Mac-Apple_silicon_and_Intel-7D0E2A">
+  <a href="https://github.com/bl4ck0uc4st/Encore/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/bl4ck0uc4st/Encore?color=D3275A&label=version"></a>
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14_or_later-2A1631?logo=apple&logoColor=white">
+  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Mac-Apple_silicon_and_Intel-6B2A78">
   <a href="https://github.com/bl4ck0uc4st/Encore/actions/workflows/build.yml"><img alt="Build" src="https://github.com/bl4ck0uc4st/Encore/actions/workflows/build.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-E25A48"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-F0803C"></a>
 </p>
 
 <p align="center">
@@ -35,9 +32,9 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/video.webp" alt="The Video screen with qualities from 4K to 144p and a bar for each file size">
+      <img src="docs/images/video.webp" alt="The Video screen with qualities from 4K to 144p and the size of each">
       <h3>Every version YouTube has</h3>
-      From 8K down to 144p, as MP4, MKV or WebM. Each row shows how big the file will be, so you see what a step up costs before you take it. Want a certain codec? Tick <b>Show every version</b>.
+      From 8K down to 144p, as MP4, MKV or WebM, with the size of each before you take it. Keep only a part, or turn that part into a GIF. Want a certain codec? Click <b>Show every version</b>.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/audio.webp" alt="The Audio screen with eight formats, from M4A to ringtone">
@@ -52,40 +49,66 @@
       Paste a song, album or playlist. Encore finds each song on YouTube Music, shows you the match, and saves it with title, artist, album and cover.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/downloads.webp" alt="Downloads whose pictures light up from left to right">
-      <h3>Pictures that light up</h3>
-      There's no progress bar. The artwork itself goes from dark to lit as the file comes in, several parts at a time, so downloads run as fast as your connection allows.
+      <img src="docs/images/downloads.webp" alt="Five downloads at once, with progress, speed and time left">
+      <h3>As fast as your connection</h3>
+      Every file comes in several parts at a time, and several files come in at once. Pause, quit or lose the connection, and the rest is still there next time.
     </td>
   </tr>
 </table>
 
-### Then the curtain opens
+### Press play, and the moon comes up
 
-<img src="docs/images/stage.webp" alt="A song on stage: its cover stands in coloured stage lights above the running order of the playlist">
+<img src="docs/images/player.webp" alt="The player: a song's cover as the moon over a meadow, and a skyline that moves with the music">
 
-Press play on anything you saved. The curtain opens, the stage lights move with the bass and the beat, and when the last song ends it closes and asks for an encore. Films get a darker house and a screen, and their colours fall on the curtains beside it.
+Play anything you saved without leaving Encore. The cover rises over a meadow, and a skyline behind the hills moves with what you're hearing. Playlists play through, with shuffle and repeat. Films run on a big screen outdoors, and their light falls on the grass.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/player-list.webp" alt="A playlist in the player, with the next songs beside the moon"></td>
+    <td width="50%" valign="top"><img src="docs/images/film.webp" alt="A film on a screen in the meadow, with people watching"></td>
+  </tr>
+</table>
+
+### Light by day, dark by night
+
+<img src="docs/images/home-dark.webp" alt="Encore's home page in the dark, with the same valley at night">
+
+Encore follows your Mac, or the switch at the bottom of the sidebar. The valley on the home page changes with it.
+
+### It keeps itself up to date
+
+<table>
+  <tr>
+    <td width="46%" valign="top"><img src="docs/images/update.webp" alt="A window that says a new version is ready, with what's new and a button to install it"></td>
+    <td valign="top">
+      <p>When there's a new version, Encore says so, gets it in the background and puts it in place when you quit. Or click <b>Install and reopen</b>, and a few seconds later you're back. Downloads carry on where they were.</p>
+      <p>Want to look yourself? Choose <b>Encore → Check for Updates…</b>, or click the words at the top right of the window. You can also turn the automatic part off.</p>
+      <p>The download tools update themselves too, because YouTube changes often.</p>
+    </td>
+  </tr>
+</table>
 
 ### Send links from your phone
 
 <table>
   <tr>
-    <td width="34%" valign="top"><img src="docs/images/phone-page.webp" alt="Encore's page on a phone, with a field for a link and the download's picture lighting up"></td>
+    <td width="34%" valign="top"><img src="docs/images/phone-page.webp" alt="Encore's page on a phone, with a field for a link and the download on its way"></td>
     <td valign="top">
       <p>Find something on the couch, watch it arrive on your Mac.</p>
       <ol>
         <li>Click <b>From your phone</b> in Encore and scan the code.</li>
         <li>Paste a link on your phone, or send it from the iPhone's Share menu.</li>
-        <li>The same picture lights up on both.</li>
+        <li>See on both how far it is.</li>
       </ol>
       <p>It works over your own Wi-Fi, without an account or an app on your phone, and it's off until you turn it on. <a href="docs/PHONE.md">How to set it up, and what keeps it private</a>.</p>
-      <img src="docs/images/phone.webp" alt="Encore's window with a code in the spotlight and three steps">
+      <img src="docs/images/phone.webp" alt="Encore's window with a code to scan and three steps">
     </td>
   </tr>
 </table>
 
 ### Search without a browser
 
-<img src="docs/images/search.webp" alt="Results for night skies, with a fan of pictures in the spotlight and a download button on every row">
+<img src="docs/images/search.webp" alt="Results for night skies, with pictures, lengths and a download button on every row">
 
 Type a few words instead of a link. **Video** looks on YouTube and **Audio** on YouTube Music. Open a result to see every quality, or press its arrow and it downloads with your usual one.
 
@@ -95,7 +118,6 @@ Type a few words instead of a link. **Video** looks on YouTube and **Audio** on 
 - **Clips and GIFs.** Drag two handles to keep only a part, or turn up to 30 seconds into a GIF.
 - **No sponsors.** Leave out sponsor segments, using the open SponsorBlock database.
 - **Straight into Apple Music.** Finished playlists can arrive there as playlists.
-- **Picks up where it stopped.** Pause, quit or lose the connection. The rest is still there next time.
 - **Looks after itself.** When YouTube changes something, Encore fetches newer download tools and tries again.
 
 ## Install
@@ -132,7 +154,7 @@ That builds Encore, copies it to Applications and opens it. To make your own dis
 ## Your first download
 
 1. Copy the address of a YouTube video.
-2. Open Encore and press <kbd>⌘</kbd> <kbd>V</kbd>. You can also drop a link anywhere in the window, or type words to search.
+2. Open Encore and click **Paste link**, or press <kbd>⌘</kbd> <kbd>V</kbd>. You can also drop a link anywhere in the window, or type words to search.
 3. Pick a quality in **Video** or a format in **Audio**.
 4. Press <kbd>Return</kbd>. The file lands in **Movies / Encore** or **Music / Encore**, and you can change both folders.
 
@@ -162,13 +184,13 @@ YouTube's sound is already compressed. A bigger file never sounds better than M4
 | --- | --- |
 | <kbd>⌘</kbd> <kbd>V</kbd> | Open the copied link |
 | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd> | Download the copied link from any app |
-| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>4</kbd> | Video, Audio, Spotify, Downloads |
+| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>5</kbd> | Home, Video, Audio, Spotify, Downloads |
 | <kbd>⌘</kbd> <kbd>L</kbd> | Type a link or search |
 | <kbd>Return</kbd> | Download |
 | <kbd>⌘</kbd> <kbd>.</kbd> | Pause or resume everything |
-| <kbd>Space</kbd> | Play or pause on the stage |
-| <kbd>←</kbd> <kbd>→</kbd> | Skip 5 seconds on the stage, or change song with <kbd>⌘</kbd> |
-| <kbd>Esc</kbd> | Leave the stage |
+| <kbd>Space</kbd> | Play or pause in the player |
+| <kbd>←</kbd> <kbd>→</kbd> | Skip 5 seconds in the player, or change song with <kbd>⌘</kbd> |
+| <kbd>Esc</kbd> | Leave the player. Music plays on |
 
 ## How the Spotify part works
 
@@ -178,11 +200,11 @@ Spotify's public pages list the first 100 songs of a playlist. For a longer one,
 
 ## Privacy
 
-Encore has no account, no analytics and no server of its own. It talks to YouTube, YouTube Music and Spotify's public pages when you open a link, to SponsorBlock when you ask it to leave out sponsors, and to GitHub for its tools. Your history, covers and settings stay on your Mac.
+Encore has no account, no analytics and no server of its own. It talks to YouTube, YouTube Music and Spotify's public pages when you open a link, to SponsorBlock when you ask it to leave out sponsors, and to GitHub for its tools and its own updates. Your history, covers and settings stay on your Mac.
 
 ## Update or uninstall
 
-**Update:** download the new disk image and drag Encore onto Applications again, or run `git pull && ./build.sh --install` if you built it yourself. Your settings and history stay. The download tools update themselves.
+**Update:** Encore does it by itself. Version 1.0 can't yet, so if you have that one, download the disk image once more and drag Encore onto Applications. Your settings and history stay. If you built it yourself, run `git pull && ./build.sh --install`.
 
 **Uninstall:** choose **Encore → Uninstall Encore…** in the menu bar. It lists what goes, with sizes: the app, its tools, history and settings. Your videos and songs stay unless you tick them.
 
@@ -196,7 +218,7 @@ Encore has no account, no analytics and no server of its own. It talks to YouTub
 | **This one only plays when you're signed in** | The same setting helps with age limits and channel memberships. Safari also needs Full Disk Access for Encore. |
 | **YouTube changed something** | Encore updates its tools and tries again by itself. If that doesn't help, try the next day. |
 | **QuickTime can't open a 4K video** | Tick **Convert it for QuickTime and Photos** before you download, or open the file in IINA or VLC. |
-| **A song didn't match** | Click **Paste link** or **Check match** next to it and choose the right one. |
+| **A song didn't match** | Click **Paste a link** or **Check match** next to it and choose the right one. |
 
 Still stuck? Click **Copy details** next to the message and [open an issue](https://github.com/bl4ck0uc4st/Encore/issues/new/choose).
 
@@ -213,10 +235,10 @@ swift test --disable-xctest
 
 ## Credits
 
-Encore stands on the work of [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) in the build by [Jellyfin](https://github.com/jellyfin/jellyfin-ffmpeg), [Deno](https://deno.com) and [SponsorBlock](https://sponsor.ajay.app). They are free software with their own licences, and Encore downloads them from their makers. The lettering in the pictures is [Archivo](https://github.com/Omnibus-Type/Archivo).
+Encore stands on the work of [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) in the build by [Jellyfin](https://github.com/jellyfin/jellyfin-ffmpeg), [Deno](https://deno.com) and [SponsorBlock](https://sponsor.ajay.app). They are free software with their own licences, and Encore downloads them from their makers. The typeface is [DM Sans](https://github.com/googlefonts/dm-fonts).
 
 Encore isn't connected with YouTube, Google, Spotify or Apple. Only download what you made yourself, what its licence allows, or what you have permission to keep, and support the artists you like.
 
 ---
 
-<p align="center">Made by <a href="https://github.com/bl4ck0uc4st"><strong>Vraj Patel</strong></a> · <a href="LICENSE">MIT license</a></p>
+<p align="center">Made by <a href="https://github.com/bl4ck0uc4st"><strong>Vraj Patel</strong></a> under the <a href="LICENSE">MIT license</a></p>

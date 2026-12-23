@@ -38,7 +38,7 @@ final class DockProgress {
             NSBezierPath(roundedRect: bar.insetBy(dx: -1.5, dy: -1.5), xRadius: height, yRadius: height).fill()
             var lit = bar
             lit.size.width = max(height, bar.width * min(1, max(0, fraction)))
-            NSColor(red: 1, green: 0.79, blue: 0.54, alpha: 1).setFill()
+            NSColor(red: 1, green: 0.70, blue: 0.49, alpha: 1).setFill()
             NSBezierPath(roundedRect: lit, xRadius: height / 2, yRadius: height / 2).fill()
         }
     }

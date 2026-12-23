@@ -3,6 +3,7 @@
 Everything Encore does, in the order you're likely to need it. Short on time? The [README](../README.md) has the quick version.
 
 - [The first start](#the-first-start)
+- [Home](#home)
 - [Four ways to give it a link](#four-ways-to-give-it-a-link)
 - [Search instead of a link](#search-instead-of-a-link)
 - [Video](#video)
@@ -10,10 +11,11 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 - [Playlists and channels](#playlists-and-channels)
 - [Spotify](#spotify)
 - [Downloads](#downloads)
-- [The stage](#the-stage)
+- [The player](#the-player)
 - [Send links from your phone](#send-links-from-your-phone)
 - [From any app](#from-any-app)
 - [Settings](#settings)
+- [Updates](#updates)
 - [Speed](#speed)
 - [When something goes wrong](#when-something-goes-wrong)
 - [Uninstall](#uninstall)
@@ -22,13 +24,21 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 
 Encore needs three free programs: **yt-dlp** reads links and downloads, **FFmpeg** joins picture and sound, and **Deno** runs the checks YouTube asks for. Encore gets them from their makers on GitHub, compares each one with its published fingerprint, and keeps them in its own folder. That's about 130 MB, once. Nothing else on your Mac changes and you don't need a password.
 
-<img src="images/setup.webp" width="430" alt="The setup window with a lamp for each tool that lights up as it arrives">
+<img src="images/setup.webp" width="430" alt="The setup window with a line for each of the three tools">
 
 You can close the window and paste a link while the tools are still coming. The download starts when they're there.
 
+## Home
+
+<img src="images/home.webp" width="820" alt="The home page with the valley, five things to do and what was saved last">
+
+Encore opens here. The big buttons take the link you copied or put the cursor in the search field, the five cards lead to what you want to do, and **Recent** shows what's on its way and what you saved last. Click a picture to play it.
+
+The switch at the bottom of the sidebar changes between light and dark. If you'd rather let your Mac decide, choose that under Settings, General, **Appearance**.
+
 ## Four ways to give it a link
 
-- **Paste.** Copy a link, open Encore and press <kbd>⌘</kbd> <kbd>V</kbd>.
+- **Paste.** Copy a link, open Encore and click **Paste link**, or press <kbd>⌘</kbd> <kbd>V</kbd>.
 - **Drop.** Drag a link from your browser anywhere onto the window.
 - **Take the offer.** When you switch to Encore with a link on your clipboard, it offers to use it. It never opens one by itself.
 - **Type.** <kbd>⌘</kbd> <kbd>L</kbd> puts the cursor in the field.
@@ -51,7 +61,7 @@ Type a few words in the same field and press <kbd>Return</kbd>. **Video** looks 
 
 <img src="images/video.webp" width="820" alt="The Video screen with a list of qualities and file sizes">
 
-Each row is one size. The bar and the number show how big the file will be, sound included. **Best for Mac** marks the largest one that plays everywhere on your Mac.
+Each row is one size, and the number on the right is how big the file will be, sound included. **Best for Mac** marks the largest one that plays everywhere on your Mac.
 
 **Show every version** lists each version YouTube has of that video, with its codec, frame rate, HDR and data rate. Pick one when you know exactly what you want.
 
@@ -60,11 +70,11 @@ Each row is one size. The bar and the number show how big the file will be, soun
 | **MP4** | Opens in every Mac app up to 1080p |
 | **MKV** | Keeps the best picture and sound without converting |
 | **WebM** | For browsers and web pages |
-| **Chapters and cover image** | Puts both inside the file |
+| **Chapters and cover** | Puts both inside the file |
 | **Subtitles** | Adds the ones in your language, set in Settings |
-| **Cut out sponsor segments** | Leaves out parts that viewers marked in SponsorBlock |
-| **Just a part of it** | Drag the two handles or type the times. Only that part is downloaded |
-| **Save as a GIF** | Turns the picked part into a looping GIF, 30 seconds at most |
+| **Skip sponsors** | Leaves out parts that viewers marked in SponsorBlock |
+| **Keep only a part** | Drag the two handles or type the times. Only that part is downloaded |
+| **Save it as a GIF** | Turns the picked part into a looping GIF, 30 seconds at most |
 
 **About 1440p, 4K and 8K:** YouTube only has these in newer formats. Which ones QuickTime opens depends on your Mac. When yours can't, Encore says so and offers to convert the file. That takes a while, because the whole picture is written again. IINA and VLC play the file as it is.
 
@@ -74,9 +84,9 @@ Each row is one size. The bar and the number show how big the file will be, soun
 
 **M4A** is the sound as YouTube stores it. It isn't converted, so it's quick and as good as it gets. The others are there for players and apps that need them. YouTube's sound is already compressed, so FLAC or WAV make a bigger file, not a better one.
 
-- **Cover image and details** adds title, artist, album and picture. The cover is cut square.
+- **Cover and details** adds title, artist, album and picture. The cover is cut square.
 - **One song per chapter** turns a full album or a mix into numbered songs in a folder. It shows up when the video has chapters.
-- **Cut out talking and sponsors** removes the parts without music that viewers marked.
+- **Cut talking and sponsors** removes the parts without music that viewers marked.
 - **Ringtone** saves up to 40 seconds as an .m4r file with a soft start and end. Connect your iPhone, open it in Finder and drag the file onto it.
 
 ## Playlists and channels
@@ -97,7 +107,7 @@ Encore doesn't take sound from Spotify. It reads the titles, artists, lengths an
 | --- | --- |
 | **Matched** | Title, artist and length agree |
 | **Check match** | Something is slightly off, such as the length. Click it, listen, and pick the right one |
-| **Not found** | Paste a YouTube link for this song |
+| **Paste a link** | Nothing came up. Give it a YouTube link for this song |
 | **Look again** | The search didn't get an answer |
 
 Live versions, covers, karaoke and sped-up versions are only picked when the song on Spotify is one too. Songs keep Spotify's title, artist, album, number and cover.
@@ -106,9 +116,9 @@ Live versions, covers, karaoke and sped-up versions are only picked when the son
 
 ## Downloads
 
-<img src="images/downloads.webp" width="820" alt="Downloads in progress, with pictures that light up from left to right">
+<img src="images/downloads.webp" width="820" alt="Five downloads in progress, and what was saved below them">
 
-The picture is the progress bar. The part that has arrived is lit.
+What's on its way is at the top, with its speed and the time left. What you saved is below, by day, as pictures or as a list. **Active** and **Finished** show only one of the two, and **Find** looks through everything you saved.
 
 - **Pause** and **resume** one or all of them. <kbd>⌘</kbd> <kbd>.</kbd> does it for all.
 - Quit whenever you like. Unfinished downloads wait and go on where they stopped.
@@ -118,26 +128,30 @@ The picture is the progress bar. The part that has arrived is lit.
 
 The Dock icon and the menu bar show how far everything is, and macOS tells you when it's done.
 
-## The stage
+## The player
 
-<img src="images/stage.webp" width="820" alt="A song on stage under coloured lights">
+<img src="images/player.webp" width="820" alt="A song's cover as the moon over a meadow, with a skyline that moves with the music">
 
-Click the picture of anything you saved and the curtain opens.
+Click the picture of anything you saved and the player opens.
 
-- **Songs** stand in the spotlight. The lamps follow the bass, the voice and the beat of what's playing.
-- **Playlists** show their running order. Click a song to jump to it.
-- **Films** get a darker room, and their colours shine on the curtains.
-- After the last one the curtain closes and asks **Encore?** One click plays it again.
+- **Songs:** the cover comes up like the moon, in a glow of its own colour. The towers behind the hills are what you're hearing, with the deepest tones in the middle and the highest at the sides.
+- **Playlists:** **Up next** shows the songs in their order. Click one to jump to it. Shuffle mixes what's still to come, and repeat starts over at the end.
+- **Films** run on a big screen in the meadow. The button with the two arrows makes them as large as the window.
+- After the last one, the player asks **Encore?** One click plays it again.
 
-<kbd>Space</kbd> plays and pauses, <kbd>←</kbd> and <kbd>→</kbd> skip five seconds, <kbd>⌘</kbd> <kbd>←</kbd> and <kbd>⌘</kbd> <kbd>→</kbd> change the song, and <kbd>Esc</kbd> leaves. The play keys on your keyboard and headphones work too. If you've turned on **Reduce motion** in System Settings, the lights change slowly and nothing flashes.
+<img src="images/film.webp" width="820" alt="A film on a screen in the meadow">
+
+**Encore** at the top left, or <kbd>Esc</kbd>, brings you back to the app. Music plays on, and a small card in the sidebar shows what's playing. Films wait for you.
+
+<kbd>Space</kbd> plays and pauses, <kbd>←</kbd> and <kbd>→</kbd> skip five seconds, and <kbd>⌘</kbd> <kbd>←</kbd> and <kbd>⌘</kbd> <kbd>→</kbd> change the song. The play keys on your keyboard and headphones work too. If you've turned on **Reduce motion** in System Settings, everything moves slowly and nothing flashes.
 
 MKV and WebM files open in your usual player instead, because macOS can't play them by itself.
 
 ## Send links from your phone
 
-<img src="images/phone.webp" width="560" alt="A code to scan in the spotlight, with three steps beside it">
+<img src="images/phone.webp" width="560" alt="A code to scan, with three steps beside it">
 
-1. In Encore, click **From your phone** at the bottom of the sidebar and turn it on.
+1. In Encore, click **From your phone** in the sidebar and turn it on.
 2. Scan the code with your phone's camera and open the page.
 3. Add that page to your Home Screen. You won't need the code again.
 4. Copy a link in any app, paste it there and tap **Send**. The page shows how far your Mac is.
@@ -164,12 +178,26 @@ javascript:location.href='encore://add?url='+encodeURIComponent(location.href)
 
 | Page | What's there |
 | --- | --- |
-| **General** | Folders, menu bar icon, the shortcut, offers for copied links, messages, Apple Music |
+| **General** | Light or dark, updates, folders, menu bar icon, the shortcut, offers for copied links, messages, Apple Music |
 | **Downloads** | Your usual quality and format, subtitle language, how many at once, a speed limit, your browser's sign-in |
-| **Tools** | Versions, updates, reinstalling, nightly builds |
+| **Tools** | Versions of the download tools, reinstalling, nightly builds |
 | **About** | Version, links and the uninstall button |
 
 **Use my sign-in from** lets yt-dlp use the sign-in of a browser on this Mac for videos that need an account. Leave it off when you don't need it, because YouTube may limit accounts that download a lot. Safari also needs **Full Disk Access** for Encore, in System Settings under Privacy & Security.
+
+## Updates
+
+<img src="images/update.webp" width="430" alt="A window that says a new version is ready, with what's new in it">
+
+Encore looks for a new version when it starts and every few hours. When there is one, the words at the top right change to **Update ready**. It's fetched in the background and compared with its published fingerprint, and goes in when you quit. Click those words to see what's new, or to put it in right away with **Install and reopen**. Downloads carry on afterwards, and your settings and history stay as they are.
+
+- **Look now:** choose **Encore → Check for Updates…**, click the words at the top right, or use the button under Settings, General.
+- **Decide yourself:** turn off **Install updates automatically**, in the same place. Encore still tells you, but fetches nothing until you say so.
+- **Version 1.0** can't update itself yet. Download the disk image once more and drag Encore onto Applications.
+
+If macOS doesn't let Encore replace itself, allow it in System Settings under **Privacy & Security → App Management** and try again. After an update, macOS may ask again for things you've allowed before, such as Full Disk Access.
+
+The three download tools are looked after separately, once a day. YouTube changes often, and they're what has to keep up.
 
 ## Speed
 
@@ -186,7 +214,7 @@ Encore says what happened and what to do next. The usual ones:
 | YouTube wants proof you're a person | Wait a while. A VPN or a shared connection often causes this. The browser's sign-in helps too |
 | This one only plays when you're signed in | Turn on the browser's sign-in in Settings |
 | YouTube refused this download | Try again in a moment. Encore has already tried another way |
-| YouTube changed something | Settings, Tools, **Check for updates**. If the newest version doesn't help yet, turn on nightly builds |
+| YouTube changed something | Settings, Tools, **Check for updates**. If the newest tools don't help yet, turn on nightly builds |
 | A download tool is missing or damaged | Settings, Tools, **Reinstall** |
 | There isn't enough space on this disk | A video needs about twice its size while it's being put together |
 

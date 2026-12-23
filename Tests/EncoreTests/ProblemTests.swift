@@ -30,7 +30,9 @@ struct ProblemTests {
         ("ERROR: Unsupported URL: https://example.com/", .unsupported),
         ("ERROR: [generic] 'hello' is not a valid URL. Set --default-search \"ytsearch\" (or run  yt-dlp \"ytsearch:hello\" ) to search YouTube", .unsupported),
         ("ERROR: [generic] x: Unable to download webpage: HTTPSConnection(host='www.youtube.com', port=443): Failed to resolve 'www.youtube.com' ([Errno 8] nodename nor servname provided, or not known) (caused by TransportError(...))", .offline),
-        ("ERROR: unable to download video data: The read operation timed out", .offline),
+        ("ERROR: unable to download video data: The read operation timed out", .noAnswer),
+        ("ERROR: [generic] Unable to download webpage: ('Connection aborted.', ConnectionResetError(54, 'Connection reset by peer'))", .noAnswer),
+        ("ERROR: [generic] Unable to download webpage: HTTP Error 503: Service Unavailable (caused by <HTTPError 503: Service Unavailable>)", .noAnswer),
         ("ERROR: unable to write data: [Errno 28] No space left on device", .diskFull),
         ("ERROR: unable to open for writing: [Errno 13] Permission denied: '/Volumes/Disk/media.mp4.part'", .folder),
         ("ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location", .toolMissing),
@@ -99,6 +101,8 @@ struct ProblemTests {
         #expect(Problem.wrap(CancellationError()).kind == .cancelled)
         #expect(Problem.wrap(URLError(.cancelled)).kind == .cancelled)
         #expect(Problem.wrap(URLError(.notConnectedToInternet)).kind == .offline)
+        #expect(Problem.wrap(URLError(.cannotFindHost)).kind == .offline)
+        #expect(Problem.wrap(URLError(.timedOut)).kind == .noAnswer)
         #expect(Problem.wrap(CocoaError(.fileWriteOutOfSpace)).kind == .diskFull)
         #expect(Problem.wrap(CocoaError(.fileWriteNoPermission)).kind == .folder)
         #expect(Problem.wrap(Problem(.live)).kind == .live)

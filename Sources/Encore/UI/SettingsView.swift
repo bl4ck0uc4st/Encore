@@ -18,7 +18,14 @@ final class SettingsWindow {
             case .about: return "info.circle"
             }
         }
-        var size: NSSize { NSSize(width: 580, height: self == .tools ? 430 : 520) }
+        var size: NSSize {
+            switch self {
+            case .general: return NSSize(width: 600, height: 640)
+            case .downloads: return NSSize(width: 600, height: 560)
+            case .tools: return NSSize(width: 600, height: 450)
+            case .about: return NSSize(width: 600, height: 500)
+            }
+        }
     }
 
     private var window: NSWindow?
@@ -35,7 +42,7 @@ final class SettingsWindow {
         let tabs = Tabs()
         tabs.tabStyle = .toolbar
         for page in Page.allCases {
-            let view = SettingsPage(page: page).environmentObject(model).environmentObject(model.tools)
+            let view = SettingsPage(page: page).environmentObject(model).environmentObject(model.tools).environmentObject(model.updater)
             let controller = NSHostingController(rootView: view)
             controller.sizingOptions = []
             controller.preferredContentSize = page.size
@@ -49,6 +56,9 @@ final class SettingsWindow {
         window.title = Page.general.title
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
+        // One colour from top to bottom, in the light and in the dark.
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(Theme.desk)
         window.isReleasedWhenClosed = false
         tabs.fit()
         window.center()
@@ -89,14 +99,17 @@ private struct SettingsPage: View {
             case .about: AboutSettings()
             }
         }
+        .font(.app(13.5))
+        .tint(Theme.main)
         .frame(width: page.size.width, height: page.size.height)
+        .background(Theme.desk)
     }
 }
 
 private struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(text).font(.app(12.5)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true) }
 }
 
 private struct FolderSetting: View {
@@ -126,9 +139,14 @@ private struct GeneralSettings: View {
     @AppStorage(Pref.menuBar) private var menuBar = true
     @AppStorage(Pref.shortcut) private var shortcut = true
     @AppStorage(Pref.addToMusic) private var addToMusic = false
+    @AppStorage(Pref.look) private var look = Look.system.rawValue
 
     var body: some View {
         Form {
+            UpdateSettings()
+            SwiftUI.Section("Look") {
+                Picker("Appearance", selection: $look) { ForEach(Look.allCases) { Text($0.label).tag($0.rawValue) } }
+            }
             SwiftUI.Section("Folders") {
                 FolderSetting(title: "Videos", isMusic: false)
                 FolderSetting(title: "Music", isMusic: true)
@@ -150,8 +168,53 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .onChange(of: look) { Look.apply() }
         .onChange(of: menuBar) { StatusItem.shared.update() }
         .onChange(of: shortcut) { if shortcut { GlobalShortcut.shared.turnOn() } else { GlobalShortcut.shared.turnOff() } }
+    }
+}
+
+private struct UpdateSettings: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var updater: Updater
+    @AppStorage(Pref.autoUpdate) private var isAutomatic = true
+
+    var body: some View {
+        SwiftUI.Section("Updates") {
+            LabeledContent {
+                if case .looking = updater.phase { ProgressView().controlSize(.small) }
+                if updater.hasNews {
+                    Button("See what's new") {
+                        AppDelegate.shared?.showMain()
+                        model.showUpdate = true
+                    }
+                } else {
+                    Button("Check for updates") { Task { await updater.look() } }.disabled(updater.phase == .looking)
+                }
+            } label: {
+                Text("Encore \(updater.current.description)")
+                Text(status)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Toggle("Install updates automatically", isOn: $isAutomatic)
+                Note("Encore looks when it starts and every few hours, gets a new version in the background, and puts it in place when you quit or when you say so.")
+            }
+        }
+    }
+
+    private var status: String {
+        switch updater.phase {
+        case .looking: return "Checking"
+        case .found, .ready: return "Encore \(updater.release?.name ?? "") is ready"
+        case .fetching(let part): return "Getting Encore \(updater.release?.name ?? ""), \(Int(part * 100))%"
+        case .installing: return "Installing"
+        case .failed(let problem): return problem.details.isEmpty ? problem.message : problem.details
+        case .newest: return "You have the newest version"
+        case .resting:
+            guard let last = updater.lastLook else { return "Not checked yet" }
+            return "Last checked \(last.formatted(.relative(presentation: .named)))"
+        }
     }
 }
 
@@ -202,6 +265,7 @@ private struct DownloadSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 }
 
@@ -241,6 +305,7 @@ private struct ToolSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 }
 
@@ -248,25 +313,28 @@ private struct AboutSettings: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 104, height: 104).accessibilityHidden(true)
-            Text("Encore").font(Theme.poster(34, .black))
-            Text("Version \(AppInfo.version)").font(.system(size: 13)).foregroundStyle(Theme.quiet)
-            Text("Made by Vraj Patel").font(.system(size: 13.5, weight: .medium))
+        VStack(spacing: 0) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high).frame(width: 118, height: 118).accessibilityHidden(true)
+            Text("Encore").headline(34).padding(.top, 4)
+            Text("Version \(AppInfo.version), made by Vraj Patel").foregroundStyle(Theme.quiet).padding(.top, 2)
             HStack(spacing: 10) {
-                Button("GitHub page") { NSWorkspace.shared.open(AppInfo.repository) }
-                Button("Report a problem") { NSWorkspace.shared.open(AppInfo.repository.appending(path: "issues")) }
+                Button("GitHub page") { NSWorkspace.shared.open(AppInfo.repository) }.buttonStyle(LineButton(isSmall: true))
+                Button("Report a problem") { NSWorkspace.shared.open(AppInfo.repository.appending(path: "issues")) }.buttonStyle(LineButton(isSmall: true))
             }
-            Text("Encore uses yt-dlp, FFmpeg and Deno, which are free software with their own licences. It isn't connected with YouTube, Google, Spotify or Apple. Only download what you have the right to keep.")
-                .font(.system(size: 12)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 400)
+            .padding(.top, 20)
+            Text("Encore uses yt-dlp, FFmpeg and Deno, which are free software with their own licences, and the typeface DM Sans. It isn't connected with YouTube, Google, Spotify or Apple. Only download what you have the right to keep.")
+                .font(.app(12.5)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).lineSpacing(1).frame(maxWidth: 420)
                 .fixedSize(horizontal: false, vertical: true)
-            Divider().padding(.horizontal, 40)
+                .padding(.top, 22)
             Button("Uninstall Encore…", role: .destructive) {
                 NSApp.keyWindow?.close()
                 AppDelegate.shared?.showMain()
                 model.showUninstall = true
             }
+            .buttonStyle(WordButton())
+            .padding(.top, 24)
         }
+        .foregroundStyle(Theme.text)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

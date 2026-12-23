@@ -1,20 +1,19 @@
 import Foundation
 
-/// What the stage lights do at one moment.
+/// What the lights and the skyline do at one moment.
 struct LightCue: Equatable {
     /// Bass, middle and treble, softened into light.
     var low = 0.0
     var mid = 0.0
     var high = 0.0
-    /// How far the side lights have got in their slow turn, in radians.
-    var turn = 0.0
-    /// Seconds on a clock that only drives the sparkle.
+    /// How tall each bar of the skyline is, from 0 to 1.
+    var bars = [Double](repeating: 0, count: BandSplitter.bars)
+    /// Seconds on a clock that only drives the stars.
     var time = 0.0
     /// 1 while something plays. The lights sink to a glow when it pauses.
     var power = 0.0
 
-    /// How bright one of the small lamps along the edge is. Each has its own rhythm, and treble
-    /// decides how often it flashes.
+    /// How bright a star is. Each has its own rhythm, and treble decides how often it twinkles.
     func sparkle(_ lamp: Int) -> Double {
         let step = Int((time / Self.beat).rounded(.down))
         var best = 0.0
@@ -35,7 +34,7 @@ struct LightCue: Equatable {
     }
 }
 
-/// The lighting desk. It follows the song and remembers where every beam was a moment ago, so pausing,
+/// The lighting desk. It follows the song and remembers how bright everything was a moment ago, so pausing,
 /// jumping and changing songs all look like someone moved a fader.
 @MainActor
 final class LightBoard {
@@ -43,6 +42,7 @@ final class LightBoard {
     private var mid = Envelope(attack: 0.06, release: 0.38)
     private var high = Envelope(attack: 0.006, release: 0.11)
     private var power = Envelope(attack: 0.35, release: 0.45)
+    private var bars = [Envelope](repeating: Envelope(attack: 0.028, release: 0.24), count: BandSplitter.bars)
     private var last: Date?
     private var cue = LightCue()
     private let frozen: LightCue?
@@ -65,19 +65,20 @@ final class LightBoard {
         last = date
         let heard = reading()
         var target = heard ?? Bands()
+        var heights = target.bars.count == bars.count ? target.bars : [Double](repeating: 0, count: bars.count)
         if calm {
             // The same loudness, but spread over seconds and without flashes.
             let level = heard.map { 0.35 + 0.25 * ($0.low + $0.mid) / 2 } ?? 0
-            target = Bands(low: cue.low + (level - cue.low) * min(1, passed / 1.6), mid: 0, high: 0)
+            let share = min(1, passed / 1.6)
+            target = Bands(low: cue.low + (level - cue.low) * share, mid: 0, high: 0)
+            heights = zip(cue.bars, heights).map { $0 + ($1 - $0) * share }
         }
         cue.low = low.follow(target.low, after: passed)
         cue.mid = mid.follow(target.mid, after: passed)
         cue.high = high.follow(target.high, after: passed)
         cue.power = power.follow(heard == nil ? 0 : 1, after: passed)
-        if !calm {
-            cue.turn += passed * cue.power * (0.75 + 0.9 * cue.mid)
-            cue.time += passed
-        }
+        for bar in bars.indices { cue.bars[bar] = bars[bar].follow(heights[bar], after: passed) }
+        if !calm { cue.time += passed }
         return cue
     }
 }

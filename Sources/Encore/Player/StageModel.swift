@@ -1,20 +1,19 @@
 import AppKit
 import SwiftUI
 
-/// One visit to the stage: what's on, who plays it, and where the curtain is.
+/// One evening in the open air: what's on, who plays it, and how far it has come.
 @MainActor
 final class StageModel: ObservableObject {
     enum Scene: Equatable {
-        /// The curtain is closed and the title stands in the light.
+        /// The moon is still behind the hills.
         case before
         case show
-        /// Everything has been played. The curtain is closed again.
+        /// Everything has been played.
         case after
         case trouble(StageTrouble)
     }
 
     let item: HistoryItem
-    let gel: Gel
     let board: LightBoard
 
     @Published private(set) var list: SetList
@@ -22,12 +21,12 @@ final class StageModel: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var isReady = false
     @Published private(set) var ratio = 16.0 / 9
-    @Published private(set) var covers: [Int: NSImage] = [:]
+    @Published private(set) var covers: [Int: NSImage] = [:] {
+        didSet { for (place, cover) in covers where colours[place] == nil { colours[place] = CoverColour.light(from: cover) } }
+    }
     @Published private(set) var film: FilmPlayer?
     /// An animated GIF, which plays by itself.
     @Published private(set) var picture: NSImage?
-    @Published private(set) var curtain = CurtainMotion.resting(at: CurtainPose.closed)
-    @Published private(set) var isCurtainMoving = false
     @Published private(set) var areLightsMoving = false
     @Published var volume: Double {
         didSet {
@@ -40,13 +39,12 @@ final class StageModel: ObservableObject {
     private(set) var frozenPosition: Double?
 
     private static let volumeKey = "stageVolume"
+    private var colours: [Int: Color] = [:]
     private let calm: Bool
     private var player: StagePlayer?
     private var score: LightScore?
     private var loading: Task<Void, Never>?
-    private var curtainTimer: Task<Void, Never>?
     private var lightsTimer: Task<Void, Never>?
-    private var gathered = 0.2
     private let remote = RemoteControl()
 
     init(_ item: HistoryItem, list: SetList? = nil, board: LightBoard? = nil) {
@@ -54,24 +52,26 @@ final class StageModel: ObservableObject {
         self.item = item
         self.list = list ?? SetList(item)
         self.board = board
-        gel = item.kind == .video ? .velvet : (item.kind == .audio ? .peacock : (item.subtitle == "Spotify" || item.kind == .song ? .fern : .velvet))
         volume = UserDefaults.standard.object(forKey: Self.volumeKey) as? Double ?? 0.85
         calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         board.reading = { [weak self] in self?.heard() }
     }
 
-    /// Whether the stage can show a saved item. The rest opens in whatever app the Mac uses for it.
+    /// Whether Encore can play a saved item itself. The rest opens in whatever app the Mac uses for it.
     static func canShow(_ item: HistoryItem) -> Bool {
         guard let first = SetList(item).current else { return false }
         return !["mkv", "webm", "avi"].contains(first.file.pathExtension.lowercased())
     }
 
     var piece: StagePiece? { list.current }
-    /// The house goes dark and the screen comes down for anything with a picture.
+    /// Anything with a picture is shown on the big screen.
     var isFilm: Bool { piece?.kind != .sound }
     var isPicture: Bool { piece?.kind == .picture }
     var duration: Double { frozenPosition == nil ? (player?.duration ?? 0) : (piece?.duration ?? 0) }
     var position: Double { frozenPosition ?? player?.position ?? 0 }
+
+    /// The colour of the light around the moon, taken from the cover.
+    var glow: Color { colours[list.index] ?? Color(hex: 0xFF9A6A) }
 
     private func heard() -> Bands? {
         guard isPlaying, let score, let player else { return nil }
@@ -82,10 +82,10 @@ final class StageModel: ObservableObject {
 
     func begin() {
         remote.connect(self)
-        load(after: 1.15)
+        load(after: 0.25)
     }
 
-    /// Opens the current piece and starts it. The first one waits long enough for people to read the title.
+    /// Opens the current piece and starts it.
     private func load(after pause: Double = 0) {
         loading?.cancel()
         let earlier = player
@@ -111,11 +111,7 @@ final class StageModel: ObservableObject {
                 _ = await patience
                 guard !Task.isCancelled, place == self.list.index else { return }
                 self.isReady = true
-                self.raise()
-                if self.scene != .show { withAnimation(.easeOut(duration: 0.35)) { self.scene = .show } }
-                // The first note comes as the cloth starts to move.
-                if !self.calm, self.isCurtainMoving { try? await Task.sleep(for: .seconds(0.45)) }
-                guard !Task.isCancelled else { return }
+                if self.scene != .show { withAnimation(self.calm ? .easeOut(duration: 0.3) : .spring(duration: 1.3, bounce: 0.12)) { self.scene = .show } }
                 try self.player?.play()
             } catch is CancellationError {
                 return
@@ -170,8 +166,7 @@ final class StageModel: ObservableObject {
         if list.advance() {
             load(after: 0.4)
         } else {
-            lower()
-            withAnimation(.easeOut(duration: 0.5).delay(calm ? 0 : 1.5)) { scene = .after }
+            withAnimation(calm ? .easeOut(duration: 0.3) : .easeInOut(duration: 1.4)) { scene = .after }
             remote.update()
         }
     }
@@ -185,7 +180,6 @@ final class StageModel: ObservableObject {
 
     private func stop(for trouble: StageTrouble) {
         player?.pause()
-        lower()
         withAnimation(.easeOut(duration: 0.4)) { scene = .trouble(trouble) }
     }
 
@@ -206,10 +200,9 @@ final class StageModel: ObservableObject {
         objectWillChange.send()
     }
 
-    /// Lets go of everything when the stage closes.
+    /// Lets go of everything when the player closes.
     func leave() {
         loading?.cancel()
-        curtainTimer?.cancel()
         lightsTimer?.cancel()
         remote.disconnect()
         player?.onEnd = nil
@@ -235,9 +228,15 @@ final class StageModel: ObservableObject {
 
     /// What the app is named after.
     func again() {
-        list.pick(0)
-        load(after: 0.1)
+        list.restart()
+        load()
     }
+
+    /// Pauses without a word, when the player is put away.
+    func rest() { if isPlaying { player?.pause() } }
+
+    func shuffle() { list.shuffle(!list.isShuffled) }
+    func repeatAll() { list.repeats.toggle() }
 
     func next() {
         if list.advance() { load() }
@@ -255,35 +254,6 @@ final class StageModel: ObservableObject {
     func seek(to seconds: Double) { player?.seek(to: seconds) }
     func skip(_ seconds: Double) { seek(to: position + seconds) }
 
-    // MARK: The curtain
-
-    /// How far the open curtain gathers depends on the size of the window.
-    func fit(_ gathered: Double) {
-        guard abs(gathered - self.gathered) > 0.0005 else { return }
-        self.gathered = gathered
-        if !isCurtainMoving, curtain.to < 0.9 { curtain = .resting(at: gathered) }
-    }
-
-    private func raise() { move(to: gathered, over: 2.0) }
-    private func lower() { move(to: CurtainPose.closed, over: 1.9) }
-
-    private func move(to place: Double, over seconds: Double) {
-        guard abs(curtain.to - place) > 0.001 else { return }
-        curtainTimer?.cancel()
-        guard !calm else {
-            withAnimation(.easeInOut(duration: 0.3)) { curtain = .resting(at: place) }
-            return
-        }
-        curtain = curtain.turned(to: place, at: Date(), duration: seconds)
-        isCurtainMoving = true
-        curtainTimer = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds + CurtainMotion.settling))
-            guard !Task.isCancelled, let self else { return }
-            self.isCurtainMoving = false
-            self.curtain = .resting(at: self.curtain.to)
-        }
-    }
-
     // MARK: Pictures
 
     /// Sets a scene that doesn't move, for the pictures in the README.
@@ -294,6 +264,40 @@ final class StageModel: ObservableObject {
         isPlaying = scene == .show
         isReady = true
         ratio = covers[list.index].map { Double($0.size.width / max(1, $0.size.height)) } ?? ratio
-        curtain = .resting(at: scene == .show ? gathered : CurtainPose.closed)
+    }
+}
+
+/// Finds the colour a cover would shine in.
+enum CoverColour {
+    static func light(from cover: NSImage) -> Color {
+        let side = 12
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return Color(hex: 0xFF9A6A) }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        cover.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        context.flushGraphics()
+        NSGraphicsContext.restoreGraphicsState()
+        var sum = SIMD3<Double>.zero, weight = 0.0
+        for x in 0..<side {
+            for y in 0..<side {
+                guard let colour = bitmap.colorAt(x: x, y: y) else { continue }
+                let part = SIMD3(Double(colour.redComponent), Double(colour.greenComponent), Double(colour.blueComponent))
+                // Vivid and bright spots say more about a cover than its background.
+                let vivid = (part.max() - part.min()) * part.max()
+                sum += part * (vivid + 0.02)
+                weight += vivid + 0.02
+            }
+        }
+        return shade(sum / max(weight, 0.0001))
+    }
+
+    /// Light is never dark, and a grey cover gives warm light.
+    static func shade(_ colour: SIMD3<Double>) -> Color {
+        let peak = max(colour.max(), 0.0001), vivid = (colour.max() - colour.min()) / peak
+        let bright = colour / peak, warm = SIMD3(1.0, 0.62, 0.42)
+        let mixed = bright * vivid + warm * (1 - vivid)
+        return Color(.sRGB, red: mixed.x, green: mixed.y, blue: mixed.z)
     }
 }

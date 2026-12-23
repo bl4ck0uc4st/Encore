@@ -12,7 +12,10 @@ extension AppModel {
             if section == .spotify {
                 spotify.text = ""
                 section = .audio
+            } else if section != .audio {
+                section = .video
             }
+            hidePlayer()
             desk.search(words, section == .audio ? .songs : .videos)
         }
     }
@@ -35,7 +38,7 @@ extension AppModel {
         queue.items.contains { $0.request.page == result.page && $0.request.isVideo != asAudio }
     }
 
-    /// Set while something opened from search results is on the stage.
+    /// Set while something opened from search results is showing.
     var wayBack: (() -> Void)? { desk.page == nil ? nil : { [weak self] in self?.goBack() } }
 
     /// The results belong to the section they were found in, so going back can change the section too.

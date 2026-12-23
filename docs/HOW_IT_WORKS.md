@@ -6,8 +6,8 @@ Encore is a Swift package with no outside code. AppKit owns the windows and menu
 Sources/Encore
 ├── App       the model that ties everything together, menus, menu bar, notifications, uninstaller
 ├── Core      links, formats, arguments, progress, song matching, names. No windows, no network
-├── Engine    running programs, the queue, FFmpeg, searching, tools, history
-├── Player    the stage: curtain, lights, songs and films
+├── Engine    running programs, the queue, FFmpeg, searching, tools, history, updates
+├── Player    songs and films in the open air, and the skyline that follows the music
 ├── Phone     the small server for links from a phone, and its page
 └── UI        the look and every screen
 ```
@@ -48,9 +48,25 @@ A clear winner counts as matched. When it's close, Encore asks you. A wrong song
 - Encore looks for a newer yt-dlp once a day. When downloads fail in a way that a newer version often fixes, it looks right away and tries again.
 - Each program runs in a process group of its own, so stopping a download stops everything it started.
 
-## The stage
+## Updates
 
-`SongPlayer` plays through `AVAudioEngine` and always knows which moment is being heard. `LightScore` reads the same file at that moment, and an FFT splits it into bass, middle and treble. `LightBoard` softens those into light: bass swells the spot, the middle moves the side lamps, and treble makes the small ones sparkle. The lamps are drawn in a SwiftUI `Canvas` from pictures of light that are made once. `FilmPlayer` uses `AVPlayer` and samples the edges of the picture for the glow on the curtains.
+`Updater` asks GitHub for the newest release when Encore starts, every few hours while it's open, and when someone clicks **Check for Updates…**.
+
+1. It fetches `Encore.dmg` and `Encore.dmg.sha256`, only ever from this project's releases, and throws the image away if the two don't match.
+2. It opens the image out of sight and makes sure it holds Encore, in the version the release promises, with an intact signature, for a macOS this Mac has.
+3. When Encore quits, or when someone clicks **Install and reopen**, the new app takes the place of the old one in a single step. If that fails, the old one stays.
+
+The notes in the update window are the list from the release, which comes from `CHANGELOG.md`.
+
+## The player
+
+`SongPlayer` plays through `AVAudioEngine` and always knows which moment is being heard. `LightScore` reads the same file a few seconds ahead of the speakers, and an FFT splits it into bass, middle and treble, and into 30 finer steps from 42 Hz to 13 kHz. `LightBoard` softens those the way a warm lamp would: up quickly, down slowly. The steps become the towers of the skyline, bass swells the rings around the moon, and treble makes the stars twinkle.
+
+`ScenePlan` works out where everything stands from the size of the window alone. What moves is drawn in a SwiftUI `Canvas`, and the sky and the meadow lie still behind and in front of it. The glow takes its colour from the cover. `FilmPlayer` uses `AVPlayer` and samples the edges of the picture for the light on the grass.
+
+## The look
+
+`UI/Theme.swift` holds every colour for light and dark, the typeface, and the buttons, cards and switches that all screens are made of. The typeface is DM Sans, and it comes with the app. The pictures of the valley are in `Resources/Scene`.
 
 ## Links from a phone
 
@@ -78,10 +94,16 @@ The Command Line Tools are enough, with one catch: they come without the plug-in
 
 The app is signed ad hoc, for this Mac only. That's why macOS asks once before it opens a downloaded copy.
 
-`scripts/snapshots.sh <folder>` photographs every screen with made-up content. `Design/` holds the scripts that draw the disk image and the pictures in the README.
+Tests can't press **Install and reopen** or hold a phone, so `scripts/tryout.sh` does that part with the real app: it installs an update, quits, sends a link from a simulated iPhone, plays a song and a film, and uninstalls. It takes Encore's settings with it, so it only runs on build machines. Start **Try it for real** on the Actions page.
+
+`scripts/snapshots.sh <folder>` photographs every screen with made-up content. `Design/` holds the scripts that draw the rest:
+
+- `make_art.py` draws the app icon, the meadow in the player and the window of the disk image.
+- `readme.py <folder>` turns the photographs into the pictures in the README.
+- `even_digits.py` gives DM Sans digits of even width, so running numbers don't jitter.
 
 ### A new version
 
 1. Raise `CFBundleShortVersionString` in `Resources/Info.plist`.
-2. Add a section with that number to `CHANGELOG.md`.
-3. Push to `main`. The release workflow builds the app for both kinds of Mac, checks it, and publishes the disk image.
+2. Add a section with that number to `CHANGELOG.md`, as a list like the ones there, with a sentence or two for each point. Everyone sees it in the update window.
+3. Push to `main`. The release workflow builds the app for both kinds of Mac, checks it, and publishes the disk image. From then on, every Encore out there finds it.

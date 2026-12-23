@@ -45,6 +45,20 @@ enum AudioFormat: String, Codable, Hashable, CaseIterable, Identifiable {
         }
     }
 
+    /// For the small cards, next to the size.
+    var shortNote: String {
+        switch self {
+        case .m4a: return "Straight from YouTube"
+        case .mp3: return "Plays on anything"
+        case .opus: return "Original too, for browsers"
+        case .flac: return "For hi-fi players"
+        case .alac: return "For Apple Music"
+        case .wav: return "For editing"
+        case .ogg: return "For games and Linux"
+        case .ringtone: return "Up to 40 seconds"
+        }
+    }
+
     var fileExtension: String {
         switch self {
         case .alac: return "m4a"

@@ -38,6 +38,7 @@ enum MainMenu {
     private static func appMenu(_ target: AppDelegate) -> NSMenu {
         let menu = NSMenu()
         menu.addItem(item("About Encore", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+        menu.addItem(item("Check for Updates…", #selector(AppDelegate.menuUpdates(_:)), target: target))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppDelegate.menuSettings(_:)), ",", target: target))
         menu.addItem(.separator())
@@ -84,10 +85,11 @@ enum MainMenu {
 
     private static func viewMenu(_ target: AppDelegate) -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(item("Video", #selector(AppDelegate.menuVideo(_:)), "1", target: target))
-        menu.addItem(item("Audio", #selector(AppDelegate.menuAudio(_:)), "2", target: target))
-        menu.addItem(item("Spotify", #selector(AppDelegate.menuSpotify(_:)), "3", target: target))
-        menu.addItem(item("Downloads", #selector(AppDelegate.menuDownloads(_:)), "4", target: target))
+        menu.addItem(item("Home", #selector(AppDelegate.menuHome(_:)), "1", target: target))
+        menu.addItem(item("Video", #selector(AppDelegate.menuVideo(_:)), "2", target: target))
+        menu.addItem(item("Audio", #selector(AppDelegate.menuAudio(_:)), "3", target: target))
+        menu.addItem(item("Spotify", #selector(AppDelegate.menuSpotify(_:)), "4", target: target))
+        menu.addItem(item("Downloads", #selector(AppDelegate.menuDownloads(_:)), "5", target: target))
         menu.addItem(.separator())
         menu.addItem(item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
         return menu

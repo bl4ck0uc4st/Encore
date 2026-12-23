@@ -8,10 +8,13 @@ struct SetupSheet: View {
     private var size: String { Wording.bytes(HelperTools.expectedBytes) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 60, height: 60).accessibilityHidden(true)
-                Text(title).font(Theme.poster(30, .black)).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 16) {
+                EchoMark(height: 48)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).headline(25).fixedSize(horizontal: false, vertical: true)
+                    Text("About \(size), once, into Encore's own folder.").foregroundStyle(Theme.quiet)
+                }
             }
             VStack(spacing: 0) {
                 ForEach(HelperKind.allCases) { kind in
@@ -19,46 +22,48 @@ struct SetupSheet: View {
                     if kind != HelperKind.allCases.last { Rectangle().fill(Theme.line).frame(height: 1) }
                 }
             }
-            .padding(.horizontal, 14)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.sunken))
+            .padding(.horizontal, 15)
+            .cardStyle(15)
+            .padding(.top, 22)
 
-            if tools.phase == .installing {
-                VStack(alignment: .leading, spacing: 7) {
-                    ProgressView(value: Double(tools.received), total: Double(tools.total)).tint(Gel.velvet.fill)
-                    Text("\(Wording.bytes(tools.received)) of \(Wording.bytes(tools.total))").font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Theme.quiet)
-                }
-            } else if case .failed(let problem) = tools.phase {
-                VStack(alignment: .leading, spacing: 8) {
+            if case .failed(let problem) = tools.phase {
+                VStack(alignment: .leading, spacing: 9) {
                     Label(problem.kind == .toolMissing ? "One of the tools didn't install." : problem.message, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Theme.warning)
                         .fixedSize(horizontal: false, vertical: true)
-                    if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(QuietButton()) }
+                    if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton(isSmall: true)) }
                 }
-                .font(.system(size: 13, weight: .medium))
+                .font(.app(13.5, .medium))
+                .padding(.top, 16)
+            } else {
+                Text("They're free, and they do the downloading. Nothing else on your Mac changes, and no password is needed.")
+                    .font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
             }
 
-            Text("About \(size), downloaded once into Encore's own folder. Nothing else on your Mac changes, and no password is needed.")
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-
             HStack(spacing: 10) {
+                if tools.phase == .installing {
+                    ProgressLine(fraction: Double(tools.received) / Double(tools.total)).frame(width: 130)
+                    Text("\(Wording.bytes(tools.received)) of \(Wording.bytes(tools.total))").font(.app(12.5)).monospacedDigit().foregroundStyle(Theme.quiet)
+                }
                 Spacer()
                 switch tools.phase {
                 case .installing:
-                    Button("Cancel") { tools.cancelInstall() }.buttonStyle(QuietButton())
-                    Button("Start using Encore") {}.buttonStyle(FilledButton(gel: .velvet)).disabled(true)
+                    Button("Cancel") { tools.cancelInstall() }.buttonStyle(LineButton())
                 case .ready:
-                    Button("Start using Encore") { model.setupFinished() }.buttonStyle(FilledButton(gel: .velvet)).keyboardShortcut(.defaultAction)
+                    Button("Start using Encore") { model.setupFinished() }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
                 default:
-                    Button("Not now") { model.showSetup = false }.buttonStyle(QuietButton())
-                    Button(isRetry ? "Try again" : "Download the tools") { tools.install() }
-                        .buttonStyle(FilledButton(gel: .velvet)).keyboardShortcut(.defaultAction)
+                    Button("Not now") { model.showSetup = false }.buttonStyle(LineButton())
+                    Button(isRetry ? "Try again" : "Get the tools") { tools.install() }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
                 }
             }
+            .frame(height: 42)
+            .padding(.top, 22)
         }
-        .padding(26)
+        .padding(28)
         .frame(width: 540)
+        .background(Theme.desk)
+        .foregroundStyle(Theme.text)
+        .font(.app(14))
         .interactiveDismissDisabled(tools.phase == .installing)
     }
 
@@ -72,45 +77,31 @@ private struct ToolRow: View {
     let isReady: Bool
 
     private var isDone: Bool { isReady || row?.isDone == true }
+    private var share: Double { isDone ? 1 : row.map { min(1, Double($0.received) / Double(max(1, $0.total))) } ?? 0 }
+    private var look: (symbol: String, tint: Tint) {
+        switch kind {
+        case .ytdlp: return ("arrow.down", .rose)
+        case .ffmpeg: return ("film.stack", .violet)
+        case .deno: return ("chevron.left.forwardslash.chevron.right", .sky)
+        }
+    }
 
     var body: some View {
         HStack(spacing: 14) {
-            ToolLamp(progress: isDone ? 1 : row.map { Double($0.received) / Double(max(1, $0.total)) } ?? 0, isDone: isDone)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(kind.name).font(.system(size: 14, weight: .semibold))
-                Text(kind.purpose).font(.system(size: 12.5)).foregroundStyle(Theme.quiet)
+            Emblem(symbol: look.symbol, tint: look.tint, size: 38)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(kind.name).font(.app(14.5, .bold))
+                Text(kind.purpose).font(.app(12.5)).foregroundStyle(Theme.quiet)
             }
             Spacer()
             if isDone {
-                Text("Ready").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
+                Label("Ready", systemImage: "checkmark").labelStyle(TightLabel()).font(.app(13, .semibold)).foregroundStyle(Tint.green.ink)
             } else if let row {
-                Text(row.status.isEmpty ? "\(Int(100 * min(1, Double(row.received) / Double(max(1, row.total)))))%" : row.status)
-                    .font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(Theme.quiet)
+                Text(row.status.isEmpty ? "\(Int(100 * share))%" : row.status).font(.app(13, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet)
+                ProgressLine(fraction: share, height: 5).frame(width: 64)
             }
         }
-        .frame(height: 62)
+        .frame(height: 64)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A small round lamp that fills with light as its tool arrives.
-private struct ToolLamp: View {
-    let progress: Double
-    let isDone: Bool
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Cloth(gel: .velvet, isLit: false).scaledToFill()
-            Cloth(gel: .velvet, isLit: true).scaledToFill().mask(alignment: .leading) { Rectangle().frame(width: 38 * min(1, max(0, progress))) }
-            if isDone {
-                Image(systemName: "checkmark").font(.system(size: 14, weight: .black)).foregroundStyle(Gel.velvet.ink).frame(width: 38, height: 38)
-            }
-        }
-        // The cloth is wider than the lamp. Its left end is the part that shows.
-        .frame(width: 38, height: 38, alignment: .leading)
-        .clipShape(Circle())
-        .shadow(color: Gel.velvet.halo.opacity(isDone ? 0.6 : 0), radius: 6)
-        .animation(.linear(duration: 0.2), value: progress)
-        .accessibilityHidden(true)
     }
 }

@@ -1,41 +1,43 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The whole window: the sidebar, the field at the top, and the screen under it.
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @LocalState private var dropping = false
 
     var body: some View {
-        NavigationSplitView {
-            Sidebar()
-                .toolbar(removing: .sidebarToggle)
-                // The width only counts when it's the outermost setting of the column.
-                .navigationSplitViewColumnWidth(min: 208, ideal: 216, max: 260)
-        } detail: {
+        HStack(spacing: 0) {
+            Sidebar().frame(width: 220)
             ZStack(alignment: .bottom) {
-                screen
-                ToastBar()
-                    .padding(.bottom, 22)
+                VStack(spacing: 0) {
+                    TopBar().environmentObject(model.desk).environmentObject(model.spotify)
+                    screen.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+                ToastBar().padding(.bottom, 84)
             }
-            .background(Theme.window)
         }
-        .frame(minWidth: 940, minHeight: 640)
-        // Buttons behind the stage would still answer to Return and Escape.
-        .disabled(model.stage != nil)
+        .foregroundStyle(Theme.text)
+        .font(.app(14))
+        .tint(Theme.main)
+        .background(Theme.desk)
+        .frame(minWidth: 960, minHeight: 660)
+        // Buttons behind the player would still answer to Return and Escape.
+        .disabled(model.isPlayerOpen)
         .overlay {
-            if let stage = model.stage {
-                StageView(stage: stage, leave: model.leaveStage)
-                    .ignoresSafeArea()
-                    .transition(.opacity)
+            if model.isPlayerOpen, let stage = model.stage {
+                PlayerView(stage: stage, leave: model.hidePlayer).transition(.opacity)
             }
         }
-        .overlay { if dropping { DropHint(gel: model.section.gel) } }
+        .overlay { if dropping { DropHint() } }
+        .ignoresSafeArea()
         .onDrop(of: [.url, .plainText, .utf8PlainText], isTargeted: $dropping, perform: accept)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dropping)
-        .sheet(isPresented: $model.showSetup) { SetupSheet().environmentObject(model).environmentObject(model.tools) }
-        .sheet(isPresented: $model.showUninstall) { UninstallSheet().environmentObject(model) }
-        .sheet(isPresented: $model.showPhone) { PhoneSheet().environmentObject(model).environmentObject(model.phone) }
+        .sheet(isPresented: $model.showSetup) { SetupSheet().quitsAnytime().environmentObject(model).environmentObject(model.tools) }
+        .sheet(isPresented: $model.showUninstall) { UninstallSheet().quitsAnytime().environmentObject(model) }
+        .sheet(isPresented: $model.showPhone) { PhoneSheet().quitsAnytime().environmentObject(model).environmentObject(model.phone) }
+        .sheet(isPresented: $model.showUpdate) { UpdateSheet().quitsAnytime().environmentObject(model).environmentObject(model.updater).environmentObject(model.queue) }
         .confirmationDialog("You already have this.", isPresented: hasDuplicate, titleVisibility: .visible, presenting: model.duplicate) { item in
             Button("Show in Finder") { model.reveal(item) }
             Button("Download Again") { model.downloadAgain() }
@@ -53,6 +55,7 @@ struct RootView: View {
     @ViewBuilder
     private var screen: some View {
         switch model.section {
+        case .home: HomeScreen().environmentObject(model.queue).environmentObject(model.history)
         case .video: MediaScreen(isAudio: false).environmentObject(model.desk)
         case .audio: MediaScreen(isAudio: true).environmentObject(model.desk)
         case .spotify: SpotifyScreen().environmentObject(model.spotify)
@@ -81,19 +84,15 @@ struct RootView: View {
 }
 
 private struct DropHint: View {
-    let gel: Gel
-
     var body: some View {
         ZStack {
-            Rectangle().fill(.black.opacity(0.45))
-            Label("Drop the link", systemImage: "link")
-                .font(Theme.poster(34))
-                .foregroundStyle(gel.ink)
-                .padding(.horizontal, 34)
-                .padding(.vertical, 20)
-                .background(Capsule().fill(Theme.cream))
+            Theme.desk.opacity(0.82)
+            VStack(spacing: 16) {
+                EchoMark(height: 84)
+                Text("Drop the link").headline(30)
+            }
         }
-        .ignoresSafeArea()
+        .foregroundStyle(Theme.text)
         .allowsHitTesting(false)
         .transition(.opacity)
     }
@@ -105,59 +104,72 @@ struct Sidebar: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            SidebarRow(section: .video)
-            SidebarRow(section: .audio)
-            SidebarRow(section: .spotify)
-            Spacer().frame(height: 14)
-            SidebarRow(section: .downloads)
-            Spacer(minLength: 0)
-            PhoneRow().environmentObject(model.phone)
-            SidebarStatus().environmentObject(model.tools)
+        VStack(alignment: .leading, spacing: 0) {
+            // The three window buttons lie here.
+            WindowHandle().frame(height: 42)
+            Button { model.section = .home } label: {
+                HStack(spacing: 10) {
+                    EchoMark(height: 30)
+                    Text("Encore").font(.app(26, .bold)).tracking(-1.2)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 9)
+            .padding(.bottom, 22)
+            .accessibilityLabel("Encore, home")
+            VStack(spacing: 3) {
+                ForEach(AppSection.allCases, id: \.self) { section in
+                    SidebarRow(title: section.title, symbol: section.symbol, isSelected: model.section == section, action: { model.section = section }) {
+                        if section == .downloads { QueueBadge(isSelected: model.section == .downloads).environmentObject(model.queue) }
+                    }
+                }
+            }
+            Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 18)
+            VStack(spacing: 3) {
+                PhoneRow().environmentObject(model.phone)
+                SidebarRow(title: "Settings", symbol: "slider.horizontal.3", isSelected: false, action: { SettingsWindow.shared.show() }) { EmptyView() }
+            }
+            Spacer(minLength: 12)
+            VStack(spacing: 12) {
+                UpdateCard().environmentObject(model.updater)
+                if let stage = model.stage, !model.isPlayerOpen { NowPlayingCard(stage: stage) }
+                LookSwitch()
+            }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 10)
-        .padding(.bottom, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 16)
+        .frame(maxHeight: .infinity)
+        .background(Theme.chrome)
+        .overlay(alignment: .trailing) { Rectangle().fill(Theme.line).frame(width: 1) }
     }
 }
 
-private struct SidebarRow: View {
-    let section: AppSection
-    @EnvironmentObject private var model: AppModel
+struct SidebarRow<End: View>: View {
+    let title: String
+    let symbol: String
+    let isSelected: Bool
+    let action: () -> Void
+    @ViewBuilder let end: End
     @LocalState private var hovering = false
 
-    private var isSelected: Bool { model.section == section }
-
     var body: some View {
-        Button {
-            model.section = section
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: section.symbol)
-                    .font(.system(size: 15, weight: .medium))
-                    .frame(width: 22)
-                    .foregroundStyle(isSelected ? .white : section.gel.accent)
-                Text(section.title)
-                    .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
-                    .lineLimit(1)
-                    .foregroundStyle(isSelected ? .white : .primary)
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 14.5, weight: isSelected ? .semibold : .medium)).frame(width: 21)
+                Text(title).font(.app(14, isSelected ? .bold : .medium)).lineLimit(1)
                 Spacer(minLength: 0)
-                if section == .downloads { QueueBadge(isSelected: isSelected).environmentObject(model.queue) }
             }
-            .padding(.horizontal, 9)
-            .frame(height: 38)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(background))
+            .foregroundStyle(isSelected ? Theme.softInk : (hovering ? Theme.text : Theme.quiet))
+            .padding(.leading, 12)
+            .frame(height: 41)
+            .overlay(alignment: .trailing) { end.padding(.trailing, 10) }
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(isSelected ? Theme.soft : (hovering ? Theme.hover : .clear)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var background: AnyShapeStyle {
-        if isSelected { return AnyShapeStyle(section.gel.fill) }
-        return AnyShapeStyle(Color.primary.opacity(hovering ? 0.07 : 0))
     }
 }
 
@@ -168,45 +180,146 @@ private struct QueueBadge: View {
     var body: some View {
         let count = queue.unfinished.count
         if count > 0 {
-            Text("\(count)")
-                .font(.system(size: 12, weight: .semibold))
-                .monospacedDigit()
-                .fixedSize()
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .foregroundStyle(isSelected ? Color(hex: 0x33040F) : .primary)
-                .background(Capsule().fill(isSelected ? AnyShapeStyle(Theme.cream) : AnyShapeStyle(Color.primary.opacity(0.14))))
+            Text(count, format: .number)
+                .font(.app(12, .bold))
+                .foregroundStyle(isSelected ? Theme.onMain : Theme.softInk)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 22, minHeight: 20)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(isSelected ? Theme.main : Theme.soft))
                 .accessibilityLabel(Wording.count(count, "download") + " to go")
+        } else if queue.items.contains(where: { if case .failed = $0.phase { true } else { false } }) {
+            Image(systemName: "exclamationmark")
+                .font(.system(size: 11, weight: .heavy))
+                .foregroundStyle(Tint.amber.ink)
+                .frame(width: 22, height: 20)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Tint.amber.wash))
+                .accessibilityLabel("A download didn't work")
         }
     }
 }
 
-/// One quiet line about the download tools, which turns into a button when something is wrong.
-private struct SidebarStatus: View {
-    @EnvironmentObject private var tools: HelperTools
+private struct LookSwitch: View {
+    @AppStorage(Pref.look) private var look = Look.system.rawValue
+    @Environment(\.colorScheme) private var scheme
+
+    /// What's showing now, whoever chose it.
+    private var isDark: Binding<Bool> {
+        Binding(get: { scheme == .dark }, set: {
+            look = ($0 ? Look.dark : .light).rawValue
+            Look.apply()
+        })
+    }
+
+    var body: some View {
+        Segments(symbols: [(false, "Light", "sun.max"), (true, "Dark", "moon")], selection: isDark, label: "Look")
+    }
+}
+
+// MARK: - The top
+
+/// Back, the field for links and searches, and whether everything is up to date.
+struct TopBar: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var desk: MediaDesk
+    @EnvironmentObject private var spotify: SpotifyDesk
+    /// What's typed on screens that hold nothing themselves.
+    @LocalState private var loose = ""
+
+    private var text: Binding<String> {
+        switch model.section {
+        case .home, .downloads: return $loose
+        case .video, .audio: return $desk.text
+        case .spotify: return $spotify.text
+        }
+    }
+
+    private var isBusy: Bool {
+        switch model.section {
+        case .home, .downloads: return false
+        case .spotify: return spotify.state == .reading
+        case .video, .audio:
+            if case .search(let page) = desk.state { return page.isLooking }
+            return desk.isReading
+        }
+    }
+
+    private var searched: String? {
+        guard model.section == .video || model.section == .audio, case .search(let page) = desk.state else { return nil }
+        return page.words
+    }
+
+    private var back: (() -> Void)? { model.section == .video || model.section == .audio ? model.wayBack : nil }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let back {
+                Button(action: back) { Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold)).frame(width: 8) }
+                    .buttonStyle(LineButton())
+                    .keyboardShortcut(.cancelAction)
+                    .help("Back (Esc)")
+                    .accessibilityLabel("Back")
+            }
+            LinkField(text: text, prompt: prompt, searched: searched, isBusy: isBusy) { typed in
+                loose = ""
+                model.submit(typed)
+            }
+            .frame(maxWidth: 600)
+            Button { model.openClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
+                .buttonStyle(LineButton())
+                .help("Open the copied link (Command Shift V)")
+            Spacer(minLength: 0)
+            StatusChip().environmentObject(model.tools).environmentObject(model.updater)
+        }
+        .padding(.horizontal, 32)
+        .frame(height: 70)
+        .background(WindowHandle())
+    }
+
+    private var prompt: String {
+        switch model.section {
+        case .audio: return "Paste a link or search for a song"
+        case .spotify: return "Paste a Spotify playlist, album or song"
+        default: return "Paste a link or search YouTube"
+        }
+    }
+}
+
+/// One quiet line about Encore and its tools, which turns into a button when something needs doing.
+private struct StatusChip: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var tools: HelperTools
+    @EnvironmentObject private var updater: Updater
 
     var body: some View {
         switch tools.phase {
-        case .checking, .ready:
-            Text(tools.isUpdating ? "Updating download tools" : "Tools up to date")
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.quiet)
-                .padding(.horizontal, 9)
         case .installing:
-            VStack(alignment: .leading, spacing: 6) {
-                ProgressView(value: Double(tools.received), total: Double(tools.total)).tint(Gel.velvet.accent)
-                Text("Getting download tools").font(.system(size: 12)).foregroundStyle(Theme.quiet)
-            }
-            .padding(.horizontal, 9)
+            chip("Getting tools, \(Int(100 * Double(tools.received) / Double(tools.total)))%", busy: true) { model.showSetup = true }
         case .missing, .failed:
-            Button {
-                model.showSetup = true
-            } label: {
-                Label("Finish setting up", systemImage: "wrench.and.screwdriver")
+            Button("Finish setting up") { model.showSetup = true }.buttonStyle(MainButton(isSmall: true))
+        case .checking, .ready:
+            if tools.isUpdating {
+                chip("Updating tools", busy: true) {}
+            } else if case .looking = updater.phase {
+                chip("Checking", busy: true) {}
+            } else if updater.hasNews {
+                chip("Update ready", symbol: "arrow.down.circle.fill", colour: Theme.main) { model.showUpdate = true }
+            } else {
+                chip("Up to date", symbol: "checkmark.seal", colour: Tint.green.ink) { model.checkForUpdates() }
+                    .help("Encore \(updater.current.description). Click to check for updates.")
             }
-            .buttonStyle(QuietButton())
         }
+    }
+
+    private func chip(_ text: String, symbol: String = "", colour: Color = Theme.quiet, busy: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                if busy { ProgressView().controlSize(.small).scaleEffect(0.8) } else { Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(colour) }
+                Text(text).font(.app(13, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1).fixedSize()
+            }
+            .frame(height: 34)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -218,29 +331,28 @@ struct ToastBar: View {
     var body: some View {
         if let toast = model.toast {
             HStack(spacing: 10) {
-                Image(systemName: toast.symbol)
-                    .foregroundStyle(toast.isProblem ? Theme.warning : Gel.fern.accent)
+                Image(systemName: toast.symbol).foregroundStyle(toast.isProblem ? Theme.warning : Tint.green.ink)
                 Text(toast.text).lineLimit(2)
                 if let item = toast.item {
                     Button("Play") {
                         model.dismissToast()
                         model.play(item)
                     }
-                    .buttonStyle(QuietButton())
+                    .buttonStyle(LineButton(isSmall: true))
                 }
                 if let file = toast.file {
                     Button("Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([file])
                         model.dismissToast()
                     }
-                    .buttonStyle(QuietButton())
+                    .buttonStyle(LineButton(isSmall: true))
                 }
             }
-            .font(.system(size: 13, weight: .medium))
+            .font(.app(13.5, .semibold))
             .padding(.leading, 16)
             .padding(.trailing, toast.file == nil ? 16 : 8)
-            .padding(.vertical, toast.file == nil ? 11 : 7)
-            .frame(maxWidth: 560)
+            .padding(.vertical, toast.file == nil ? 12 : 8)
+            .frame(maxWidth: 580)
             .fixedSize(horizontal: true, vertical: false)
             .floatingGlass()
             .transition(.move(edge: .bottom).combined(with: .opacity))

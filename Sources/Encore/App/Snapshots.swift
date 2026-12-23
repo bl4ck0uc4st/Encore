@@ -10,6 +10,7 @@ import WebKit
 @MainActor
 enum Snapshots {
     static func runIfAsked() -> Bool {
+        if Rehearsal.runIfAsked() { return true }
         let arguments = CommandLine.arguments
         guard let flag = arguments.firstIndex(of: "--snapshots"), arguments.indices.contains(flag + 1) else { return false }
         let output = URL(filePath: arguments[flag + 1], directoryHint: .isDirectory)
@@ -58,34 +59,49 @@ private struct Studio {
 
     func shootAll() async {
         let dark = NSAppearance(named: .darkAqua), light = NSAppearance(named: .aqua)
-        await shoot("video", dark, demo.model(.video) { $0.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: 1080) })
+        func watching(_ model: AppModel, _ quality: Int = 1080) { model.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: quality) }
+        await shoot("home", light, demo.model(.home) { _ in })
+        await shoot("home-dark", dark, demo.model(.home) {
+            $0.updater.pretend(.ready, demo.news)
+            $0.pretend(playing: demo.single(.show), open: false)
+        })
+        await shoot("video", light, demo.model(.video) {
+            watching($0)
+            $0.desk.clipOn = true
+            $0.desk.clip = ClipRange(start: 130, end: 285)
+        })
+        await shoot("video-dark", dark, demo.model(.video) { watching($0, 2160) })
         await shoot("audio", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) })
-        await shoot("spotify", dark, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
-        await shoot("downloads", dark, demo.model(.downloads) { _ in })
-        await shoot("stage", dark, demo.model(.downloads) { $0.stage = demo.concert(.show) })
-        await shoot("stage-encore", dark, demo.model(.downloads) { $0.stage = demo.single(.after) })
-        await shoot("stage-song", dark, demo.model(.downloads) { $0.stage = demo.single(.show) })
-        await shoot("stage-film", dark, demo.model(.downloads) { $0.stage = demo.cinema })
-        await shoot("start", dark, demo.model(.video) { _ in })
-        await shoot("start-light", light, demo.model(.spotify) { _ in })
-        await shoot("video-light", light, demo.model(.video) { $0.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: 2160) })
+        await shoot("spotify", light, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
+        await shoot("spotify-dark", dark, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
+        await shoot("downloads", light, demo.model(.downloads) { _ in })
+        UserDefaults.standard.set(true, forKey: Pref.downloadsAsList)
+        await shoot("downloads-list", dark, demo.model(.downloads) { _ in })
+        UserDefaults.standard.removeObject(forKey: Pref.downloadsAsList)
+        await shoot("player", light, demo.model(.home) { $0.pretend(playing: demo.single(.show), open: true) })
+        await shoot("player-list", light, demo.model(.home) { $0.pretend(playing: demo.concert(.show), open: true) })
+        await shoot("player-end", dark, demo.model(.home) { $0.pretend(playing: demo.single(.after), open: true) })
+        await shoot("film", dark, demo.model(.home) { $0.pretend(playing: demo.cinema, open: true) })
+        await shoot("player-small", dark, demo.model(.home) { $0.pretend(playing: demo.single(.show), open: true) }, size: NSSize(width: 960, height: 660))
+        await shoot("home-small", light, demo.model(.home) { _ in }, size: NSSize(width: 960, height: 660))
+        await shoot("start", light, demo.model(.video) { _ in })
+        await shoot("start-dark", dark, demo.model(.spotify) { _ in })
         await shoot("versions", dark, demo.model(.video) {
             UserDefaults.standard.set(true, forKey: Pref.showVersions)
-            $0.desk.show(.ready(demo.aurora), text: "youtube.com/watch?v=jasper-aurora", quality: 1080)
+            watching($0)
             $0.desk.version = demo.aurora.versions.first { $0.video == .av1 }
-            $0.desk.clipOn = true
-            $0.desk.clip = ClipRange(start: 134, end: 151)
         })
         UserDefaults.standard.removeObject(forKey: Pref.showVersions)
         await shoot("playlist", light, demo.model(.video) { $0.desk.show(.list(demo.videos), text: "youtube.com/playlist?list=weekend-builds") })
-        await shoot("search", dark, demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) })
-        await shoot("search-songs", light, demo.model(.audio) { $0.desk.show(.search(demo.lanternSongs), text: demo.lanternSongs.words) })
-        await shoot("problem", dark, demo.model(.video) { $0.desk.show(.failed(Problem(.privateVideo, details: "ERROR: Private video")), text: "youtube.com/watch?v=private") })
+        await shoot("search", light, demo.model(.video) { $0.desk.show(.search(demo.nightSkies), text: demo.nightSkies.words) })
+        await shoot("search-songs", dark, demo.model(.audio) { $0.desk.show(.search(demo.lanternSongs), text: demo.lanternSongs.words) })
+        await shoot("problem", light, demo.model(.video) { $0.desk.show(.failed(Problem(.privateVideo, details: "ERROR: Private video")), text: "youtube.com/watch?v=private") })
         let setup = demo.model(.video) { _ in }
         setup.tools.pretend(.installing, rows: demo.toolRows, versions: [:])
         await shootSheet("setup", light, SetupSheet().environmentObject(setup).environmentObject(setup.tools))
         let ready = demo.model(.video) { _ in }
         ready.tools.pretend(.ready, rows: [:], versions: demo.versions)
+        ready.updater.pretend(.newest)
         for page in SettingsWindow.Page.allCases {
             let window = SettingsWindow.make(ready)
             (window.contentViewController as? SettingsWindow.Tabs)?.show(page)
@@ -95,6 +111,9 @@ private struct Studio {
         await shootSheet("phone", light, PhoneSheet().environmentObject(ready).environmentObject(demo.phone))
         await shootSheet("phone-shortcut", dark, PhoneSheet(page: .shortcut).environmentObject(ready).environmentObject(demo.phone))
         await shootSheet("phone-off", light, PhoneSheet().environmentObject(ready).environmentObject(PhoneDesk()))
+        ready.updater.pretend(.ready, demo.news)
+        await shootSheet("update", light, UpdateSheet().environmentObject(ready).environmentObject(ready.updater).environmentObject(ready.queue))
+        await shootSheet("update-dark", dark, UpdateSheet().environmentObject(ready).environmentObject(ready.updater).environmentObject(ready.queue))
         await shootPage("phone-page", dark)
         await shootPage("phone-page-light", light)
     }
@@ -115,6 +134,12 @@ private struct Studio {
         view.appearance = appearance
         view.pageZoom = 2
         view.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
+        // Pages that nobody can see don't ask for news.
+        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
         view.load(URLRequest(url: page))
         try? await Task.sleep(for: .seconds(4))
         guard let picture = try? await view.takeSnapshot(configuration: nil), let data = picture.tiffRepresentation else { return print("PAGE \(name) has no picture") }
@@ -147,11 +172,6 @@ private struct Studio {
         NSApp.activate(ignoringOtherApps: true)
         window.makeFirstResponder(nil)
         try? await Task.sleep(for: .seconds(1.6))
-        // Drawn by the app itself, in case the screen can't be photographed.
-        if let view = window.contentView, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-            view.cacheDisplay(in: view.bounds, to: picture)
-            try? picture.representation(using: .png, properties: [:])?.write(to: output.appending(path: "\(name)-drawn.png"))
-        }
         let done = output.appending(path: "\(name).done")
         print("SHOT \(name) \(window.windowNumber)")
         fflush(stdout)
@@ -241,13 +261,22 @@ private struct Demo {
         return result
     }
 
-    // MARK: The stage
+    // MARK: The player
 
     private func item(_ kind: HistoryItem.Kind, _ title: String, _ subtitle: String, _ summary: String) -> HistoryItem {
         HistoryItem(id: UUID(), kind: kind, title: title, subtitle: subtitle, summary: summary, files: [], folder: "", bytes: 0, date: Date())
     }
 
-    private var beat: LightBoard { LightBoard(frozen: LightCue(low: 0.82, mid: 0.66, high: 0.7, turn: 0.9, time: 3.42, power: 1)) }
+    /// One moment of a song, as the skyline would show it.
+    private var beat: LightBoard {
+        let bars: [Double] = [0.58, 0.76, 0.52, 0.66, 0.90, 0.60, 0.42, 0.72, 0.55, 0.82, 0.47, 0.64, 0.38, 0.70, 0.52, 0.34, 0.60, 0.44, 0.28, 0.52, 0.36, 0.46, 0.24, 0.40, 0.30, 0.18, 0.34, 0.22, 0.14, 0.20]
+        return LightBoard(frozen: LightCue(low: 0.7, mid: 0.6, high: 0.7, bars: bars, time: 3.42, power: 1))
+    }
+
+    var news: AppRelease {
+        AppRelease(tag: "v1.2.0", notes: [.init(title: "Faster playlists", text: "Songs from Spotify are matched twice as fast."), .init(title: "Subtitles in two languages", text: "Pick a second one in Settings."),
+                                          .init(title: "Fewer clicks", text: "Drop a link on the Dock icon and it opens.")], bytes: 7_100_000)
+    }
 
     func concert(_ scene: StageModel.Scene) -> StageModel {
         let pieces = songs.enumerated().map { index, song in
@@ -361,9 +390,9 @@ private struct Demo {
         var hd = VideoOptions()
         hd.shortSide = 1080
         let first = Download(request("Northern lights over Jasper, filmed in one night", "Slow Light Films", video(1), .video(film)))
-        first.pretend(.downloading, fraction: 0.78, speed: 38_400_000, secondsLeft: 11)
+        first.pretend(.downloading, fraction: 0.78, speed: 38_400_000, secondsLeft: 11, received: 1_435_000_000, total: 1_840_000_000)
         let second = Download(request("The lighthouse keeper's morning", "Slow Light Films", video(3), .video(hd)))
-        second.pretend(.downloading, fraction: 0.42, speed: 21_700_000, secondsLeft: 9)
+        second.pretend(.downloading, fraction: 0.64, speed: 21_700_000, secondsLeft: 11, received: 264_000_000, total: 412_000_000)
         let joining = Download(request("How a film projector works", "Bench Notes", video(5), .video(hd)))
         joining.pretend(.finishing("Joining picture and sound", nil), fraction: 1)
         let info = GroupInfo(id: UUID(), name: "Late Drive Home", artwork: cover(1), isSpotify: true, count: 24)
@@ -386,19 +415,24 @@ private struct Demo {
             return HistoryItem(id: id, kind: kind, title: title, subtitle: subtitle, summary: summary, files: [Places.artwork.appending(path: "\(id).jpg").path],
                                folder: Places.artwork.path, bytes: Int64(mb * 1_000_000), date: Date().addingTimeInterval(-hours * 3600), artwork: "\(id).jpg")
         }
-        return [entry(.video, "Camping under the Milky Way", "Slow Light Films", "4K video", 1420, video(6), hours: 1),
-                entry(.audio, "Copper Wire", "Mara Quill", "M4A audio", 3.2, cover(5), hours: 3),
-                entry(.collection, "Sunday Records", "Spotify", "31 songs", 142, cover(7), hours: 26),
-                entry(.video, "A night walk in the rain", "Slow Light Films", "1080p video", 688, video(2), hours: 50)]
+        return [entry(.audio, "Paper Lanterns", "Mara Quill", "M4A audio", 4.4, cover(2), hours: 0.1),
+                entry(.video, "Camping under the Milky Way", "Slow Light Films", "4K video", 1420, video(6), hours: 0.4),
+                entry(.video, "Floating home before dark", "Tin Kettle Travel", "GIF", 18, video(4), hours: 0.8),
+                entry(.collection, "Sunday Records", "Spotify", "31 songs", 142, cover(7), hours: 1.2),
+                entry(.audio, "Copper Wire", "Mara Quill", "FLAC audio", 21, cover(5), hours: 30),
+                entry(.video, "A night walk in the rain", "Slow Light Films", "1080p video", 688, video(2), hours: 31),
+                entry(.song, "Glass Harbour", "The Night Ferry", "M4A song", 3.6, cover(3), hours: 32),
+                entry(.video, "Showing the night sky", "Bench Notes", "720p video", 236, video(5), hours: 33),
+                entry(.collection, "Garden Tapes", "Spotify", "12 songs", 51, cover(9), hours: 76)]
     }
 
     func model(_ section: AppSection, _ prepare: (AppModel) -> Void) -> AppModel {
-        let isDownloads = section == .downloads
+        let isDownloads = section == .downloads || section == .home
         let tools = HelperTools()
         tools.pretend(.ready, rows: [:], versions: versions)
-        let model = AppModel(tools: tools, history: HistoryStore(items: isDownloads ? saved : []), pretending: items)
+        let model = AppModel(tools: tools, history: HistoryStore(items: isDownloads ? saved : []), pretending: section == .home ? Array(items[1...1]) : (section == .downloads ? items : []))
         model.section = section
-        if isDownloads { connect(model.phone) }
+        if section == .downloads { connect(model.phone) }
         prepare(model)
         return model
     }

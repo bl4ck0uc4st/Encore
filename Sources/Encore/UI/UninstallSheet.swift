@@ -12,7 +12,10 @@ struct UninstallSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Uninstall Encore").font(Theme.poster(30, .black))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Uninstall Encore").headline(25)
+                Text("This is everything it put on your Mac.").foregroundStyle(Theme.quiet)
+            }
             if let parts {
                 VStack(spacing: 0) {
                     ForEach(parts) { part in
@@ -20,28 +23,31 @@ struct UninstallSheet: View {
                         if part.id != parts.last?.id { Rectangle().fill(Theme.line).frame(height: 1) }
                     }
                 }
-                .padding(.horizontal, 14)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.sunken))
+                .padding(.horizontal, 15)
+                .cardStyle(15)
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 270)
             }
             Text(includesDownloads ? "Your saved videos and songs move to the Trash with Encore, so you can still take them back."
                                    : "Your saved videos and songs stay in their folders.")
-                .font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                .font(.app(13)).foregroundStyle(Theme.quiet)
             if let problem {
                 Label(problem.details.isEmpty ? problem.message : problem.details, systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
+                    .font(.app(13, .medium)).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 10) {
                 Spacer()
                 if isWorking { ProgressView().controlSize(.small) }
-                Button("Keep Encore") { model.showUninstall = false }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
-                Button("Uninstall", role: .destructive, action: go).buttonStyle(FilledButton(gel: .velvet))
+                Button("Keep Encore") { model.showUninstall = false }.buttonStyle(LineButton()).keyboardShortcut(.cancelAction)
+                Button("Uninstall", role: .destructive, action: go).buttonStyle(MainButton())
             }
             .disabled(isWorking || parts == nil)
         }
-        .padding(26)
+        .padding(28)
         .frame(width: 540)
+        .background(Theme.desk)
+        .foregroundStyle(Theme.text)
+        .font(.app(14))
         .interactiveDismissDisabled(isWorking)
         .task { if let example { parts = example } else { parts = await Uninstaller.parts(history: model.history.items) } }
     }
@@ -50,18 +56,19 @@ struct UninstallSheet: View {
     private func row(_ part: Uninstaller.Part) -> some View {
         HStack(spacing: 12) {
             if part.isOptional {
-                Toggle(isOn: $includesDownloads) { EmptyView() }.toggleStyle(.checkbox).labelsHidden().accessibilityLabel(part.title).disabled(part.bytes == 0)
+                Button { includesDownloads.toggle() } label: { Tick(isOn: includesDownloads).contentShape(Rectangle().inset(by: -8)) }
+                    .buttonStyle(.plain).disabled(part.bytes == 0).accessibilityLabel(part.title).accessibilityAddTraits(includesDownloads ? .isSelected : [])
             } else {
-                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.quiet).frame(width: 16).accessibilityLabel("Will be removed")
+                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.faint).frame(width: 18).accessibilityLabel("Will be removed")
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(part.title).font(.system(size: 13.5, weight: .semibold))
-                Text(part.detail).font(.system(size: 12.5)).foregroundStyle(Theme.quiet)
+                Text(part.title).font(.app(14, .bold))
+                Text(part.detail).font(.app(12.5)).foregroundStyle(Theme.quiet)
             }
             Spacer()
-            if part.bytes > 0 { Text(Wording.bytes(part.bytes)).font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.quiet) }
+            if part.bytes > 0 { Text(Wording.bytes(part.bytes)).font(.app(13)).monospacedDigit().foregroundStyle(Theme.quiet) }
         }
-        .frame(height: 52)
+        .frame(height: 56)
     }
 
     private func go() {

@@ -2,43 +2,54 @@ import SwiftUI
 
 /// Songs from a Spotify link, each with the YouTube Music song it was matched to.
 struct SpotifyScreen: View {
-    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var desk: SpotifyDesk
-
-    private let gel = Gel.fern
 
     var body: some View {
         switch desk.state {
-        case .empty: empty(nil)
-        case .failed(let problem): empty(problem)
+        case .empty: start(nil)
+        case .failed(let problem): start(problem)
         case .reading: reading
         case .ready(let collection): SpotifyList(collection: collection)
         }
     }
 
-    private func empty(_ problem: Problem?) -> some View {
-        EmptyStage(gel: gel,
-                   title: "Paste a playlist",
-                   prompt: "Spotify playlist, album or song",
-                   hint: "Encore finds each song on YouTube Music and adds the title, artist, album and cover.",
-                   text: $desk.text,
-                   problem: problem,
-                   submit: { model.submit($0) },
-                   retry: desk.retry)
+    private func start(_ problem: Problem?) -> some View {
+        DropZone(sketch: .list, title: "Paste a Spotify playlist", hint: "Albums and single songs work too. Encore finds each song on YouTube Music and adds the title, artist, album and cover.",
+                 problem: problem, retry: desk.retry)
     }
 
     private var reading: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            Text("Reading the songs").font(Theme.poster(34))
-            Button("Cancel") { desk.reset() }.buttonStyle(StageButton())
-            Spacer()
+        VStack(spacing: 0) {
+            HStack(spacing: 20) {
+                Placeholder(radius: 16).frame(width: 104, height: 104)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text("Reading the songs").headline(24)
+                    }
+                    Button("Cancel") { desk.reset() }.buttonStyle(LineButton(isSmall: true))
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 32)
+            .padding(.top, 4)
+            .padding(.bottom, 18)
+            ListCard {
+                Text("Song")
+                Spacer()
+            } rows: {
+                ForEach(0..<9, id: \.self) { row in
+                    HStack(spacing: 14) {
+                        Placeholder(radius: 9).frame(width: 42, height: 42)
+                        Placeholder().frame(width: 140 + CGFloat((row * 47) % 110), height: 16)
+                        Spacer()
+                        Placeholder().frame(width: 70, height: 16)
+                    }
+                    .padding(.horizontal, 18)
+                    .frame(height: 58)
+                }
+            }
         }
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.35), radius: 6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { StageBackdrop(gel: gel, spot: Spot(radius: 210, isSearching: true)).continuesUnderSidebar().ignoresSafeArea(edges: .vertical) }
-        .ignoresSafeArea(edges: .top)
     }
 }
 
@@ -49,15 +60,25 @@ private struct SpotifyList: View {
     @AppStorage(Pref.songFormat) private var formatName = AudioFormat.m4a.rawValue
     @AppStorage(Pref.bitrate) private var bitrate = 320
     @AppStorage(Pref.playlistFile) private var writesPlaylist = true
+    @AppStorage(Pref.addToMusic) private var addToMusic = false
     @LocalState private var filter = ""
+    @LocalState private var onlyUnsure = false
     @LocalState private var inspected: SpotifyTrack? = nil
 
-    private let gel = Gel.fern
     private var format: AudioFormat { AudioFormat(rawValue: formatName) ?? .m4a }
 
     private var shown: [SpotifyTrack] {
-        filter.isEmpty ? collection.tracks
-            : collection.tracks.filter { $0.title.localizedCaseInsensitiveContains(filter) || $0.artistLine.localizedCaseInsensitiveContains(filter) }
+        collection.tracks.filter { track in
+            (!onlyUnsure || needsLook(track))
+                && (filter.isEmpty || track.title.localizedCaseInsensitiveContains(filter) || track.artistLine.localizedCaseInsensitiveContains(filter))
+        }
+    }
+
+    private func needsLook(_ track: SpotifyTrack) -> Bool {
+        switch desk.matches[track.id] {
+        case .unsure, .missing, .failed: return true
+        default: return false
+        }
     }
 
     /// Ticked songs, minus the ones nothing was found for.
@@ -67,27 +88,31 @@ private struct SpotifyList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ListStage(gel: gel, title: collection.name, line: line, artwork: [collection.artwork], text: $desk.text, submit: { model.submit($0) })
-            if collection.mayBeCut { cutNotice }
-            ListToolbar(count: collection.tracks.count, chosen: desk.chosen.count, note: matchNote, filter: $filter,
-                        all: { desk.chosen = Set(collection.tracks.map(\.id)) }, none: { desk.chosen = [] })
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(shown) { track in
-                        TrackRow(track: track, fallback: collection.kind == .album ? collection.artwork : nil,
-                                 match: desk.matches[track.id],
-                                 isOn: Binding(get: { desk.chosen.contains(track.id) },
-                                               set: { if $0 { desk.chosen.insert(track.id) } else { desk.chosen.remove(track.id) } }),
-                                 inspect: { inspected = track }, retry: { desk.search(again: track) })
+            ListHead(title: collection.name, line: line, artwork: [collection.artwork], badges: badges) {
+                HStack(spacing: 10) {
+                    if collection.tracks.contains(where: needsLook) || onlyUnsure {
+                        Segments([(false, "All songs"), (true, "To check")], selection: $onlyUnsure, label: "Which songs").frame(width: 190)
                     }
+                    FilterField(text: $filter)
                 }
-                .padding(.horizontal, 26)
-                .padding(.bottom, 12)
+            }
+            if collection.mayBeCut { cutNotice }
+            ListCard {
+                TickAll(chosen: desk.chosen.count, count: collection.tracks.count) { desk.chosen = $0 ? Set(collection.tracks.map(\.id)) : [] }
+                Text("Song").padding(.leading, 58).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Artist").frame(maxWidth: 230, alignment: .leading)
+                Text("On YouTube Music").frame(width: 138, alignment: .leading)
+                Text("Time").frame(width: 44, alignment: .trailing)
+            } rows: {
+                ForEach(shown) { track in
+                    TrackRow(track: track, fallback: collection.kind == .album ? collection.artwork : nil, match: desk.matches[track.id], isOn: desk.chosen.contains(track.id),
+                             toggle: { if desk.chosen.contains(track.id) { desk.chosen.remove(track.id) } else { desk.chosen.insert(track.id) } },
+                             inspect: { inspected = track }, retry: { desk.search(again: track) })
+                }
             }
             bar
         }
-        .ignoresSafeArea(edges: .top)
-        .sheet(item: $inspected) { track in MatchSheet(track: track).environmentObject(desk) }
+        .sheet(item: $inspected) { track in MatchSheet(track: track).quitsAnytime().environmentObject(desk) }
     }
 
     private var line: String {
@@ -103,8 +128,8 @@ private struct SpotifyList: View {
         return parts.joined(separator: ", ")
     }
 
-    /// "21 matched, 2 to check, 1 not found"
-    private var matchNote: String {
+    /// "21 matched", "2 to check", "1 not found"
+    private var badges: [Badge] {
         var found = 0, unsure = 0, missing = 0, looking = 0
         for track in collection.tracks {
             switch desk.matches[track.id] {
@@ -114,42 +139,39 @@ private struct SpotifyList: View {
             default: looking += 1
             }
         }
-        if looking > 0 { return "Matching, \(collection.tracks.count - looking) of \(collection.tracks.count)" }
-        var parts = ["\(found) matched"]
-        if unsure > 0 { parts.append("\(unsure) to check") }
-        if missing > 0 { parts.append("\(missing) not found") }
-        return parts.joined(separator: ", ")
+        if looking > 0 { return [Badge(text: "Matching, \(collection.tracks.count - looking) of \(collection.tracks.count)", tint: .violet)] }
+        var list = [Badge(text: "\(found) matched", tint: .green)]
+        if unsure > 0 { list.append(Badge(text: "\(unsure) to check", tint: .amber)) }
+        if missing > 0 { list.append(Badge(text: "\(missing) not found", tint: .rose)) }
+        return list
     }
 
     private var cutNotice: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "info.circle.fill").foregroundStyle(Theme.warning)
             Text("Spotify only shows the first 100 songs of a playlist here. For a longer one, select all songs in the Spotify app, press Command C, and paste them into Encore.")
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .font(.system(size: 12.5))
-        .padding(.horizontal, 26)
-        .padding(.vertical, 10)
-        .background(Theme.sunken)
+        .font(.app(13))
+        .padding(13)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Tint.amber.wash))
+        .padding(.horizontal, 32)
+        .padding(.bottom, 14)
     }
 
     private var bar: some View {
         ActionBar {
-            Picker("Format", selection: $formatName) {
-                ForEach(AudioFormat.songFormats) { Text($0.label).tag($0.rawValue) }
-            }
-            .fixedSize()
-            if format == .mp3 { BitratePicker(bitrate: $bitrate) }
-            if collection.kind == .playlist {
-                Toggle("Playlist file", isOn: $writesPlaylist).toggleStyle(.checkbox)
-                    .help("Also saves an .m3u8 file, so other players keep the order.")
-            }
             FolderButton(isMusic: true)
+            ChoiceMenu(options: AudioFormat.songFormats.map { ($0.rawValue, $0.label) }, selection: $formatName, label: "Format")
+            if format == .mp3 { ChoiceMenu(options: AudioFormat.bitrates.map { ($0, "\($0) kbit/s") }, selection: $bitrate, label: "MP3 quality") }
+            ChoiceChip(title: "Add to Apple Music", symbol: "music.note", isOn: $addToMusic).help("Finished songs go straight into Apple Music. A playlist arrives as a playlist.")
+            if collection.kind == .playlist {
+                ChoiceChip(title: "Playlist file", symbol: "doc.text", isOn: $writesPlaylist).help("Also saves an .m3u8 file, so other players keep the order.")
+            }
         } action: {
-            Button("Download \(Wording.count(ready.count, "song"))", action: download)
-                .buttonStyle(FilledButton(gel: gel, large: true))
-                .frame(width: 230)
+            Button(action: download) { Label("Download \(Wording.count(ready.count, "song"))", systemImage: "arrow.down.to.line") }
+                .buttonStyle(MainButton())
                 .disabled(ready.isEmpty)
                 .keyboardShortcut(.defaultAction)
         }
@@ -175,64 +197,58 @@ private struct TrackRow: View {
     let track: SpotifyTrack
     let fallback: URL?
     let match: SpotifyDesk.Match?
-    @Binding var isOn: Bool
+    let isOn: Bool
+    let toggle: () -> Void
     let inspect: () -> Void
     let retry: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Toggle(isOn: $isOn) { EmptyView() }
-                .toggleStyle(.checkbox)
-                .labelsHidden()
-                .accessibilityLabel(track.title)
-            Artwork([track.artwork, match?.song?.candidate.artwork, fallback], symbol: "music.note")
-                .frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(track.title).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
-                    if track.isExplicit {
-                        Text("E").font(.system(size: 9, weight: .bold)).padding(.horizontal, 4).padding(.vertical, 1)
-                            .background(RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.14))).accessibilityLabel("Explicit")
-                    }
+        ListRow(isOn: isOn, title: track.title, action: toggle) {
+            Artwork([track.artwork, match?.song?.candidate.artwork, fallback], symbol: "music.note").frame(width: 44, height: 44).rounded(9)
+            HStack(spacing: 7) {
+                Text(track.title).font(.app(14, .bold)).tracking(-0.2).lineLimit(1)
+                if track.isExplicit {
+                    Text("E").font(.app(9.5, .bold)).foregroundStyle(Theme.quiet).frame(width: 15, height: 15)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(Theme.sunken)).accessibilityLabel("Explicit")
                 }
-                Text(track.artistLine).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
             }
-            Spacer(minLength: 8)
-            status
-            Text(Wording.clock(track.duration)).font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Theme.quiet).frame(width: 46, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(track.artistLine).foregroundStyle(Theme.quiet).lineLimit(1).frame(maxWidth: 230, alignment: .leading)
+            status.frame(width: 138, alignment: .leading)
+            Text(Wording.clock(track.duration)).font(.app(13)).monospacedDigit().foregroundStyle(Theme.quiet).frame(width: 44, alignment: .trailing)
         }
-        .frame(height: 52)
-        .contentShape(Rectangle())
-        .onTapGesture { isOn.toggle() }
     }
 
     @ViewBuilder
     private var status: some View {
         switch match {
         case .searching:
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 ProgressView().controlSize(.mini)
-                Text("Looking").font(.system(size: 12.5)).foregroundStyle(Theme.quiet)
+                Text("Looking").font(.app(13)).foregroundStyle(Theme.quiet)
             }
         case .found(let song):
-            Button(action: inspect) {
-                Label("Matched", systemImage: "checkmark").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Gel.fern.accent)
-            }
-            .buttonStyle(.plain)
-            .help("\(song.candidate.title), \(song.candidate.channel)")
-        case .unsure:
-            Button(action: inspect) { Label("Check match", systemImage: "questionmark.circle").foregroundStyle(Theme.warning) }.buttonStyle(QuietButton())
-        case .missing:
-            HStack(spacing: 8) {
-                Text("Not found").font(.system(size: 12.5)).foregroundStyle(Theme.quiet)
-                Button("Paste link", action: inspect).buttonStyle(QuietButton())
-            }
-        case .failed:
-            Button("Look again", action: retry).buttonStyle(QuietButton())
-        case nil:
-            EmptyView()
+            Button(action: inspect) { Label("Matched", systemImage: "checkmark").labelStyle(TightLabel()).font(.app(13, .semibold)).foregroundStyle(Tint.green.ink) }
+                .buttonStyle(.plain)
+                .help("\(song.candidate.title), \(song.candidate.channel)")
+        case .unsure: tinted("Check match", "questionmark.circle", .amber, inspect)
+        case .missing: tinted("Paste a link", "link", .rose, inspect).help("Nothing came up on YouTube Music")
+        case .failed: tinted("Look again", "arrow.clockwise", .amber, retry)
+        case nil: EmptyView()
         }
+    }
+
+    private func tinted(_ title: String, _ symbol: String, _ tint: Tint, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(TightLabel())
+                .font(.app(12.5, .bold))
+                .foregroundStyle(tint.ink)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.wash))
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -247,8 +263,8 @@ private struct MatchSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Pick the right song").font(Theme.poster(26))
-            Text("\(track.title) by \(track.artistLine), \(Wording.clock(track.duration))").font(.system(size: 13.5)).foregroundStyle(Theme.quiet)
+            Text("Pick the right song").headline(24)
+            Text("\(track.title) by \(track.artistLine), \(Wording.clock(track.duration))").font(.app(13.5)).foregroundStyle(Theme.quiet)
             if let options {
                 if options.isEmpty {
                     Text("Nothing came up on YouTube Music.").frame(maxWidth: .infinity, minHeight: 120)
@@ -263,16 +279,19 @@ private struct MatchSheet: View {
             }
             HStack(spacing: 8) {
                 TextField("Or paste a YouTube link for this song", text: $link).textFieldStyle(.roundedBorder).onSubmit(useLink)
-                Button("Use link", action: useLink).buttonStyle(QuietButton()).disabled(link.isEmpty)
+                Button("Use link", action: useLink).buttonStyle(LineButton(isSmall: true)).disabled(link.isEmpty)
             }
-            if linkIsWrong { Text("That isn't a YouTube video link.").font(.system(size: 12.5)).foregroundStyle(Theme.warning) }
+            if linkIsWrong { Text("That isn't a YouTube video link.").font(.app(13)).foregroundStyle(Theme.warning) }
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Done") { dismiss() }.buttonStyle(MainButton()).keyboardShortcut(.cancelAction)
             }
         }
-        .padding(22)
-        .frame(width: 560)
+        .padding(24)
+        .frame(width: 580)
+        .background(Theme.card)
+        .foregroundStyle(Theme.text)
+        .font(.app(14))
         .task { options = await desk.options(for: track) }
     }
 
@@ -281,27 +300,27 @@ private struct MatchSheet: View {
         return HStack(spacing: 12) {
             Artwork([option.candidate.artwork, YouTubeArtwork.standard(option.candidate.id)], symbol: "music.note")
                 .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .rounded(9)
             VStack(alignment: .leading, spacing: 2) {
-                Text(option.candidate.title).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
+                Text(option.candidate.title).font(.app(14, .bold)).lineLimit(1)
                 Text([option.candidate.channel, option.candidate.album].compactMap { $0 }.joined(separator: ", "))
-                    .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                    .font(.app(12.5)).foregroundStyle(Theme.quiet).lineLimit(1)
             }
             Spacer(minLength: 8)
             if let duration = option.candidate.duration {
-                Text(Wording.clock(duration)).font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Theme.quiet)
+                Text(Wording.clock(duration)).font(.app(13)).monospacedDigit().foregroundStyle(Theme.quiet)
             }
             SwiftUI.Link(destination: option.candidate.page) { Image(systemName: "play.circle") }.help("Listen on YouTube").accessibilityLabel("Listen on YouTube")
             Button(isCurrent ? "Chosen" : "Choose") {
                 desk.choose(option.candidate, for: track)
                 dismiss()
             }
-            .buttonStyle(QuietButton())
+            .buttonStyle(LineButton(isSmall: true))
             .disabled(isCurrent && desk.matches[track.id] == .found(option))
         }
         .padding(.horizontal, 10)
         .frame(height: 56)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(isCurrent ? AnyShapeStyle(Gel.fern.wash) : AnyShapeStyle(.clear)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(isCurrent ? Theme.soft : .clear))
     }
 
     private func useLink() {

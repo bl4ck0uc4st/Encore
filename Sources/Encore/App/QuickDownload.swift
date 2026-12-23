@@ -116,16 +116,16 @@ private final class QuickCard {
                         Artwork([artwork])
                     } else {
                         ZStack {
-                            Gel.velvet.fill
-                            if isWorking { ProgressView().controlSize(.small).colorScheme(.dark) } else { Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white) }
+                            Theme.main
+                            if isWorking { ProgressView().controlSize(.small) } else { Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.onMain) }
                         }
                     }
                 }
                 .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .rounded(11)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    Text(detail).font(.system(size: 12.5)).foregroundStyle(Theme.quiet).lineLimit(2)
+                    Text(title).font(.app(14.5, .bold)).tracking(-0.2).lineLimit(1)
+                    Text(detail).font(.app(13)).foregroundStyle(Theme.quiet).lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }

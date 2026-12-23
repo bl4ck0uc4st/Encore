@@ -1,5 +1,7 @@
+import AppKit
 import AVFoundation
 import Foundation
+import SwiftUI
 import Testing
 @testable import Encore
 
@@ -40,6 +42,36 @@ struct SetListTests {
         #expect(set.index == 0)
     }
 
+    @Test func shufflesAroundWhatPlays() {
+        var set = list(30, at: 12)
+        set.shuffle(true)
+        #expect(set.index == 12)
+        #expect(set.order.first == 12)
+        #expect(set.order.sorted() == Array(0..<30))
+        var heard = [set.index]
+        while set.advance() { heard.append(set.index) }
+        #expect(heard == set.order)
+        set.shuffle(false)
+        #expect(set.order == Array(0..<30))
+        #expect(set.index == heard.last)
+        var empty = SetList([])
+        empty.shuffle(true)
+        #expect(empty.order.isEmpty)
+        #expect(empty.following == nil)
+    }
+
+    @Test func repeatsWhenAsked() {
+        var set = list(2, at: 1)
+        #expect(set.following == nil)
+        set.repeats = true
+        #expect(set.following == 0)
+        var single = list(1)
+        single.repeats = true
+        let again = single.advance()
+        #expect(again)
+        #expect(single.index == 0)
+    }
+
     @Test func survivesOddPlaces() {
         var set = list(2, at: 9)
         #expect(set.index == 0)
@@ -65,52 +97,65 @@ struct SetListTests {
 }
 
 @MainActor
-struct StageLightTests {
-    @Test func curtainArrivesAndSettles() {
-        let start = Date(timeIntervalSince1970: 1000)
-        let closed = CurtainMotion.resting(at: CurtainPose.closed)
-        let opening = closed.turned(to: 0.2, at: start, duration: 2)
-        #expect(opening.pose(at: start).rail == CurtainPose.closed)
-        #expect(opening.pose(at: start.addingTimeInterval(1)).rail < 0.75)
-        let end = opening.pose(at: opening.end)
-        #expect(abs(end.rail - 0.2) < 0.001)
-        #expect(abs(end.swing) < 0.03)
-        // Turning around halfway starts from where the cloth is.
-        let back = opening.turned(to: CurtainPose.closed, at: start.addingTimeInterval(1), duration: 2)
-        #expect(abs(back.pose(at: start.addingTimeInterval(1)).rail - opening.pose(at: start.addingTimeInterval(1)).rail) < 0.01)
+struct SceneTests {
+    @Test(arguments: [CGSize(width: 960, height: 660), CGSize(width: 1240, height: 820), CGSize(width: 1900, height: 1000), CGSize(width: 1100, height: 1300), CGSize(width: 2560, height: 1300)])
+    func everythingFitsUnderTheSky(_ size: CGSize) {
+        let plan = ScenePlan(size: size), ground = size.height - ScenePlan.controls
+        #expect(plan.meadow.minX <= 0 && plan.meadow.maxX >= size.width)
+        #expect(plan.horizon > size.height * 0.35 && plan.horizon < ground)
+        // The people sit right above the buttons, and nothing hangs over the way back.
+        #expect(abs(plan.meadow.minY + plan.meadow.height * ScenePlan.people - ground) < 2)
+        #expect(plan.moon.minY >= ScenePlan.top)
+        #expect(plan.moon.maxY < plan.horizon)
+        #expect(abs(plan.moon.width - plan.moon.height) < 0.01)
+        for ratio in [16.0 / 9, 9.0 / 16, 2.39, 1, 0, .nan] {
+            let screen = ScenePlan(size: size, ratio: ratio).screen
+            #expect(screen.minX >= 0 && screen.maxX <= size.width)
+            #expect(screen.minY >= ScenePlan.top && screen.maxY < plan.horizon)
+            if ratio > 0 { #expect(abs(screen.width / screen.height - ratio) < 0.03) }
+        }
     }
 
-    @Test func closedCurtainLetsNoLightThrough() {
-        let pose = CurtainPose(rail: CurtainPose.closed)
-        for step in 0...20 { #expect(pose.edge(Double(step) / 20) >= 1) }
+    @Test func skylineMirrorsTheMusic() {
+        let plan = ScenePlan(size: CGSize(width: 1240, height: 820))
+        let flat = plan.skyline([Double](repeating: 0, count: BandSplitter.bars), power: 0)
+        let bass = plan.skyline((0..<BandSplitter.bars).map { $0 < 4 ? 1 : 0 }, power: 1)
+        #expect(flat.count == 2 * BandSplitter.bars - 1)
+        for (left, right) in zip(bass, bass.reversed()) { #expect(abs(left.height - right.height) < 0.01) }
+        #expect(bass[BandSplitter.bars - 1].height > flat[BandSplitter.bars - 1].height * 3)
+        #expect(bass.allSatisfy { $0.minX >= 0 && $0.maxX <= 1240 && $0.minY > 0 })
+        #expect(plan.skyline([], power: 1).isEmpty)
     }
 
-    @Test(arguments: [CGSize(width: 940, height: 640), CGSize(width: 1240, height: 820), CGSize(width: 1900, height: 1000), CGSize(width: 1100, height: 1300)])
-    func everythingFitsOnTheStage(_ size: CGSize) {
-        for count in [1, 3, 40] {
-            let plan = StagePlan.songs(in: size, count: count)
-            #expect(plan.inner.contains(plan.act))
-            #expect(plan.lip < size.height - StagePlan.transport + 1)
-            #expect(plan.gathered > 0 && plan.gathered < 0.4)
-        }
-        for ratio in [16.0 / 9, 9.0 / 16, 2.39, 1] {
-            let plan = StagePlan.film(in: size, ratio: ratio)
-            #expect(plan.act.minX >= plan.wall && plan.act.maxX <= size.width - plan.wall)
-            #expect(plan.act.minY >= StagePlan.valance && plan.act.maxY <= plan.lip)
-            #expect(abs(plan.act.width / plan.act.height - ratio) < 0.03)
-        }
+    @Test func greetsByTheClock() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Edmonton")!
+        func greeting(_ hour: Int) -> String { HomeScreen.greeting(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: hour))!, calendar) }
+        #expect(greeting(7) == "Good morning.")
+        #expect(greeting(13) == "Good afternoon.")
+        #expect(greeting(21) == "Good evening.")
+        #expect(greeting(2) == "Good evening.")
+    }
+
+    @Test func coversShineInTheirOwnColour() throws {
+        func light(_ red: Double, _ green: Double, _ blue: Double) throws -> NSColor { try #require(NSColor(CoverColour.shade(SIMD3(red, green, blue))).usingColorSpace(.sRGB)) }
+        let blue = try light(0.05, 0.1, 0.4), grey = try light(0.3, 0.3, 0.3)
+        #expect(blue.blueComponent > 0.9 && blue.redComponent < 0.5)
+        #expect(grey.redComponent > 0.95 && grey.blueComponent < 0.5)
     }
 
     @Test func lightsFollowAndFade() {
         let board = LightBoard()
         var now = Date(timeIntervalSince1970: 0)
-        board.reading = { Bands(low: 1, mid: 0.5, high: 0.2) }
+        board.reading = { Bands(low: 1, mid: 0.5, high: 0.2, bars: [Double](repeating: 0.8, count: BandSplitter.bars)) }
         for _ in 0..<60 { now.addTimeInterval(1.0 / 60); _ = board.cue(at: now, calm: false) }
         let bright = board.cue(at: now, calm: false)
         #expect(bright.low > 0.9 && bright.power > 0.8)
+        #expect(bright.bars.count == BandSplitter.bars)
         board.reading = { nil }
         for _ in 0..<Int(LightBoard.settling * 60) { now.addTimeInterval(1.0 / 60); _ = board.cue(at: now, calm: false) }
         #expect(board.cue(at: now, calm: false).low < 0.05)
+        #expect(board.cue(at: now, calm: false).bars.allSatisfy { $0 < 0.05 })
     }
 
     @Test func calmLightsDontFlash() {
@@ -158,6 +203,13 @@ struct StageSoundTests {
         #expect(voice.mid > 0.5 && voice.low < 0.05)
         #expect(cymbal.high > 0.5 && cymbal.mid < 0.05)
         #expect(BandSplitter(sampleRate: 0) == nil)
+        // The bars know where a tone is.
+        func tallest(_ bands: Bands) -> Int { bands.bars.indices.max { bands.bars[$0] < bands.bars[$1] } ?? -1 }
+        #expect(tallest(bass) < tallest(voice) && tallest(voice) < tallest(cymbal))
+        var skyline = Skyline()
+        let heights = skyline.heights(voice.bars, after: 1.0 / 60)
+        #expect(heights.allSatisfy { $0 >= 0 && $0 <= 1 })
+        #expect(heights[tallest(voice)] > 0.8 && heights[2] < 0.1)
     }
 
     @Test func seesTheBeatComing() async throws {

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Send links from a phone: a code to scan in the spotlight, and what to do with it beside it.
+/// Send links from a phone: a code to scan, and what to do with it beside it.
 struct PhoneSheet: View {
     enum Page { case code, shortcut }
 
@@ -20,55 +20,70 @@ struct PhoneSheet: View {
                 case .shortcut: ShortcutPage(page: $page)
                 }
             }
-            .padding(.horizontal, 26)
-            .padding(.top, 24)
-            .padding(.bottom, 20)
-            .frame(width: 432, alignment: .topLeading)
+            .padding(.horizontal, 28)
+            .padding(.top, 26)
+            .padding(.bottom, 22)
+            .frame(width: 446, alignment: .topLeading)
         }
-        .frame(height: 506)
+        .frame(height: 520)
+        .background(Theme.desk)
+        .foregroundStyle(Theme.text)
+        .font(.app(13.5))
         .onAppear { phone.look() }
     }
 }
 
 // MARK: - The code
 
-/// The curtain with the code in the follow spot. The light is out while the feature is off.
+/// The code as a moon over the hills. The night is dark while the feature is off.
 private struct CodeStage: View {
     @EnvironmentObject private var phone: PhoneDesk
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var address: String? { phone.isOn && !phone.isBlocked && phone.number != nil ? phone.address : nil }
-    private var entrance: AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.86).combined(with: .opacity) }
+    private var entrance: AnyTransition { reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity) }
 
     var body: some View {
         let isLit = address != nil
-        ZStack {
-            // The curtain hangs as wide as on the big stage and is cut off at the sides. Squeezed into
-            // this narrow strip, its folds would be too fine.
-            StageBackdrop(gel: .velvet, spot: Spot(center: UnitPoint(x: 0.5, y: 0.47), radius: 172, brightness: isLit ? 1 : 0.14))
-                .frame(width: 900)
-                .frame(width: 360)
-                .clipped()
-            GeometryReader { space in
-                Group {
-                    if let address, let code = QRCode(address) {
-                        Disc(code: code).transition(entrance)
-                    } else {
-                        dark
+        ZStack(alignment: .top) {
+            LinearGradient(stops: [.init(color: Color(hex: 0x140C30), location: 0), .init(color: Color(hex: 0x37205F), location: 0.5), .init(color: Color(hex: 0x8A4580), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+            Circle()
+                .fill(RadialGradient(colors: [Color(hex: 0xFF9A6A, opacity: 0.55), Color(hex: 0xFF9A6A, opacity: 0)], center: .center, startRadius: 110, endRadius: 230))
+                .frame(width: 460, height: 460)
+                .offset(y: -20)
+                .opacity(isLit ? 1 : 0)
+            Group {
+                if let address, let code = QRCode(address) {
+                    ZStack {
+                        Circle().fill(Color(hex: 0xFFFAF3))
+                        QRCodeView(code: code).frame(width: 188, height: 188)
                     }
+                    .frame(width: 292, height: 292)
+                    .overlay(Circle().stroke(Color(hex: 0xFFD6AA, opacity: 0.9), lineWidth: 5).padding(-2.5))
+                    .transition(entrance)
+                } else {
+                    dark.frame(height: 292)
                 }
-                .position(x: space.size.width * 0.5, y: space.size.height * 0.47)
+            }
+            .padding(.top, 62)
+            if let picture = Assets.scene("meadow.png") {
+                Image(nsImage: picture).resizable().interpolation(.high).frame(width: 800, height: 280).offset(y: 292)
+                    .frame(width: 360, height: 520, alignment: .top).allowsHitTesting(false)
             }
             caption
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.cream)
-                .shadow(color: .black.opacity(0.6), radius: 4)
+                .font(.app(13.5, .semibold))
+                .foregroundStyle(.white)
                 .lineLimit(1)
-                .padding(.horizontal, 22)
+                .padding(.horizontal, 20)
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 24)
+                .padding(.bottom, 17)
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.45), value: isLit)
+        // The hills are wider than the window's left side, and are cut off there.
+        .frame(width: 360, height: 520)
+        .clipped()
+        .contentShape(Rectangle())
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: isLit)
         .animation(.easeOut(duration: 0.2), value: phone.isVisited)
         .animation(.easeOut(duration: 0.2), value: phone.arrival)
     }
@@ -88,25 +103,21 @@ private struct CodeStage: View {
 
     private var dark: some View {
         VStack(spacing: 14) {
-            Group {
-                Image(systemName: symbol).font(.system(size: 46, weight: .light)).accessibilityHidden(true)
-                Text(message).font(.system(size: 14, weight: .medium)).multilineTextAlignment(.center).frame(maxWidth: 230)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .shadow(color: .black.opacity(0.5), radius: 4)
+            Image(systemName: symbol).font(.system(size: 44, weight: .medium)).foregroundStyle(Theme.apricot).accessibilityHidden(true)
+            Text(message).font(.app(14.5, .medium)).multilineTextAlignment(.center).frame(maxWidth: 236).fixedSize(horizontal: false, vertical: true)
             if !phone.isOn {
-                Button("Turn it on") { phone.turnOn() }.buttonStyle(StageButton(isStrong: true)).keyboardShortcut(.defaultAction)
+                Button("Turn it on") { phone.turnOn() }.buttonStyle(SceneButton(isMain: true)).keyboardShortcut(.defaultAction)
             } else if phone.isBlocked {
-                Button("Try again") { phone.tryAgain() }.buttonStyle(StageButton(isStrong: true))
+                Button("Try again") { phone.tryAgain() }.buttonStyle(SceneButton(isMain: true))
             } else if phone.number != nil {
                 ProgressView().controlSize(.small).colorScheme(.dark)
             }
         }
-        .foregroundStyle(Theme.cream)
+        .foregroundStyle(.white)
     }
 
     private var symbol: String {
-        if !phone.isOn { return "iphone" }
+        if !phone.isOn { return "iphone.radiowaves.left.and.right" }
         return phone.isBlocked ? "exclamationmark.triangle" : "wifi.slash"
     }
 
@@ -114,23 +125,6 @@ private struct CodeStage: View {
         if !phone.isOn { return "Turn it on to get a code for your phone." }
         if phone.isBlocked { return "Encore couldn't open a way in for your phone. Try again, or restart your Mac." }
         return phone.number == nil ? "This Mac isn't on a network. Connect it to the same Wi-Fi as your phone." : "One moment"
-    }
-
-    /// The code on a cream pool of light. The cream reaches well past the corners, because a camera
-    /// needs a clear border, and only then melts into the lit velvet.
-    private struct Disc: View {
-        let code: QRCode
-
-        var body: some View {
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(stops: [.init(color: Color(hex: 0xFFFAF1), location: 0), .init(color: Color(hex: 0xFFF5E6), location: 0.88),
-                                                 .init(color: Color(hex: 0xFFE6C4, opacity: 0.86), location: 0.94), .init(color: Color(hex: 0xFFD9A8, opacity: 0), location: 1)],
-                                         center: .center, startRadius: 0, endRadius: 170))
-                    .frame(width: 340, height: 340)
-                QRCodeView(code: code).frame(width: 204, height: 204)
-            }
-        }
     }
 }
 
@@ -147,9 +141,9 @@ private struct CodePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack(alignment: .center) {
-                Text("From your phone").font(Theme.poster(30, .black))
+                Text("From your phone").headline(25)
                 Spacer()
-                Toggle("Send from your phone", isOn: isOn).toggleStyle(.switch).labelsHidden().tint(Gel.velvet.fill)
+                Toggle("Send from your phone", isOn: isOn).toggleStyle(.switch).labelsHidden().tint(Theme.main)
             }
             VStack(alignment: .leading, spacing: 11) {
                 Step(1, "Scan the code with your phone's camera and open the page.")
@@ -162,24 +156,24 @@ private struct CodePage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Toggle("Use this Mac's name instead of its number", isOn: usesName).toggleStyle(.checkbox)
                         Text("The name keeps working when your router gives out new numbers. Some Android phones only understand the number.")
-                            .font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.leading, 20)
+                            .font(.app(12.5)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.leading, 20)
                     }
-                    .font(.system(size: 13))
+                    .font(.app(13))
                 }
             }
             Text("Only phones with this code get in, and only on the same Wi-Fi. Links go straight to this Mac, never through the internet.")
-                .font(.system(size: 13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                .font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Button("It doesn't open on my phone") { isHelping = true }
                     .popover(isPresented: $isHelping, arrowEdge: .bottom) { Help() }
                 Button("Use the Share menu") { page = .shortcut }.disabled(!phone.isOn)
             }
-            .buttonStyle(QuietButton())
+            .buttonStyle(LineButton(isSmall: true))
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                Button("Make a new code") { isAsking = true }.buttonStyle(QuietButton()).disabled(!phone.isOn)
+                Button("Make a new code") { isAsking = true }.buttonStyle(LineButton(isSmall: true)).disabled(!phone.isOn)
                 Spacer()
-                Button("Done") { model.showPhone = false }.buttonStyle(FilledButton(gel: .velvet)).keyboardShortcut(.cancelAction)
+                Button("Done") { model.showPhone = false }.buttonStyle(MainButton()).keyboardShortcut(.cancelAction)
             }
         }
         .confirmationDialog("Make a new code?", isPresented: $isAsking) {
@@ -195,7 +189,7 @@ private struct CodePage: View {
 private struct Help: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Text("If the page doesn't open").font(.system(size: 14, weight: .bold))
+            Text("If the page doesn't open").font(.app(15, .bold))
             line("wifi", "Put both on the same Wi-Fi. Guest networks usually keep devices apart, and a VPN on the phone can too.")
             line("shield", "If macOS asks whether Encore may accept incoming connections, choose Allow. You can change that later in System Settings, Network, Firewall, Options.")
             line("iphone", "If a browser on the phone asks to find devices on your local network, allow it.")
@@ -203,16 +197,16 @@ private struct Help: View {
             Button("Open Network Settings") {
                 if let place = URL(string: "x-apple.systempreferences:com.apple.Network-Settings.extension") { NSWorkspace.shared.open(place) }
             }
-            .buttonStyle(QuietButton())
+            .buttonStyle(LineButton(isSmall: true))
         }
-        .padding(18)
-        .frame(width: 350)
+        .padding(20)
+        .frame(width: 360)
     }
 
     private func line(_ symbol: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Gel.velvet.accent).frame(width: 18).accessibilityHidden(true)
-            Text(text).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.main).frame(width: 18).accessibilityHidden(true)
+            Text(text).font(.app(13)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -228,9 +222,9 @@ private struct ShortcutPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("From the Share menu").font(Theme.poster(30, .black))
+                Text("From the Share menu").headline(25)
                 Text("Make this shortcut once on your iPhone. After that, tap Share in YouTube or Spotify and pick it.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    .font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 11) {
                 Step(1, "In the Shortcuts app, tap the plus and add the action **Get Contents of URL**.")
@@ -242,9 +236,9 @@ private struct ShortcutPage: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                Button("Back to the code") { page = .code }.buttonStyle(QuietButton())
+                Button("Back to the code") { page = .code }.buttonStyle(LineButton(isSmall: true))
                 Spacer()
-                Button("Done") { model.showPhone = false }.buttonStyle(FilledButton(gel: .velvet)).keyboardShortcut(.cancelAction)
+                Button("Done") { model.showPhone = false }.buttonStyle(MainButton()).keyboardShortcut(.cancelAction)
             }
         }
     }
@@ -252,7 +246,7 @@ private struct ShortcutPage: View {
 
 // MARK: - Pieces
 
-/// A numbered lamp and one thing to do.
+/// A number and one thing to do.
 private struct Step: View {
     let number: Int
     let text: LocalizedStringKey
@@ -265,11 +259,11 @@ private struct Step: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 11) {
             Text("\(number)")
-                .font(Theme.poster(14, .heavy))
-                .foregroundStyle(Gel.velvet.ink)
+                .font(.app(12.5, .bold))
+                .foregroundStyle(Theme.softInk)
                 .frame(width: 23, height: 23)
-                .background(Circle().fill(RadialGradient(colors: [Color(hex: 0xFFE9CC), Theme.light], center: .center, startRadius: 0, endRadius: 12)))
-            Text(text).font(.system(size: 13.5)).fixedSize(horizontal: false, vertical: true)
+                .background(Circle().fill(Theme.soft))
+            Text(text).font(.app(13.5)).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -294,45 +288,26 @@ private struct AddressBox: View {
                 NSPasteboard.general.setString(address, forType: .string)
                 copied = true
             }
-            .buttonStyle(QuietButton())
+            .buttonStyle(LineButton(isSmall: true))
         }
         .padding(.leading, 13)
         .padding(.trailing, 9)
         .padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.sunken))
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.line))
         .onChange(of: address) { copied = false }
     }
 }
 
-/// A quiet line at the bottom of the sidebar. Its lamp is on while phones can send links.
+/// The line in the sidebar. Its dot is on while phones can send links.
 struct PhoneRow: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var phone: PhoneDesk
-    @LocalState private var hovering = false
 
     var body: some View {
-        Button {
-            model.showPhone = true
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "iphone").font(.system(size: 13, weight: .medium)).frame(width: 16)
-                Text("From your phone").font(.system(size: 12.5)).lineLimit(1)
-                Spacer(minLength: 0)
-                if phone.isOn {
-                    Circle()
-                        .fill(phone.isBlocked ? Theme.warning : Theme.light)
-                        .frame(width: 7, height: 7)
-                        .shadow(color: Theme.light.opacity(0.9), radius: 3)
-                }
-            }
-            .foregroundStyle(Theme.quiet)
-            .padding(.horizontal, 9)
-            .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hovering ? 0.07 : 0)))
-            .contentShape(Rectangle())
+        SidebarRow(title: "From your phone", symbol: "iphone", isSelected: false, action: { model.showPhone = true }) {
+            if phone.isOn { Circle().fill(phone.isBlocked ? Theme.warning : Tint.green.ink).frame(width: 8, height: 8) }
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
         .help("Send links to this Mac from your phone")
         .accessibilityValue(phone.isOn ? "On" : "Off")
     }

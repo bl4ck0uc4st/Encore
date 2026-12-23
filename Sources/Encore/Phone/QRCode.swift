@@ -55,7 +55,7 @@ struct QRCodeView: View {
                 }
             }
             let sharp = FillStyle(eoFill: false, antialiased: false)
-            context.fill(rest, with: .color(Gel.velvet.ink), style: sharp)
+            context.fill(rest, with: .color(Color(hex: 0x2A1631)), style: sharp)
             context.fill(eyes, with: .color(Color(hex: 0x8A0F2B)), style: sharp)
         }
         .accessibilityElement()

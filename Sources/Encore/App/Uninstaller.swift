@@ -82,7 +82,6 @@ enum Uninstaller {
         try? sweep.run()
 
         model.showUninstall = false
-        for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
-        NSApp.terminate(nil)
+        NSApp.quitForSure()
     }
 }

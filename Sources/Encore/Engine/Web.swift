@@ -15,7 +15,7 @@ enum Web {
 
     static func data(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw Problem(.offline) }
+        guard let http = response as? HTTPURLResponse else { throw Problem(.noAnswer) }
         return (data, http)
     }
 
@@ -40,7 +40,7 @@ enum Web {
         let (_, response) = try await session.data(for: request, delegate: StayPut())
         guard let place = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location"),
               let tag = place.components(separatedBy: "/releases/tag/").last, tag != place, !tag.isEmpty else {
-            throw Problem(.offline, details: "Couldn't check GitHub for \(repository).")
+            throw Problem(.noAnswer, details: "Couldn't check GitHub for \(repository).")
         }
         return tag
     }
@@ -76,7 +76,7 @@ final class FileDownload: NSObject, URLSessionDownloadDelegate, @unchecked Senda
     }
 
     static func fetch(_ url: URL, to destination: URL, attempts: Int = 3, progress: @escaping @Sendable (Int64) -> Void) async throws {
-        var last: Error = Problem(.offline)
+        var last: Error = Problem(.noAnswer)
         for attempt in 1...max(1, attempts) {
             do {
                 try await FileDownload(destination: destination, progress: progress).start(url)
@@ -129,7 +129,7 @@ final class FileDownload: NSObject, URLSessionDownloadDelegate, @unchecked Senda
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            moveError = Problem(.offline, details: "The server answered \(status) for \(downloadTask.originalRequest?.url?.lastPathComponent ?? "a file").")
+            moveError = Problem(.noAnswer, details: "The server answered \(status) for \(downloadTask.originalRequest?.url?.lastPathComponent ?? "a file").")
             return
         }
         do {

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// The Spotify track, album or playlist on the stage, and which YouTube song each track matched.
+/// The Spotify track, album or playlist that's open now, and which YouTube song each track matched.
 @MainActor
 final class SpotifyDesk: ObservableObject {
     enum State: Equatable {
