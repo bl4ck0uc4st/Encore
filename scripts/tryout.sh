@@ -39,7 +39,7 @@ make() { # folder, version
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   cp "$PROGRAM" "$app/Contents/MacOS/Encore"
   cp "$ROOT/Resources/Info.plist" "$app/Contents/"
-  cp -R "$ROOT/Resources/AppIcon.icns" "$ROOT/Resources/Fonts" "$ROOT/Resources/Scene" "$app/Contents/Resources/"
+  cp -R "$ROOT/Resources/AppIcon.icns" "$ROOT/Resources/Fonts" "$ROOT/Resources/Scene" "$ROOT/Resources/Browser" "$app/Contents/Resources/"
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $2" "$app/Contents/Info.plist"
   codesign --force --sign - --identifier "$ID" "$app" 2>/dev/null
 }

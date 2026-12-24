@@ -23,6 +23,11 @@ enum Assets {
         hasFont = files.allSatisfy { NSFont(name: $0.deletingPathExtension().lastPathComponent, size: 12) != nil }
     }
 
+    /// The page with buttons for the browser's bookmarks bar.
+    static var browserPage: URL? {
+        folder.map { $0.appending(path: "Browser/buttons.html") }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+    }
+
     /// "day.jpg", "night.jpg" or "meadow.png"
     @MainActor
     static func scene(_ name: String) -> NSImage? {

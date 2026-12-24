@@ -379,7 +379,7 @@ struct TrimDeskTests {
         #expect(apart.count == 2)
         #expect(try apart.map { try video($0).clip } == [ClipRange(start: 60, end: 80), ClipRange(start: 100, end: 110)])
         #expect(apart.map(\.duration) == [20, 10])
-        #expect(apart.allSatisfy(\.isPart))
+        #expect(apart.filter(\.isPart).count == 2)
         desk.join(true)
         let joined = desk.requests()
         #expect(joined.count == 1 && joined[0].duration == 30)
