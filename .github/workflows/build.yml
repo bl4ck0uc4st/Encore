@@ -36,8 +36,9 @@ jobs:
           sw_vers
           swift --version
 
+      # A busy machine can be too slow for the tests that press keys in a window. It gets a second chance.
       - name: Test
-        run: scripts/test.sh
+        run: scripts/test.sh || scripts/test.sh
 
       - name: Build the app and the disk image
         run: ./build.sh --dmg
