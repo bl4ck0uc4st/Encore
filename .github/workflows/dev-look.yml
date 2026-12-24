@@ -138,6 +138,27 @@ jobs:
       - name: Check the app
         run: scripts/check_app.sh build/Encore.app --launch
 
+  rehearse:
+    name: Everything a release does
+    if: contains(github.event.head_commit.message, '(release)')
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Take the newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)"
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Build for Apple silicon and Intel
+        run: ./build.sh --universal --dmg
+      - name: Check the app
+        run: scripts/check_app.sh build/Encore.app --universal --launch
+      - name: Check the disk image
+        run: scripts/check_dmg.sh build/Encore.dmg --universal --designed
+      - name: Notes
+        run: ls -la build/Encore.dmg; scripts/release_notes.sh "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+
   ask:
     name: Ask for ${{ matrix.which }}
     if: contains(github.event.head_commit.message, '(look)')
