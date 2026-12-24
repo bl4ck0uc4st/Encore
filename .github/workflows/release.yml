@@ -65,7 +65,7 @@ jobs:
           echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
 
       - name: Test
-        run: swift test --disable-xctest
+        run: scripts/test.sh
 
       - name: Build for Apple silicon and Intel
         run: ./build.sh --universal --dmg

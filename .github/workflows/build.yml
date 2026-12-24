@@ -37,7 +37,7 @@ jobs:
           swift --version
 
       - name: Test
-        run: swift test --disable-xctest
+        run: scripts/test.sh
 
       - name: Build the app and the disk image
         run: ./build.sh --dmg

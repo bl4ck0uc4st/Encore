@@ -38,7 +38,7 @@ jobs:
       - name: Test
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(github.event.head_commit.message, '(test)') }}
         run: |
-          swift test --skip-build --disable-xctest > "$RUNNER_TEMP/test.log" 2>&1 && echo "ended well" || echo "ended with $?"
+          scripts/test.sh --skip-build > "$RUNNER_TEMP/test.log" 2>&1 && echo "ended well" || echo "ended with $?"
           grep -E '✘|recorded an issue|Test run with|error|rash|signal|^EXIT' "$RUNNER_TEMP/test.log" | cut -c1-700 | head -60 || true
           echo "---- the last lines"; tail -25 "$RUNNER_TEMP/test.log" | cut -c1-300
 
