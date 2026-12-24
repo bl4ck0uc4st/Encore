@@ -6,7 +6,7 @@ on:
     branches: [player]
 
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.sha }}
   cancel-in-progress: false
 
 permissions:
