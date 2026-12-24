@@ -18,7 +18,7 @@ final class PreviewPlayer: ObservableObject {
 
     @Published private(set) var state = State.empty
     @Published private(set) var isPlaying = false
-    @Published private(set) var isWaiting = false
+    @Published private(set) var isWaiting = false { didSet { if isWaiting != oldValue { checkPatience() } } }
     @Published var isMuted = false { didSet { player.isMuted = isMuted } }
 
     let player = AVPlayer()
@@ -42,6 +42,9 @@ final class PreviewPlayer: ObservableObject {
     private var endings: [NSObjectProtocol] = []
     private var goal: (seconds: Double, isExact: Bool)?
     private var isSeeking = false
+    private var patience: Task<Void, Never>?
+    /// Waiting longer than this for one way is worse than trying the next.
+    private static let longest = 12.0
 
     init() {
         player.actionAtItemEnd = .pause
@@ -83,6 +86,21 @@ final class PreviewPlayer: ObservableObject {
         }
     }
 
+    /// Apple's player waits forever for a piece that never comes, without calling that a failure.
+    private func checkPatience(startingOver: Bool = false) {
+        if startingOver || !(state == .ready && (isSeeking || (isPlaying && isWaiting))) {
+            patience?.cancel()
+            patience = nil
+        }
+        guard patience == nil, state == .ready, isSeeking || (isPlaying && isWaiting) else { return }
+        patience = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.longest))
+            guard !Task.isCancelled, let self else { return }
+            self.patience = nil
+            self.brokeOff(self.player.currentItem)
+        }
+    }
+
     /// A preview can end in the middle, for example when YouTube stops handing out one of its files. Another
     /// way takes over at the same moment.
     private func brokeOff(_ item: AVPlayerItem?) {
@@ -107,6 +125,8 @@ final class PreviewPlayer: ObservableObject {
         stream = nil
         goal = nil
         isSeeking = false
+        isWaiting = false
+        checkPatience(startingOver: true)
     }
 
     private func opens(_ source: PreviewSource) async -> Bool {
@@ -122,8 +142,7 @@ final class PreviewPlayer: ObservableObject {
         let item = AVPlayerItem(asset: asset)
         item.preferredForwardBufferDuration = 8
         player.replaceCurrentItem(with: item)
-        // Waiting longer than this for one way is worse than trying the next.
-        for _ in 0..<120 {
+        for _ in 0..<Int(Self.longest * 10) {
             switch item.status {
             case .readyToPlay:
                 begin(with: item)
@@ -185,11 +204,13 @@ final class PreviewPlayer: ObservableObject {
         isPlaying = true
         onPlay?()
         player.play()
+        checkPatience()
     }
 
     func halt() {
         if isPlaying { isPlaying = false }
         player.pause()
+        checkPatience()
     }
 
     private func tick(_ seconds: Double) {
@@ -234,6 +255,7 @@ final class PreviewPlayer: ObservableObject {
         guard let next = goal else { return }
         goal = nil
         isSeeking = true
+        checkPatience()
         // The very last moment has no frame.
         let time = CMTime(seconds: min(next.seconds, max(0, duration - 0.04)), preferredTimescale: 90_000)
         let slack = next.isExact ? CMTime.zero : CMTime(value: 1, timescale: 4)
@@ -242,6 +264,7 @@ final class PreviewPlayer: ObservableObject {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.isSeeking = false
+                    self.checkPatience(startingOver: true)
                     self.follow()
                 }
             }

@@ -84,12 +84,12 @@ struct HelperProcessTests {
     /// The program gets the polite signal, so it can close its files.
     @Test func stopsPolitely() async throws {
         let ready = Collector<String>()
-        let start = ProcessInfo.processInfo.systemUptime
         let task = Task {
             try await HelperProcess().run(shell, ["-c", "trap 'echo closing; exit 5' INT; echo ready; while :; do sleep 0.05; done"], environment: environment,
                                           output: { ready.add($0) })
         }
         while ready.values.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        let start = ProcessInfo.processInfo.systemUptime
         task.cancel()
         let exit = try await task.value
         #expect(exit == HelperProcess.Exit(code: 5, signal: 0))

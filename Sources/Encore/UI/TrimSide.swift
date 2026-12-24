@@ -515,7 +515,10 @@ private struct SaveChoices: View {
 
     private var kinds: [(TrimDesk.Saving, String)] { media.hasPicture ? [(.video, "Video"), (.sound, "Sound"), (.gif, "GIF")] : [(.sound, "Sound")] }
     private var shapes: [(FrameShape, String, String)] {
-        [(.original, FrameShape.original.label, "rectangle"), (.tall, FrameShape.tall.label, "rectangle.portrait"), (.square, FrameShape.square.label, "square")]
+        let isUpright = (media.ratio ?? 1.6) < 0.7
+        // One that was filmed upright is ready for a phone as it is.
+        return [(.original, FrameShape.original.label, isUpright ? "rectangle.portrait" : "rectangle")]
+            + (isUpright ? [] : [(.tall, FrameShape.tall.label, "rectangle.portrait")]) + [(.square, FrameShape.square.label, "square")]
     }
     /// Several parts in one file are a song, not a ringtone.
     private var formats: [AudioFormat] { trim.isJoined ? AudioFormat.songFormats : AudioFormat.allCases }
