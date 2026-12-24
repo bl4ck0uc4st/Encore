@@ -153,6 +153,7 @@ private struct GeneralSettings: View {
             }
             SwiftUI.Section("Everywhere on your Mac") {
                 Toggle("Show Encore in the menu bar", isOn: $menuBar)
+                DesktopIconSetting()
                 VStack(alignment: .leading, spacing: 3) {
                     Toggle("Download the copied link with \(GlobalShortcut.label)", isOn: $shortcut)
                     Note("Copy a link in any app and press \(GlobalShortcut.label). Encore saves it with your usual quality and format.")
@@ -173,6 +174,28 @@ private struct GeneralSettings: View {
         .onChange(of: menuBar) { StatusItem.shared.update() }
         .onChange(of: shortcut) { if shortcut { GlobalShortcut.shared.turnOn() } else { GlobalShortcut.shared.turnOff() } }
     }
+}
+
+private struct DesktopIconSetting: View {
+    @ObservedObject private var icon = DesktopIcon.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Toggle("Keep an icon on the Desktop", isOn: icon.choice).disabled(icon.isWorking)
+            if let problem = icon.problem {
+                Text(problem).font(.app(12.5)).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Note("If you drag it to the Trash, only the icon goes. Encore stays in Applications until you uninstall it.")
+            }
+        }
+        .onAppear { icon.look() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in icon.look() }
+    }
+}
+
+extension DesktopIcon {
+    /// For a switch.
+    var choice: Binding<Bool> { Binding { self.isOn } set: { isWanted in Task { await self.set(isWanted) } } }
 }
 
 private struct UpdateSettings: View {

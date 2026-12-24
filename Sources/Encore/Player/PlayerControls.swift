@@ -18,7 +18,7 @@ struct PlayerControls: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 36)
+        .padding(.horizontal, ScenePlan.margin)
         .padding(.bottom, 16)
         .opacity(isOver ? 0.45 : 1)
         .animation(.easeOut(duration: 0.4), value: isOver)

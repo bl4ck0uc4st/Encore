@@ -199,9 +199,7 @@ final class Updater: ObservableObject {
     var obstacle: String? {
         let place = app.deletingLastPathComponent().path
         if app.pathExtension != "app" { return "This copy of Encore isn't an installed app." }
-        if app.path.contains("/AppTranslocation/") || (try? app.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == true {
-            return "Drag Encore to your Applications folder and open it there first."
-        }
+        if Places.isPassing(app) { return "Drag Encore to your Applications folder and open it there first." }
         guard FileManager.default.isWritableFile(atPath: place), FileManager.default.isWritableFile(atPath: app.path) else {
             return "This account isn't allowed to change \(FileManager.default.displayName(atPath: place)). Download the new version from GitHub instead."
         }

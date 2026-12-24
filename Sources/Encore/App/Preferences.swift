@@ -40,6 +40,8 @@ enum Pref {
     /// Set when downloads were stopped only for an update.
     static let carryOn = "carryOnAfterUpdate"
     static let downloadsAsList = "downloadsAsList"
+    /// Where Encore's icon lies on the Desktop, or nothing.
+    static let desktopIcon = "desktopIcon"
 
     static func registerDefaults(_ defaults: UserDefaults = .standard) {
         defaults.register(defaults: [

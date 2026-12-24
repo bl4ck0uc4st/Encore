@@ -53,6 +53,12 @@ enum Rehearsal {
                            cue.bars.prefix(12).map { String(format: "%.2f", $0) }.joined(separator: " ")))
                 await photograph("\(name)-\(moment)")
             }
+            window.toggleFullScreen(nil)
+            try? await Task.sleep(for: .seconds(3))
+            say("HEARD \(name) in full screen: \(window.styleMask.contains(.fullScreen))")
+            await photograph("\(name)-full")
+            window.toggleFullScreen(nil)
+            try? await Task.sleep(for: .seconds(3))
             // Away with the player: the song goes on, the film waits.
             let before = stage.position
             model.hidePlayer()

@@ -36,16 +36,7 @@ struct PlayerView: View {
                 Ending(stage: stage, leave: leave)
                     .frame(width: space.size.width, height: fillsWindow ? space.size.height : plan.horizon)
                 VStack(spacing: 0) {
-                    HStack {
-                        Button(action: leave) { Label("Encore", systemImage: "chevron.left") }
-                            .buttonStyle(SceneButton())
-                            .help("Back to Encore (Esc)")
-                        Spacer()
-                    }
-                    .padding(.leading, 92)
-                    .padding(.trailing, 24)
-                    .frame(height: 52)
-                    .background(WindowHandle())
+                    WindowHandle().frame(height: 52)
                     HStack(spacing: 0) {
                         Spacer(minLength: 0)
                         if showsList, stage.list.isPlaylist, !stage.isFilm {
@@ -54,6 +45,13 @@ struct PlayerView: View {
                     }
                     .frame(maxHeight: .infinity)
                     PlayerControls(stage: stage, isFilling: $isFilling, showsList: $showsList).frame(height: ScenePlan.controls)
+                }
+                .overlay(alignment: .topLeading) {
+                    Button(action: leave) { Label("Encore", systemImage: "chevron.left") }
+                        .buttonStyle(SceneButton())
+                        .help("Back to Encore (Esc)")
+                        .padding(.leading, ScenePlan.wayBack.minX)
+                        .padding(.top, ScenePlan.wayBack.minY)
                 }
                 .opacity(fillsWindow && isIdle ? 0 : 1)
             }
@@ -195,6 +193,11 @@ private struct MoonGlow: View {
     let isUp: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Slower and slower towards the outside. A straight way down to nothing would show where it ends.
+    private static func glow(_ tint: Color, _ strength: Double) -> Gradient {
+        Gradient(stops: [(1, 0.36), (0.42, 0.52), (0.20, 0.66), (0.08, 0.78), (0.02, 0.90), (0, 1)].map { .init(color: tint.opacity(strength * $0.0), location: $0.1) })
+    }
+
     var body: some View {
         TimelineView(.animation(minimumInterval: FrameRate.interval(calm: reduceMotion), paused: !isMoving)) { time in
             let cue = board.cue(at: time.date, calm: reduceMotion)
@@ -209,8 +212,7 @@ private struct MoonGlow: View {
                 let centre = CGPoint(x: plan.moon.midX, y: plan.moon.midY), radius = plan.moon.width / 2
                 let reach = radius * (2.35 + 0.30 * cue.low), strength = 0.50 + 0.30 * cue.low
                 context.fill(Path(ellipseIn: CGRect(x: centre.x - reach, y: centre.y - reach, width: 2 * reach, height: 2 * reach)),
-                             with: .radialGradient(Gradient(stops: [.init(color: tint.opacity(strength), location: 0.36), .init(color: tint.opacity(strength * 0.30), location: 0.60),
-                                                                    .init(color: tint.opacity(0), location: 1)]),
+                             with: .radialGradient(Self.glow(tint, strength),
                                                    center: centre, startRadius: 0, endRadius: reach))
                 for ring in 0..<8 {
                     let r = radius * (1.07 + 0.105 * CGFloat(ring)) * (1 + 0.020 * CGFloat(cue.low) * CGFloat(ring + 1) / 4)

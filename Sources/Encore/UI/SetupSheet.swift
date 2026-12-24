@@ -4,6 +4,7 @@ import SwiftUI
 struct SetupSheet: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var tools: HelperTools
+    @ObservedObject private var icon = DesktopIcon.shared
 
     private var size: String { Wording.bytes(HelperTools.expectedBytes) }
 
@@ -39,6 +40,20 @@ struct SetupSheet: View {
                 Text("They're free, and they do the downloading. Nothing else on your Mac changes, and no password is needed.")
                     .font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
             }
+
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Keep an icon on the Desktop").font(.app(14, .semibold)).accessibilityHidden(true)
+                    Text(icon.problem ?? "Encore is in Applications either way.")
+                        .font(.app(12.5)).foregroundStyle(icon.problem == nil ? Theme.quiet : Theme.warning).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Toggle("Keep an icon on the Desktop", isOn: icon.choice).toggleStyle(.switch).labelsHidden().tint(Theme.main).disabled(icon.isWorking)
+            }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Theme.sunken))
+            .padding(.top, 16)
 
             HStack(spacing: 10) {
                 if tools.phase == .installing {

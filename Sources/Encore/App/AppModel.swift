@@ -108,6 +108,12 @@ final class AppModel: ObservableObject {
                 installUpdate()
             }
         }
+        if test["ENCORE_TEST_ICON"] != nil {
+            Task {
+                await DesktopIcon.shared.set(true)
+                NSLog("The icon on the Desktop: \(DesktopIcon.shared.isOn), \(DesktopIcon.shared.problem ?? "no problem")")
+            }
+        }
         if test["ENCORE_TEST_TOOLS"] != nil {
             tools.install()
             Task { showSetup = false }
