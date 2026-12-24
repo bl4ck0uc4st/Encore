@@ -116,6 +116,22 @@ struct SceneTests {
         }
     }
 
+    /// The button back to the app has one place in a window and in full screen, in line with what's at the bottom.
+    @Test func nothingLiesUnderTheWayBack() {
+        #expect(ScenePlan.wayBack.minX == ScenePlan.margin && ScenePlan.wayBack.minY == ScenePlan.margin)
+        for width in stride(from: CGFloat(960), through: 3840, by: 60) {
+            for height in stride(from: CGFloat(660), through: 2160, by: 50) {
+                for ratio in [9.0 / 16, 1, 4.0 / 3, 16.0 / 9, 2, 2.39, 2.76] {
+                    let plan = ScenePlan(size: CGSize(width: width, height: height), ratio: ratio)
+                    // The film has a frame around it.
+                    #expect(!plan.screen.insetBy(dx: -13, dy: -13).intersects(ScenePlan.wayBack), "\(width) by \(height), \(ratio)")
+                    #expect(!plan.moon.insetBy(dx: -13, dy: -13).intersects(ScenePlan.wayBack))
+                    #expect(plan.screen.maxY < plan.horizon)
+                }
+            }
+        }
+    }
+
     @Test func skylineMirrorsTheMusic() {
         let plan = ScenePlan(size: CGSize(width: 1240, height: 820))
         let flat = plan.skyline([Double](repeating: 0, count: BandSplitter.bars), power: 0)

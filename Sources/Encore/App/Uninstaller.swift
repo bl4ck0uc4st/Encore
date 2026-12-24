@@ -19,11 +19,13 @@ enum Uninstaller {
         let app = Bundle.main.bundleURL
         let support = Places.support, tools = Places.tools, caches = Places.caches
         let files = history.flatMap(\.fileURLs)
+        await DesktopIcon.shared.look()
+        let detail = DesktopIcon.shared.isOn ? "Moves to the Trash, together with its icon on the Desktop" : "Moves to the Trash"
         return await Task.detached {
             let toolBytes = Places.size(of: tools)
             let saved = files.filter { FileManager.default.fileExists(atPath: $0.path) }
             return [
-                Part(kind: .app, title: "Encore", detail: "Moves to the Trash", bytes: Places.size(of: app)),
+                Part(kind: .app, title: "Encore", detail: detail, bytes: Places.size(of: app)),
                 Part(kind: .tools, title: "Download tools", detail: "yt-dlp, FFmpeg and Deno", bytes: toolBytes),
                 Part(kind: .library, title: "History, covers and unfinished downloads", detail: "Encore's own notes, not your files",
                      bytes: max(0, Places.size(of: support) - toolBytes) + Places.size(of: caches)),
@@ -60,6 +62,7 @@ enum Uninstaller {
         guard app.pathExtension == "app" else {
             throw Problem(.folder, details: "This copy of Encore isn't an installed app.")
         }
+        if DesktopIcon.shared.isOn { await DesktopIcon.shared.set(false) }
         do {
             try manager.trashItem(at: app, resultingItemURL: nil)
         } catch {

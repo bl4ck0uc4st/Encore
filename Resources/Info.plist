@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.0</string>
+	<string>1.1.1</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -52,7 +52,7 @@
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Encore saves files here because you chose this folder.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Encore saves files here because you chose this folder.</string>
+	<string>Encore puts its icon or your files here because you asked for that.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>Encore saves files here because you chose this disk.</string>
 	<key>NSLocalNetworkUsageDescription</key>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+- **The player in full screen.** The way back to Encore is at the left edge now, in line with the buttons at the bottom, for songs and films
+- **An icon on the Desktop, if you like.** Turn it on under Settings, General. Dragging it to the Trash only takes away the icon
+- **Softer light.** The glow around a cover fades out without an edge
+
+Needs macOS 14 or later, on Apple silicon or Intel. If you have 1.1, Encore gets this one by itself. If you're new, macOS asks before it opens Encore for the first time: open **System Settings → Privacy & Security** and click **Open Anyway**.
+
 ## 1.1.0
 
 - **A new look.** A home page, a sidebar, light and dark, and a new icon

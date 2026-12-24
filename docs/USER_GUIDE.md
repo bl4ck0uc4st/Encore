@@ -28,6 +28,8 @@ Encore needs three free programs: **yt-dlp** reads links and downloads, **FFmpeg
 
 You can close the window and paste a link while the tools are still coming. The download starts when they're there.
 
+If you like to start apps from the Desktop, turn on **Keep an icon on the Desktop** in the same window, or later under Settings, General. macOS asks once whether Encore may use the Desktop. When you drag that icon to the Trash, only the icon goes. Encore stays in Applications until you [uninstall](#uninstall) it.
+
 ## Home
 
 <img src="images/home.webp" width="820" alt="The home page with the valley, five things to do and what was saved last">
@@ -178,7 +180,7 @@ javascript:location.href='encore://add?url='+encodeURIComponent(location.href)
 
 | Page | What's there |
 | --- | --- |
-| **General** | Light or dark, updates, folders, menu bar icon, the shortcut, offers for copied links, messages, Apple Music |
+| **General** | Light or dark, updates, folders, icons in the menu bar and on the Desktop, the shortcut, offers for copied links, messages, Apple Music |
 | **Downloads** | Your usual quality and format, subtitle language, how many at once, a speed limit, your browser's sign-in |
 | **Tools** | Versions of the download tools, reinstalling, nightly builds |
 | **About** | Version, links and the uninstall button |
@@ -224,4 +226,4 @@ Encore says what happened and what to do next. The usual ones:
 
 <img src="images/uninstall.webp" width="430" alt="The uninstall window with everything it removes">
 
-Choose **Encore → Uninstall Encore…** in the menu bar, or use the button under Settings, About. Encore moves itself to the Trash and removes its tools, history and settings. Your videos and songs stay, unless you tick them. Then they go to the Trash too, where you can still get them back.
+Choose **Encore → Uninstall Encore…** in the menu bar, or use the button under Settings, About. Encore moves itself to the Trash and removes its icon on the Desktop, its tools, history and settings. Your videos and songs stay, unless you tick them. Then they go to the Trash too, where you can still get them back.

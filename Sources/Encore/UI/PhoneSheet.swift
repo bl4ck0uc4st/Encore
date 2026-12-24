@@ -146,7 +146,7 @@ private struct CodePage: View {
                 Toggle("Send from your phone", isOn: isOn).toggleStyle(.switch).labelsHidden().tint(Theme.main)
             }
             VStack(alignment: .leading, spacing: 11) {
-                Step(1, "Scan the code with your phone's camera and open the page.")
+                Step(1, "Put your phone on the same Wi-Fi as this Mac, scan the code with its camera and open the page.")
                 Step(2, "Keep that page on your Home Screen. You only scan once.")
                 Step(3, "Copy a link in any app, paste it there and tap Send.")
             }

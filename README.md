@@ -96,7 +96,7 @@ Encore follows your Mac, or the switch at the bottom of the sidebar. The valley 
     <td valign="top">
       <p>Find something on the couch, watch it arrive on your Mac.</p>
       <ol>
-        <li>Click <b>From your phone</b> in Encore and scan the code.</li>
+        <li>Click <b>From your phone</b> in Encore and scan the code, with both on the same Wi-Fi.</li>
         <li>Paste a link on your phone, or send it from the iPhone's Share menu.</li>
         <li>See on both how far it is.</li>
       </ol>
@@ -131,6 +131,8 @@ You need **macOS 14 Sonoma or later**, on Apple silicon or Intel.
 2. **Open Encore once.** macOS says it couldn't check the app, because Encore isn't registered with Apple's paid developer program. Click **Done**.
 3. **Allow it.** Open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to Encore. You only do this once.
 4. **Get the tools.** On the first start, Encore downloads three free programs it works with, about 130 MB. No password needed.
+
+Now you can eject the disk image and throw it away. Encore stays in Applications until you uninstall it. If you'd like an **icon on the Desktop** too, there's a switch in the first window and under **Settings → General**. Dragging that icon to the Trash only takes away the icon.
 
 <details>
 <summary><strong>Prefer to build it yourself?</strong> Then macOS doesn't ask.</summary>
@@ -206,7 +208,7 @@ Encore has no account, no analytics and no server of its own. It talks to YouTub
 
 **Update:** Encore does it by itself. Version 1.0 can't yet, so if you have that one, download the disk image once more and drag Encore onto Applications. Your settings and history stay. If you built it yourself, run `git pull && ./build.sh --install`.
 
-**Uninstall:** choose **Encore → Uninstall Encore…** in the menu bar. It lists what goes, with sizes: the app, its tools, history and settings. Your videos and songs stay unless you tick them.
+**Uninstall:** choose **Encore → Uninstall Encore…** in the menu bar. It lists what goes, with sizes: the app, its icon on the Desktop, its tools, history and settings. Your videos and songs stay unless you tick them.
 
 <img src="docs/images/uninstall.webp" width="430" alt="The uninstall window lists the app, tools, history and settings, with saved files left unticked">
 

@@ -27,6 +27,11 @@ enum Places {
         }
     }
 
+    /// True where an app can't stay: on a disk image, or in the place macOS starts a downloaded app from.
+    static func isPassing(_ app: URL) -> Bool {
+        app.path.contains("/AppTranslocation/") || (try? app.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == true
+    }
+
     private static let elsewhere = ".encore-partial"
 
     /// Where a download is put together. It sits on the same disk as the finished file, so the last

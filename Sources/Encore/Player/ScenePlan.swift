@@ -5,8 +5,14 @@ import Foundation
 struct ScenePlan: Equatable {
     /// The strip with the buttons at the bottom.
     static let controls: CGFloat = 112
-    /// The row at the top with the way back.
+    /// The strip at the top that the window is moved by.
     static let top: CGFloat = 58
+    /// How far the buttons stay away from the sides.
+    static let margin: CGFloat = 36
+    /// The button back to the app: as far from the top as from the side, and in line with everything at the bottom.
+    /// In a window it lies below the three window buttons, and in full screen the title bar that slides in doesn't
+    /// reach it. So it has the same place in both.
+    static let wayBack = CGRect(x: margin, y: margin, width: 94, height: 34)
     /// Width over height of the drawn meadow, and how far down it the hills and the people are.
     static let shape: CGFloat = 1600.0 / 560
     static let hills: CGFloat = 0.507
@@ -36,9 +42,14 @@ struct ScenePlan: Equatable {
         moon = CGRect(x: ((size.width - across) / 2).rounded(), y: max(Self.top + 6, (sky * 0.452 - across / 2).rounded()), width: across, height: across)
 
         let ratio = ratio.isFinite && ratio > 0 ? ratio : 16 / 9
-        let room = CGSize(width: size.width - 2 * max(56, size.width * 0.09), height: max(80, sky - Self.top - 34))
-        let wide = min(room.width, room.height * ratio).rounded(), tall = (wide / ratio).rounded()
-        screen = CGRect(x: ((size.width - wide) / 2).rounded(), y: (Self.top + 4 + (room.height - tall) / 2).rounded(), width: wide, height: tall)
+        func film(below top: CGFloat) -> CGRect {
+            let room = CGSize(width: size.width - 2 * max(56, size.width * 0.09), height: max(80, sky - top - 34))
+            let wide = min(room.width, room.height * ratio).rounded(), tall = (wide / ratio).rounded()
+            return CGRect(x: ((size.width - wide) / 2).rounded(), y: (top + 4 + (room.height - tall) / 2).rounded(), width: wide, height: tall)
+        }
+        screen = film(below: Self.top)
+        // In a small window, a wide film would run under the button.
+        if screen.insetBy(dx: -20, dy: -20).intersects(Self.wayBack) { screen = film(below: Self.wayBack.maxY + 18) }
     }
 
     /// The bars of the skyline from left to right. The deepest tones are in the middle, so the bars mirror each other.

@@ -15,6 +15,7 @@ mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 
 ID=io.github.bl4ck0uc4st.Encore
 APP=/Applications/Encore.app
+ICON="$HOME/Desktop/Encore"
 SUPPORT="$HOME/Library/Application Support/Encore"
 FILM=https://media.w3.org/2010/05/sintel/trailer.mp4
 OTHER_FILM=https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
@@ -47,11 +48,18 @@ sw_vers -productVersion; csrutil status
 swift build --package-path "$ROOT"
 PROGRAM="$(swift build --package-path "$ROOT" --show-bin-path)/Encore"
 
-# An update, from a folder that stands in for GitHub.
 make "$WORK/old" 1.0.9
 make "$WORK/new" 99.0
-rm -rf "$APP" "$SUPPORT"
+rm -rf "$APP" "$SUPPORT" "$ICON"
 ditto "$WORK/old/Encore.app" "$APP"
+
+# An icon on the Desktop. Started from here, Encore may use the Desktop without anyone being asked.
+ENCORE_TEST_ICON=1 "$APP/Contents/MacOS/Encore" > /dev/null 2>&1 &
+check "there's an icon on the Desktop" within 15 test -f "$ICON"
+sleep 2; photograph icon
+pkill -x Encore || true; within 10 is_gone || true
+
+# An update, from a folder that stands in for GitHub.
 mkdir "$WORK/github"
 ENCORE_PLAIN_DMG=1 "$ROOT/scripts/make_dmg.sh" "$WORK/new/Encore.app" "$WORK/github/Encore.dmg"
 (cd "$WORK/github" && shasum -a 256 Encore.dmg > Encore.dmg.sha256)
@@ -65,6 +73,9 @@ check "the new version is in place" within 60 is_updated
 check "Encore opened again as the new version" within 60 is_reopened
 check "its signature is intact" codesign --verify --strict "$APP"
 sleep 3; photograph updated; pkill -x Encore || true; within 10 is_gone || true
+open "$ICON"
+check "the icon opens the new version" within 15 pgrep -f "^$APP/Contents/MacOS/Encore"
+pkill -x Encore || true; within 10 is_gone || true
 
 # On the first start, the setup window is open. macOS would refuse to quit then.
 open -n "$APP"; sleep 4
@@ -117,9 +128,9 @@ pkill -x Encore || true; within 10 is_gone || true
 if [[ "$(uname -m)" == arm64 ]]; then
   FFMPEG="$(find "$SUPPORT/Tools" -name ffmpeg -type f | head -1)"
   BEAT='mod(t,0.5)'
-  SOUND="aevalsrc=0.7*exp(-$BEAT*14)*sin(2*PI*(50+60*exp(-$BEAT*40))*$BEAT)+0.2*sin(2*PI*110*t)+0.07*sin(2*PI*440*t)*(0.6+0.4*sin(3*t))+0.1*exp(-mod(t+0.25,0.5)*25)*(random(0)*2-1):d=20"
+  SOUND="aevalsrc=0.7*exp(-$BEAT*14)*sin(2*PI*(50+60*exp(-$BEAT*40))*$BEAT)+0.2*sin(2*PI*110*t)+0.07*sin(2*PI*440*t)*(0.6+0.4*sin(3*t))+0.1*exp(-mod(t+0.25,0.5)*25)*(random(0)*2-1):d=45"
   "$FFMPEG" -loglevel error -y -f lavfi -i "${SOUND//,/\\,}" -i "$ROOT/Demo/c02.jpg" -map 0:a -map 1:v -c:a aac -c:v copy -disposition:v attached_pic "$WORK/song.m4a"
-  "$FFMPEG" -loglevel error -y -loop 1 -framerate 30 -i "$ROOT/Demo/v1.jpg" -i "$WORK/song.m4a" -map 0:v -map 1:a -t 20 -vf "scale=1280:720,hue=h='20*sin(t)'" -c:v libx264 -pix_fmt yuv420p -c:a copy "$WORK/film.mp4"
+  "$FFMPEG" -loglevel error -y -loop 1 -framerate 30 -i "$ROOT/Demo/v1.jpg" -i "$WORK/song.m4a" -map 0:v -map 1:a -t 45 -vf "scale=1280:720,hue=h='20*sin(t)'" -c:v libx264 -pix_fmt yuv420p -c:a copy "$WORK/film.mp4"
   "$PROGRAM" --rehearse "$WORK/song.m4a" "$WORK/film.mp4" "$OUT" | while read -r word name rest; do
     echo "$word $name $rest"
     if [[ "$word" == SHOT ]]; then screencapture -x -o -l"$rest" "$OUT/$name.png" || true; touch "$OUT/$name.done"; fi
@@ -129,6 +140,7 @@ if [[ "$(uname -m)" == arm64 ]]; then
   check "a song plays" heard "HEARD song 4 scene=show playing=true"
   check "it plays on while the player is put away" heard "HEARD song hidden playing=true"
   check "it asks for an encore, and plays one" heard "HEARD song encore: scene=show playing=true"
+  check "it fills the screen" heard "HEARD song in full screen: true"
   check "a film plays" heard "HEARD film 4 scene=show playing=true"
   check "it waits while the player is put away" heard "HEARD film hidden playing=false"
 else
@@ -136,8 +148,9 @@ else
 fi
 
 # And away with it.
-open -n --env ENCORE_TEST_UNINSTALL=1 "$APP"; sleep 3; photograph uninstall
-is_removed() { is_gone && [[ ! -e "$APP" && ! -e "$SUPPORT" ]]; }
+ENCORE_TEST_UNINSTALL=1 "$APP/Contents/MacOS/Encore" > /dev/null 2>&1 &
+sleep 4; photograph uninstall
+is_removed() { is_gone && [[ ! -e "$APP" && ! -e "$SUPPORT" && ! -e "$ICON" ]]; }
 check "uninstalling leaves nothing behind" within 30 is_removed
 sleep 3
 has_no_settings() { ! defaults read "$ID" > /dev/null 2>&1; }
