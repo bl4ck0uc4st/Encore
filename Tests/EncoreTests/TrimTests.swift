@@ -254,6 +254,10 @@ struct TrimReadingTests {
         #expect(found.count == 2)
         #expect(found[0].start < 361 && found[0].end > 361 && found[0].length <= 60)
         #expect(found[1].start < 181 && found[1].end > 181)
+        // One hill in a video of 45 seconds. A highlight is longer than its top, so there's room for only one.
+        let short = (0..<100).map { HeatSpot(start: Double($0) * 0.45, end: Double($0 + 1) * 0.45, value: max(0.15, 1 - abs(Double($0) - 40) / 12, 1 - Double($0) / 6)) }
+        #expect(Highlights.find(in: short).count == 1)
+        #expect(Highlights.find(in: short).first.map { $0.start < 18 && $0.end > 18 && $0.length >= 8 } == true)
         #expect(Highlights.find(in: []).isEmpty)
         #expect(Highlights.find(in: (0..<100).map { HeatSpot(start: Double($0), end: Double($0 + 1), value: 0.5) }).isEmpty)
         // Falling all the way means nobody goes back.
@@ -425,6 +429,18 @@ struct TrimDeskTests {
             return
         }
         #expect(options.format == .mp3 && options.clip == ClipRange(start: 60, end: 80))
+    }
+
+    @Test func goesCloserToATinyPart() {
+        let desk = TrimDesk()
+        desk.open(media(3 * 3600))
+        desk.player.pretend(at: 3723)
+        desk.startHere()
+        #expect(desk.span.isWhole)
+        desk.player.pretend(at: 3760)
+        desk.endHere()
+        #expect(desk.plan.ranges == [ClipRange(start: 3723, end: 3760)])
+        #expect(desk.span.start < 3723 && desk.span.end > 3760 && desk.span.length < 200, "\(desk.span)")
     }
 
     /// Nothing gets shorter behind anyone's back.

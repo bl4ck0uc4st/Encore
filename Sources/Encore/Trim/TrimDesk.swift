@@ -95,11 +95,19 @@ final class TrimDesk: ObservableObject {
     func startHere() {
         let now = now
         change { $0.setStart(now, of: $0.activeID, carrying: true) }
+        showIfTiny()
     }
 
     func endHere() {
         let now = now
         change { $0.setEnd(now, of: $0.activeID, carrying: true) }
+        showIfTiny()
+    }
+
+    /// Half a minute out of three hours is a hair on the timeline, so that goes closer by itself.
+    private func showIfTiny() {
+        guard plan.active.length < span.length * 0.03 else { return }
+        withAnimation(.snappy(duration: 0.3)) { span.reveal(plan.active.range) }
     }
 
     /// Splits the part that's playing, or adds one where there's room.

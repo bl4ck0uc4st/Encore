@@ -25,11 +25,11 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 
 Encore belongs into your Applications folder. If you open it straight from the disk image, it offers to move there with one click, and ejects the disk when it's done.
 
-<img src="images/move.webp" width="430" alt="A window that asks whether to move Encore to Applications">
+<p><img src="images/move.webp" width="430" alt="A window that asks whether to move Encore to Applications"></p>
 
 Encore needs three free programs: **yt-dlp** reads links and downloads, **FFmpeg** joins picture and sound, and **Deno** runs the checks YouTube asks for. Encore gets them from their makers on GitHub, compares each one with its published fingerprint, and keeps them in its own folder. That's about 130 MB, once. Nothing else on your Mac changes and you don't need a password.
 
-<img src="images/setup.webp" width="430" alt="The setup window with a line for each of the three tools">
+<p><img src="images/setup.webp" width="430" alt="The setup window with a line for each of the three tools"></p>
 
 You can close the window and paste a link while the tools are still coming. The download starts when they're there.
 
@@ -37,7 +37,7 @@ If you like to start apps from the Desktop, turn on **Keep an icon on the Deskto
 
 ## Home
 
-<img src="images/home.webp" width="820" alt="The home page with the valley, five things to do and what was saved last">
+<p><img src="images/home.webp" width="820" alt="The home page with the valley, five things to do and what was saved last"></p>
 
 Encore opens here. The big buttons take the link you copied or put the cursor in the search field, the five cards lead to what you want to do, and **Recent** shows what's on its way and what you saved last. Click a picture to play it.
 
@@ -58,7 +58,7 @@ Nothing downloads until you press the button.
 
 Type a few words in the same field and press <kbd>Return</kbd>. **Video** looks on YouTube and **Audio** on YouTube Music.
 
-<img src="images/search.webp" width="820" alt="Search results for night skies, with pictures, lengths and view counts">
+<p><img src="images/search.webp" width="820" alt="Search results for night skies, with pictures, lengths and view counts"></p>
 
 - Click a result, or pick it with the arrow keys and press <kbd>Return</kbd>, to see every quality and format.
 - Press the round button, or <kbd>⌘</kbd> <kbd>Return</kbd>, to download it right away with your usual quality.
@@ -66,7 +66,7 @@ Type a few words in the same field and press <kbd>Return</kbd>. **Video** looks 
 
 ## Video
 
-<img src="images/video.webp" width="820" alt="The Video screen with a list of qualities and file sizes">
+<p><img src="images/video.webp" width="820" alt="The Video screen with a list of qualities and file sizes"></p>
 
 Each row is one size, and the number on the right is how big the file will be, sound included. **Best for Mac** marks the largest one that plays everywhere on your Mac.
 
@@ -87,7 +87,7 @@ Only need a part, or a GIF of it? Click **Trim** below the title, and the video 
 
 ## Audio
 
-<img src="images/audio.webp" width="820" alt="The Audio screen with eight formats">
+<p><img src="images/audio.webp" width="820" alt="The Audio screen with eight formats"></p>
 
 **M4A** is the sound as YouTube stores it. It isn't converted, so it's quick and as good as it gets. The others are there for players and apps that need them. YouTube's sound is already compressed, so FLAC or WAV make a bigger file, not a better one.
 
@@ -99,7 +99,7 @@ Only need a part, or a GIF of it? Click **Trim** below the title, and the video 
 
 ## Trim
 
-<img src="images/trim.webp" width="820" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved">
+<p><img src="images/trim.webp" width="820" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved"></p>
 
 Paste a link here, or click **Trim** next to a video you've opened. The whole video lies on a timeline, and only what you pick from it is downloaded. What you see and hear before that is a preview.
 
@@ -135,7 +135,7 @@ A link to a video inside a playlist opens the video. **Get the whole playlist** 
 
 ## Spotify
 
-<img src="images/spotify.webp" width="820" alt="A Spotify playlist with a match for every song">
+<p><img src="images/spotify.webp" width="820" alt="A Spotify playlist with a match for every song"></p>
 
 Paste a link to a song, album, playlist or artist. You can also select songs in the Spotify app, copy them and paste them into Encore. That's the way to go for more than 100 songs, because Spotify's public pages stop there.
 
@@ -154,7 +154,7 @@ Live versions, covers, karaoke and sped-up versions are only picked when the son
 
 ## Downloads
 
-<img src="images/downloads.webp" width="820" alt="Five downloads in progress, and what was saved below them">
+<p><img src="images/downloads.webp" width="820" alt="Five downloads in progress, and what was saved below them"></p>
 
 What's on its way is at the top, with its speed and the time left. What you saved is below, by day, as pictures or as a list. **Active** and **Finished** show only one of the two, and **Find** looks through everything you saved.
 
@@ -168,7 +168,7 @@ The Dock icon and the menu bar show how far everything is, and macOS tells you w
 
 ## The player
 
-<img src="images/player.webp" width="820" alt="A song's cover as the moon over a meadow, with a skyline that moves with the music">
+<p><img src="images/player.webp" width="820" alt="A song's cover as the moon over a meadow, with a skyline that moves with the music"></p>
 
 Click the picture of anything you saved and the player opens.
 
@@ -177,7 +177,7 @@ Click the picture of anything you saved and the player opens.
 - **Films** run on a big screen in the meadow. The button with the two arrows makes them as large as the window.
 - After the last one, the player asks **Encore?** One click plays it again.
 
-<img src="images/film.webp" width="820" alt="A film on a screen in the meadow">
+<p><img src="images/film.webp" width="820" alt="A film on a screen in the meadow"></p>
 
 **Encore** at the top left, or <kbd>Esc</kbd>, brings you back to the app. Music plays on, and a small card in the sidebar shows what's playing. Films wait for you.
 
@@ -187,7 +187,7 @@ MKV and WebM files open in your usual player instead, because macOS can't play t
 
 ## Send links from your phone
 
-<img src="images/phone.webp" width="560" alt="A code to scan, with three steps beside it">
+<p><img src="images/phone.webp" width="560" alt="A code to scan, with three steps beside it"></p>
 
 1. In Encore, click **From your phone** in the sidebar and turn it on.
 2. Scan the code with your phone's camera and open the page.
@@ -220,7 +220,7 @@ If the page doesn't open, click **It doesn't open on my phone**. Usually it's a 
 
 ## Updates
 
-<img src="images/update.webp" width="430" alt="A window that says a new version is ready, with what's new in it">
+<p><img src="images/update.webp" width="430" alt="A window that says a new version is ready, with what's new in it"></p>
 
 Encore looks for a new version when it starts and every few hours. When there is one, the words at the top right change to **Update ready**. It's fetched in the background and compared with its published fingerprint, and goes in when you quit. Click those words to see what's new, or to put it in right away with **Install and reopen**. Downloads carry on afterwards, and your settings and history stay as they are.
 
@@ -256,6 +256,6 @@ Encore says what happened and what to do next. The usual ones:
 
 ## Uninstall
 
-<img src="images/uninstall.webp" width="430" alt="The uninstall window with everything it removes">
+<p><img src="images/uninstall.webp" width="430" alt="The uninstall window with everything it removes"></p>
 
 Choose **Encore → Uninstall Encore…** in the menu bar, or use the button under Settings, About. Encore moves itself to the Trash and removes its icon on the Desktop, its tools, history and settings. Your videos and songs stay, unless you tick them. Then they go to the Trash too, where you can still get them back.

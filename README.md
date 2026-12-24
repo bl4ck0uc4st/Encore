@@ -59,7 +59,7 @@
 
 ### Only the part you want
 
-<img src="docs/images/trim.webp" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved">
+<p><img src="docs/images/trim.webp" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved"></p>
 
 Paste a link, and **Trim** lays the whole video out on a timeline with its pictures, its chapters and the moments people replay most. Drag the two ends, or let it play and press <kbd>I</kbd> where your part starts and <kbd>O</kbd> where it ends. Encore downloads that part and leaves the rest where it is, so a minute out of a three-hour stream is a small download.
 
@@ -80,7 +80,7 @@ Paste a link, and **Trim** lays the whole video out on a timeline with its pictu
 
 ### Press play, and the moon comes up
 
-<img src="docs/images/player.webp" alt="The player: a song's cover as the moon over a meadow, and a skyline that moves with the music">
+<p><img src="docs/images/player.webp" alt="The player: a song's cover as the moon over a meadow, and a skyline that moves with the music"></p>
 
 Play anything you saved without leaving Encore. The cover rises over a meadow, and a skyline behind the hills moves with what you're hearing. Playlists play through, with shuffle and repeat. Films run on a big screen outdoors, and their light falls on the grass.
 
@@ -93,7 +93,7 @@ Play anything you saved without leaving Encore. The cover rises over a meadow, a
 
 ### Light by day, dark by night
 
-<img src="docs/images/home-dark.webp" alt="Encore's home page in the dark, with the same valley at night">
+<p><img src="docs/images/home-dark.webp" alt="Encore's home page in the dark, with the same valley at night"></p>
 
 Encore follows your Mac, or the switch at the bottom of the sidebar. The valley on the home page changes with it.
 
@@ -130,7 +130,7 @@ Encore follows your Mac, or the switch at the bottom of the sidebar. The valley 
 
 ### Search without a browser
 
-<img src="docs/images/search.webp" alt="Results for night skies, with pictures, lengths and a download button on every row">
+<p><img src="docs/images/search.webp" alt="Results for night skies, with pictures, lengths and a download button on every row"></p>
 
 Type a few words instead of a link. **Video** looks on YouTube and **Audio** on YouTube Music. Open a result to see every quality, or press its arrow and it downloads with your usual one.
 
@@ -234,7 +234,7 @@ Encore has no account, no analytics and no server of its own. It talks to YouTub
 
 **Uninstall:** choose **Encore → Uninstall Encore…** in the menu bar. It lists what goes, with sizes: the app, its icon on the Desktop, its tools, history and settings. Your videos and songs stay unless you tick them.
 
-<img src="docs/images/uninstall.webp" width="430" alt="The uninstall window lists the app, tools, history and settings, with saved files left unticked">
+<p><img src="docs/images/uninstall.webp" width="430" alt="The uninstall window lists the app, tools, history and settings, with saved files left unticked"></p>
 
 ## When something goes wrong
 

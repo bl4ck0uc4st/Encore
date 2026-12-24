@@ -22,7 +22,8 @@ enum Highlights {
         for peak in rest.sorted(by: { heat[$0].value > heat[$1].value }) {
             let top = heat[peak].value
             guard found.count < count, top > usual * 1.15 else { break }
-            guard !taken.contains(peak) else { continue }
+            // The side of a hill isn't a second hill.
+            guard !taken.contains(peak), peak == 0 || heat[peak - 1].value <= top, peak + 1 == heat.count || heat[peak + 1].value <= top else { continue }
             // Grows to the better side for as long as it stays nearly as good.
             var low = peak, high = peak
             while heat[high].end - heat[low].start < longest {
@@ -31,14 +32,15 @@ enum Highlights {
                 guard max(left, right) >= top * 0.8 else { break }
                 if left >= right { low -= 1 } else { high += 1 }
             }
-            // Two highlights next to each other would be the same one.
-            for spot in (low - 2)...(high + 2) { taken.insert(spot) }
             var range = ClipRange(start: heat[low].start, end: heat[high].end)
             let missing = shortest - range.length
             if missing > 0 {
                 range.start = max(0, range.start - missing / 2)
                 range.end = min(last.end, range.start + shortest)
             }
+            // Two highlights next to each other would be the same one. In a short video, that happens easily.
+            for spot in (low - 2)...(high + 2) { taken.insert(spot) }
+            guard !found.contains(where: { range.start < $0.end && range.end > $0.start }) else { continue }
             found.append(range)
         }
         return found
