@@ -1,0 +1,131 @@
+name: Development look
+
+# Only for development, removed before a release. It compiles a side branch, tests it and photographs every screen.
+on:
+  push:
+    branches: [player]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  check:
+    name: Compile and test
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR=$newest/Contents/Developer swift --version
+      - name: Compile
+        id: compile
+        run: swift build --build-tests 2>&1 | tee "$RUNNER_TEMP/compile.log" | grep -vE '^\[[0-9]+/[0-9]+\]'
+      - name: Test
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: swift test --skip-build --disable-xctest 2>&1 | tail -80
+      - name: Build the app and the disk image
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          ./build.sh --dmg
+          scripts/check_app.sh build/Encore.app --launch
+          scripts/check_dmg.sh build/Encore.dmg --designed
+
+  tryout:
+    name: Try everything
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Ways to make an icon
+        run: |
+          mkdir -p "$RUNNER_TEMP/after"; curl -sL -O https://github.com/bl4ck0uc4st/Encore/releases/latest/download/Encore.dmg
+          mkdir image; hdiutil attach Encore.dmg -nobrowse -readonly -mountpoint image > /dev/null; ditto image/Encore.app /Applications/Encore.app; hdiutil detach image > /dev/null
+          cat > icon.swift <<'CODE'
+          import AppKit
+          let app = URL(filePath: "/Applications/Encore.app"), desk = URL.desktopDirectory
+          let data = try app.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil)
+          try URL.writeBookmarkData(data, to: desk.appending(path: "Plain alias"))
+          try URL.writeBookmarkData(data, to: desk.appending(path: "Alias with icon"))
+          print("icon set:", NSWorkspace.shared.setIcon(NSWorkspace.shared.icon(forFile: app.path), forFile: desk.appending(path: "Alias with icon").path))
+          try FileManager.default.createSymbolicLink(at: desk.appending(path: "Link"), withDestinationURL: app)
+          CODE
+          swift icon.swift; ls -la@ "$HOME/Desktop" | head -20
+          open "$HOME/Desktop"; sleep 6; screencapture -x "$RUNNER_TEMP/after/icons.png"
+          osascript -e 'tell application "Finder" to close every window' || true; sleep 2; screencapture -x "$RUNNER_TEMP/after/icons-desktop.png"
+          rm -f "$HOME/Desktop/Plain alias" "$HOME/Desktop/Alias with icon" "$HOME/Desktop/Link"
+      - name: Try everything
+        run: scripts/tryout.sh "$RUNNER_TEMP/after"
+      - name: Keep the pictures on a side branch
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/after"
+          git init -q -b "screens-real"
+          git config user.name "Vraj Patel"
+          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
+          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
+
+  tools-only:
+    name: Command Line Tools only
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+    steps:
+      - uses: actions/checkout@v7
+      - name: Put Xcode out of reach
+        run: |
+          sudo xcode-select --switch "$DEVELOPER_DIR"
+          for app in /Applications/Xcode*.app; do sudo mv "$app" "$app.away"; done
+          swift --version
+      - name: Build the app
+        run: ./build.sh
+      - name: Check the app
+        run: scripts/check_app.sh build/Encore.app --launch
+
+  ask:
+    name: Ask for ${{ matrix.which }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [pictures, newer]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WHICH: ${{ matrix.which }}
+    steps:
+      - name: Ask until there's a machine
+        run: |
+          for try in $(seq 1 10); do
+            gh workflow run tryout.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f which="$WHICH"
+            sleep 30
+            id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tryout.yml --limit 10 --json databaseId,displayTitle --jq "[.[] | select(.displayTitle | endswith(\", $WHICH\"))][0].databaseId")"
+            echo "try $try is run $id"
+            while [[ "$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" != completed ]]; do sleep 30; done
+            result="$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json conclusion,jobs --jq '.conclusion + " " + ([.jobs[].steps | length] | add | tostring)')"
+            echo "$result"
+            # A run without steps never had a machine.
+            [[ "${result##* }" -gt 0 ]] && break
+            sleep 60
+          done
