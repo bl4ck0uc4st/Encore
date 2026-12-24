@@ -427,6 +427,23 @@ struct TrimDeskTests {
         #expect(options.format == .mp3 && options.clip == ClipRange(start: 60, end: 80))
     }
 
+    /// Nothing gets shorter behind anyone's back.
+    @Test func saysWhenAPartIsTooLong() {
+        let desk = TrimDesk()
+        desk.open(media())
+        desk.change { $0.choose(ClipRange(start: 60, end: 95)) }
+        #expect(!desk.isTooLong(.m4a))
+        desk.saving = .gif
+        #expect(desk.isTooLong(.m4a))
+        desk.saving = .sound
+        #expect(!desk.isTooLong(.ringtone) && !desk.isTooLong(.mp3))
+        desk.change { $0.add(ClipRange(start: 100, end: 150)) }
+        #expect(desk.isTooLong(.ringtone) && !desk.isTooLong(.mp3))
+        // In one file with others, it's a song.
+        desk.join(true)
+        #expect(desk.soundFormat("ringtone") == .m4a && desk.soundFormat("mp3") == .mp3 && desk.soundFormat("") == .m4a)
+    }
+
     @Test func savesEveryChapterInAFolder() throws {
         let desk = TrimDesk()
         desk.open(media(chapters: 6))

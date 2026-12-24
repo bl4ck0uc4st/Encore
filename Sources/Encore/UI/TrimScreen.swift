@@ -168,7 +168,7 @@ struct TrimPage: View {
     @EnvironmentObject private var trim: TrimDesk
     @AppStorage(Pref.audioFormat) private var formatName = AudioFormat.m4a.rawValue
 
-    private var format: AudioFormat { AudioFormat(rawValue: formatName) ?? .m4a }
+    private var format: AudioFormat { trim.soundFormat(formatName) }
 
     var body: some View {
         TrimLayout(ratio: TrimPreview.ratio(of: media)) {
@@ -186,18 +186,12 @@ struct TrimPage: View {
                 FolderButton(isMusic: trim.saving == .sound)
             } action: {
                 Button { model.download(trim.requests()) } label: { Label(buttonTitle, systemImage: "arrow.down.to.line") }
-                    .buttonStyle(MainButton()).keyboardShortcut(.defaultAction).disabled(isTooLong)
+                    .buttonStyle(MainButton()).keyboardShortcut(.defaultAction).disabled(trim.isTooLong(format))
             }
         }
         .background { KeyListener(hear: press) }
         .task(id: media.id) { trim.open(media, at: desk.takeMoment()) }
         .onDisappear { trim.player.halt() }
-    }
-
-    /// GIFs get huge, so they end at half a minute.
-    private var isTooLong: Bool {
-        guard trim.saving == .gif else { return false }
-        return trim.isJoined ? trim.plan.total > 30.5 : trim.plan.parts.contains { $0.length > 30.5 }
     }
 
     private var summary: String {

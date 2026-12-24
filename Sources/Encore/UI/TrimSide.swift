@@ -502,8 +502,8 @@ private struct SaveChoices: View {
                 }
                 note(videoNote)
             case .sound:
-                ChoiceMenu(options: formats.map { ($0.rawValue, $0.label) }, selection: $formatName, label: "Format")
-                note((AudioFormat(rawValue: formatName) ?? .m4a).note)
+                ChoiceMenu(options: formats.map { ($0.rawValue, $0.label) }, selection: Binding(get: { format.rawValue }, set: { formatName = $0 }), label: "Format")
+                note(isTooLong ? "A ringtone can be 40 seconds long at most. Make the part shorter." : format.note, isWarning: isTooLong)
             case .gif:
                 note(isTooLong ? "A GIF can be 30 seconds long at most. Make the part shorter." : "Loops without sound, up to 30 seconds long.", isWarning: isTooLong)
             }
@@ -520,9 +520,9 @@ private struct SaveChoices: View {
         return [(.original, FrameShape.original.label, isUpright ? "rectangle.portrait" : "rectangle")]
             + (isUpright ? [] : [(.tall, FrameShape.tall.label, "rectangle.portrait")]) + [(.square, FrameShape.square.label, "square")]
     }
-    /// Several parts in one file are a song, not a ringtone.
+    private var format: AudioFormat { trim.soundFormat(formatName) }
     private var formats: [AudioFormat] { trim.isJoined ? AudioFormat.songFormats : AudioFormat.allCases }
-    private var isTooLong: Bool { trim.isJoined ? trim.plan.total > 30.5 : trim.plan.parts.contains { $0.length > 30.5 } }
+    private var isTooLong: Bool { trim.isTooLong(format) }
 
     private var videoNote: String {
         switch trim.shape {

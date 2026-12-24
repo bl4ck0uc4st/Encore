@@ -164,6 +164,26 @@ final class TrimDesk: ObservableObject {
 
     // MARK: Saving
 
+    /// Several parts in one file are a song, not a ringtone.
+    func soundFormat(_ name: String) -> AudioFormat {
+        let format = AudioFormat(rawValue: name) ?? .m4a
+        return isJoined && format == .ringtone ? .m4a : format
+    }
+
+    /// GIFs get huge, and an iPhone doesn't take a longer ringtone.
+    func longest(_ format: AudioFormat) -> Double? {
+        switch saving {
+        case .gif: return 30
+        case .sound: return format == .ringtone ? AudioFormat.ringtoneLimit : nil
+        case .video: return nil
+        }
+    }
+
+    func isTooLong(_ format: AudioFormat) -> Bool {
+        guard let longest = longest(format) else { return false }
+        return isJoined ? plan.total > longest + 0.5 : plan.parts.contains { $0.length > longest + 0.5 }
+    }
+
     /// What will be downloaded, one request per file.
     func requests() -> [DownloadRequest] {
         guard let media else { return [] }
@@ -173,12 +193,11 @@ final class TrimDesk: ObservableObject {
         func work(_ clip: ClipRange?, _ parts: [ClipRange]?) -> DownloadRequest.Work {
             if isSound {
                 var options = AudioOptions()
-                options.format = AudioFormat(rawValue: defaults.string(forKey: Pref.audioFormat) ?? "") ?? .m4a
+                options.format = soundFormat(defaults.string(forKey: Pref.audioFormat) ?? "")
                 options.bitrate = defaults.integer(forKey: Pref.bitrate)
                 options.extras = defaults.bool(forKey: Pref.extras)
                 options.clip = clip
                 options.parts = parts
-                if parts != nil, options.format == .ringtone { options.format = .m4a }
                 return .audio(options)
             }
             var options = VideoOptions()
