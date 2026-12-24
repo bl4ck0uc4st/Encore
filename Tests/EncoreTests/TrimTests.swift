@@ -255,7 +255,10 @@ struct TrimReadingTests {
         #expect(found[0].start < 361 && found[0].end > 361 && found[0].length <= 60)
         #expect(found[1].start < 181 && found[1].end > 181)
         // One hill in a video of 45 seconds. A highlight is longer than its top, so there's room for only one.
-        let short = (0..<100).map { HeatSpot(start: Double($0) * 0.45, end: Double($0 + 1) * 0.45, value: max(0.15, 1 - abs(Double($0) - 40) / 12, 1 - Double($0) / 6)) }
+        let short = (0..<100).map { index -> HeatSpot in
+            let place = Double(index), start: Double = 1 - place / 6, hill: Double = 1 - abs(place - 40) / 12
+            return HeatSpot(start: place * 0.45, end: (place + 1) * 0.45, value: max(0.15, start, hill))
+        }
         #expect(Highlights.find(in: short).count == 1)
         #expect(Highlights.find(in: short).first.map { $0.start < 18 && $0.end > 18 && $0.length >= 8 } == true)
         #expect(Highlights.find(in: []).isEmpty)
