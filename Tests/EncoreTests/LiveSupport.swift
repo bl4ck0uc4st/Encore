@@ -216,6 +216,10 @@ enum Films {
         try await kit.run(["-i", path("film.mp4"), "-t", "12", "-map", "0:v", "-map", "0:v", "-map", "0:a", "-c:v:0", "copy"] + small
             + ["-c:a", "copy", "-map_chapters", "-1", "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod", "-hls_segment_filename", path("hls/%v-%03d.ts"),
                "-master_pl_name", "master.m3u8", "-var_stream_map", "v:0,agroup:sound v:1,agroup:sound a:0,agroup:sound,default:yes", path("hls/%v.m3u8")])
+        // Picture and sound apart, each with an index at the start, and all pictures on one sheet. That's how YouTube does it.
+        try await kit.run(["-i", path("film.mp4"), "-map", "0:v", "-c", "copy", "-map_chapters", "-1", "-movflags", "+dash+frag_keyframe+empty_moov+default_base_moof+global_sidx", "-f", "mp4", path("picture.mp4")])
+        try await kit.run(["-i", path("film.mp4"), "-map", "0:a", "-c", "copy", "-map_chapters", "-1", "-frag_duration", "4000000", "-movflags", "+dash+empty_moov+default_base_moof+global_sidx", "-f", "mp4", path("voice.m4a")])
+        try await kit.run(["-i", path("film.mp4"), "-vf", "fps=1.25,scale=160:90,tile=5x5", "-frames:v", "1", path("sheet.jpg")])
         try "WEBVTT\n\n00:00.000 --> 00:04.000\nGood evening\n\n00:09.000 --> 00:12.000\nOne more song\n".write(toFile: path("words.vtt"), atomically: true, encoding: .utf8)
         try "This is not a picture".write(toFile: path("broken.jpg"), atomically: true, encoding: .utf8)
     }
@@ -243,7 +247,7 @@ enum Films {
     /// Saves an answer in the shape YouTube videos have, with addresses on the local website. The engine then
     /// treats the page like a video that was just read, without asking YouTube anything.
     @discardableResult
-    static func pretend(_ page: URL, on site: Live.Site, rate: Int = 0, refuse: Int? = nil, words: Int? = nil, parts: Bool = true) throws -> MediaInfo {
+    static func pretend(_ page: URL, on site: Live.Site, rate: Int = 0, refuse: Int? = nil, words: Int? = nil, parts: Bool = true, isApart: Bool = false, lasting: Double = length) throws -> MediaInfo {
         func size(_ file: String) -> Int { Int(Places.size(of: site.root.appending(path: file))) }
         func stream(_ id: String, _ file: String, _ ext: String, _ facts: [String: Any]) -> [String: Any] {
             var address = site.page(file).absoluteString + "?id=\(id)"
@@ -256,13 +260,15 @@ enum Films {
             return item.merging(facts) { $1 }
         }
         var answer: [String: Any] = [
-            "id": "aaaaaaaaaaa", "title": oddTitle, "channel": "Mara Quill", "uploader": "Mara Quill", "duration": length, "extractor": "youtube", "extractor_key": "Youtube",
+            "id": "aaaaaaaaaaa", "title": oddTitle, "channel": "Mara Quill", "uploader": "Mara Quill", "duration": lasting, "extractor": "youtube", "extractor_key": "Youtube",
             "webpage_url": page.absoluteString, "thumbnail": site.page("cover.jpg").absoluteString, "_type": "video",
             "chapters": chapters.map { ["title": $0.title, "start_time": $0.start, "end_time": $0.end] as [String: Any] },
             "formats": [
-                stream("140", "sound.m4a", "m4a", ["vcodec": "none", "acodec": "mp4a.40.2", "abr": 160, "tbr": 160]),
+                stream("140", isApart ? "voice.m4a" : "sound.m4a", "m4a", ["vcodec": "none", "acodec": "mp4a.40.2", "abr": 160, "tbr": 160]),
                 stream("251", "sound.webm", "webm", ["vcodec": "none", "acodec": "opus", "abr": 128, "tbr": 128]),
-                stream("137", "film.mp4", "mp4", ["vcodec": "avc1.640028", "acodec": "none", "width": 1920, "height": 1080, "fps": 30, "tbr": 16000, "format_note": "1080p"]),
+                stream("137", isApart ? "picture.mp4" : "film.mp4", "mp4", ["vcodec": "avc1.640028", "acodec": "none", "width": 1920, "height": 1080, "fps": 30, "tbr": 16000, "format_note": "1080p"]),
+                ["format_id": "sb0", "format_note": "storyboard", "ext": "mhtml", "protocol": "mhtml", "vcodec": "none", "acodec": "none", "url": site.page("sheet.jpg").absoluteString,
+                 "width": 160, "height": 90, "rows": 5, "columns": 5, "fps": 1.25, "fragments": [["url": site.page("sheet.jpg").absoluteString, "duration": length] as [String: Any]]],
             ],
         ]
         if let words { answer["automatic_captions"] = ["en": [["ext": "vtt", "url": site.page("words.vtt").absoluteString + (words == 200 ? "" : "?refuse=\(words)")]]] }

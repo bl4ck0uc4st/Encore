@@ -69,6 +69,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(last - first + 1))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Type", KINDS.get(file.rsplit(".", 1)[-1], "application/octet-stream"))
+        # Whoever asks for one file at a time has to hear that the line goes dead. FFmpeg would try to use it again.
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.end_headers()
         if with_body:
             self.send(file, first, last - first + 1, float(options.get("rate", 0)))

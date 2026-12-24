@@ -16,8 +16,8 @@ from meadow import lights, pine
 
 OUT = HERE.parent / "docs" / "images"
 # Which screenshot becomes which picture, and how wide it is.
-PLAIN = {"home": 1640, "home-dark": 1640, "video": 1640, "audio": 1640, "spotify": 1640, "downloads": 1640, "search": 1640, "player": 1960, "film": 1640,
-         "player-list": 1640, "phone": 1300, "update": 860, "setup": 900, "uninstall": 900}
+PLAIN = {"home": 1640, "home-dark": 1640, "video": 1640, "audio": 1640, "trim": 1960, "trim-parts": 1640, "trim-words": 1640, "spotify": 1640, "downloads": 1640, "search": 1640, "player": 1960, "film": 1640,
+         "player-list": 1640, "phone": 1300, "update": 860, "setup": 900, "uninstall": 900, "move": 860}
 
 
 def valley(width, height, ground, seed=20, left=1.0):

@@ -32,6 +32,13 @@ enum Places {
         app.path.contains("/AppTranslocation/") || (try? app.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == true
     }
 
+    /// Where Encore belongs. Someone without the right to change Applications has their own folder for apps.
+    static var home: URL {
+        let shared = URL(filePath: "/Applications", directoryHint: .isDirectory)
+        let folder = FileManager.default.isWritableFile(atPath: shared.path) ? shared : URL.homeDirectory.appending(path: "Applications", directoryHint: .isDirectory)
+        return folder.appending(path: "Encore.app", directoryHint: .isDirectory)
+    }
+
     private static let elsewhere = ".encore-partial"
 
     /// Where a download is put together. It sits on the same disk as the finished file, so the last

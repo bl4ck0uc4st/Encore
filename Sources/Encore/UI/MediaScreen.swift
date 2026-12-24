@@ -25,15 +25,13 @@ struct MediaScreen: View {
     }
 
     private func start(_ problem: Problem?) -> some View {
-        let wantsClip = desk.wantsClip && !isAudio
-        return DropZone(sketch: isAudio ? .audio : (wantsClip ? .clip : .video),
-                        title: isAudio ? "Paste a link for its sound" : (wantsClip ? "Paste a link to cut a clip" : "Paste a YouTube link"),
-                        hint: isAudio ? "A song, a video or a whole album. You pick the format next."
-                            : (wantsClip ? "Pick the part you want next, and save it as a video or a GIF." : "You see every quality with its size before anything downloads."),
-                        search: isAudio ? "Search for a song" : "Search YouTube",
-                        problem: problem,
-                        retry: desk.retry,
-                        back: problem == nil ? nil : model.wayBack)
+        DropZone(sketch: isAudio ? .audio : .video,
+                 title: isAudio ? "Paste a link for its sound" : "Paste a YouTube link",
+                 hint: isAudio ? "A song, a video or a whole album. You pick the format next." : "You see every quality with its size before anything downloads.",
+                 search: isAudio ? "Search for a song" : "Search YouTube",
+                 problem: problem,
+                 retry: desk.retry,
+                 back: problem == nil ? nil : model.wayBack)
     }
 }
 
@@ -252,12 +250,11 @@ struct VideoPage: View {
 
     private var container: VideoContainer { VideoContainer(rawValue: containerName) ?? .mp4 }
     private var picked: VideoQuality? { media.qualities.first { $0.shortSide == desk.quality } }
-    private var isGIF: Bool { desk.gif && desk.clipOn }
 
     var body: some View {
         MediaColumns(isAudio: false) {
             MediaFacts(media: media, isAudio: false)
-            ClipCard(media: media, allowsGIF: true).padding(.top, 8)
+            TrimCard(media: media, isAudio: false).padding(.top, 8)
         } choices: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -278,13 +275,13 @@ struct VideoPage: View {
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.top, 14).padding(.bottom, 15)
                 HStack(spacing: 13) {
                     Text("File").font(.app(13.5, .bold))
-                    Segments(VideoContainer.allCases.map { ($0.rawValue, $0.label) }, selection: $containerName, label: "File type").frame(width: 226).disabled(isGIF)
+                    Segments(VideoContainer.allCases.map { ($0.rawValue, $0.label) }, selection: $containerName, label: "File type").frame(width: 226)
                     Text(formatNote).font(.app(13)).foregroundStyle(Theme.quiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 FlowRow(spacing: 9) {
                     ChoiceChip(title: "Chapters and cover", symbol: "bookmark", isOn: $extras)
-                    ChoiceChip(title: "Subtitles", symbol: "captions.bubble", isOn: $subtitles).disabled(desk.clipOn)
-                    if media.isYouTube { ChoiceChip(title: "Skip sponsors", symbol: "forward", isOn: $skipSponsors).disabled(desk.clipOn) }
+                    ChoiceChip(title: "Subtitles", symbol: "captions.bubble", isOn: $subtitles)
+                    if media.isYouTube { ChoiceChip(title: "Skip sponsors", symbol: "forward", isOn: $skipSponsors) }
                 }
                 .padding(.top, 14)
             }
@@ -295,13 +292,12 @@ struct VideoPage: View {
             ActionBar(summary: summary) {
                 FolderButton(isMusic: false)
             } action: {
-                Button(action: download) { Label(buttonTitle, systemImage: "arrow.down.to.line") }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
+                Button(action: download) { Label("Download", systemImage: "arrow.down.to.line") }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
             }
         }
     }
 
     private var formatNote: String {
-        if isGIF { return "Saved as a looping GIF" }
         // An MP4 can hold newer kinds of video that not every app understands.
         guard container == .mp4, let codec = pickedCodec, !codec.playsEverywhereOnMac else { return container.note }
         if needsConversionHint { return convertForApple ? container.note : "\(codec.label), for IINA, VLC and browsers" }
@@ -309,14 +305,10 @@ struct VideoPage: View {
     }
 
     private var summary: String {
-        if isGIF { return "GIF, \(Wording.clock(desk.clip.length))" }
         let name = desk.version.map { VideoQuality.name(for: $0.nominal ?? 0) } ?? picked?.name ?? "Video"
-        if desk.clipOn { return "\(name) \(container.label), \(Wording.clock(desk.clip.length))" }
         let size = (desk.version?.bytes ?? picked?.bytes).map { ", " + Wording.bytes($0) } ?? ""
         return "\(name) \(container.label)\(size)"
     }
-
-    private var buttonTitle: String { desk.clipOn ? (desk.gif ? "Make the GIF" : "Download clip") : "Download" }
 
     // MARK: Simple list
 
@@ -373,7 +365,7 @@ struct VideoPage: View {
     }
 
     private var needsConversionHint: Bool {
-        guard container == .mp4, !isGIF, let codec = pickedCodec, !codec.playsEverywhereOnMac else { return false }
+        guard container == .mp4, let codec = pickedCodec, !codec.playsEverywhereOnMac else { return false }
         return !(codec == .av1 && VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1))
     }
 
@@ -403,11 +395,8 @@ struct VideoPage: View {
         options.automaticSubtitles = !media.subtitleLanguages.contains { $0 == language || $0.hasPrefix(language + "-") }
         options.skipSponsors = skipSponsors
         options.convertForApple = convertForApple && needsConversionHint
-        options.clip = desk.clipOn ? desk.clip : nil
-        options.gif = isGIF
-        if options.gif { options.shortSide = min(desk.quality ?? 720, 720) }
         model.download([DownloadRequest(page: media.page, title: media.title, subtitle: media.channel, artwork: media.artwork,
-                                        duration: options.clip?.length ?? media.duration, isYouTube: media.isYouTube,
+                                        duration: media.duration, isYouTube: media.isYouTube,
                                         work: .video(options), folder: Pref.folder(forMusic: false))])
     }
 }
@@ -425,12 +414,12 @@ struct AudioPage: View {
 
     private var format: AudioFormat { AudioFormat(rawValue: formatName) ?? .m4a }
     private var canSplit: Bool { media.chapters.count > 1 && format != .ringtone }
-    private var isClip: Bool { desk.clipOn || format == .ringtone }
+    private var isRingtone: Bool { format == .ringtone }
 
     var body: some View {
         MediaColumns(isAudio: true) {
             MediaFacts(media: media, isAudio: true)
-            ClipCard(media: media, allowsGIF: false, isRingtone: format == .ringtone).padding(.top, 8)
+            if isRingtone { ClipCard(media: media).padding(.top, 8) } else { TrimCard(media: media, isAudio: true).padding(.top, 8) }
         } choices: {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHead("Save it as").padding(.bottom, 11)
@@ -450,8 +439,8 @@ struct AudioPage: View {
                 SectionHead("Include").padding(.top, 20).padding(.bottom, 9)
                 FlowRow(spacing: 9) {
                     ChoiceChip(title: "Cover and details", symbol: "photo", isOn: $extras).disabled(!format.holdsArtwork)
-                    if canSplit { ChoiceChip(title: "One song per chapter (\(media.chapters.count))", symbol: "list.number", isOn: $desk.splitChapters).disabled(desk.clipOn) }
-                    if media.isYouTube { ChoiceChip(title: "Cut talking and sponsors", symbol: "scissors", isOn: $skipSponsors).disabled((canSplit && desk.splitChapters) || isClip) }
+                    if canSplit { ChoiceChip(title: "One song per chapter (\(media.chapters.count))", symbol: "list.number", isOn: $desk.splitChapters) }
+                    if media.isYouTube { ChoiceChip(title: "Cut talking and sponsors", symbol: "scissors", isOn: $skipSponsors).disabled((canSplit && desk.splitChapters) || isRingtone) }
                 }
                 Text("YouTube's sound is already compressed. A bigger file won't sound better than M4A.")
                     .font(.app(13)).foregroundStyle(Theme.quiet).padding(.top, 15).fixedSize(horizontal: false, vertical: true)
@@ -468,15 +457,14 @@ struct AudioPage: View {
     private var summary: String { "\(format.label), \(Wording.bytes(Int64(bytes(format))))" }
 
     private var buttonTitle: String {
-        if format == .ringtone { return "Make the ringtone" }
-        if canSplit, desk.splitChapters, !desk.clipOn { return "Download \(media.chapters.count) songs" }
-        return desk.clipOn ? "Download clip" : "Download"
+        if isRingtone { return "Make the ringtone" }
+        return canSplit && desk.splitChapters ? "Download \(media.chapters.count) songs" : "Download"
     }
 
     private func bytes(_ format: AudioFormat) -> Double {
-        let length = format == .ringtone ? min(30, media.duration ?? 30) : (desk.clipOn ? desk.clip.length : media.duration ?? 240)
-        if !desk.clipOn, format == .m4a, let real = media.soundBytes(codecPrefix: "mp4a") { return Double(real) }
-        if !desk.clipOn, format == .opus, let real = media.soundBytes(codecPrefix: "opus") { return Double(real) }
+        let length = format == .ringtone ? min(30, media.duration ?? 30) : media.duration ?? 240
+        if format == .m4a, let real = media.soundBytes(codecPrefix: "mp4a") { return Double(real) }
+        if format == .opus, let real = media.soundBytes(codecPrefix: "opus") { return Double(real) }
         return max(1, length * format.bytesPerSecond(mp3Bitrate: bitrate))
     }
 
@@ -485,8 +473,8 @@ struct AudioPage: View {
         options.format = format
         options.bitrate = bitrate
         options.extras = extras
-        options.clip = isClip ? desk.clip : nil
-        options.splitChapters = canSplit && desk.splitChapters && !desk.clipOn
+        options.clip = isRingtone ? desk.clip : nil
+        options.splitChapters = canSplit && desk.splitChapters
         options.skipSponsors = skipSponsors && !options.splitChapters && options.clip == nil
         model.download([DownloadRequest(page: media.page, title: media.song ?? media.title, subtitle: media.artist ?? media.channel,
                                         artwork: media.artwork, duration: options.clip?.length ?? media.duration, isYouTube: media.isYouTube,
@@ -547,47 +535,53 @@ private struct FormatCard: View {
 
 // MARK: - Clips
 
-/// Picks a part of a video or song by dragging two handles over a strip of film, or by typing times.
+/// Leads to the timeline, where only a part can be kept.
+private struct TrimCard: View {
+    let media: MediaInfo
+    let isAudio: Bool
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        if (media.duration ?? 0) > 3 {
+            HStack(spacing: 12) {
+                Emblem(symbol: "scissors", tint: .violet, size: 38)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Only need a part?").font(.app(14.5, .bold)).tracking(-0.2)
+                    Text(isAudio ? "Pick it on the timeline" : "Pick it on the timeline, or make a GIF").font(.app(12.5)).foregroundStyle(Theme.quiet).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Button("Trim") { model.openTrim(forSound: isAudio) }.buttonStyle(LineButton(isSmall: true))
+            }
+            .padding(13)
+            .cardStyle()
+        }
+    }
+}
+
+/// Picks the seconds of a song that become a ringtone, by dragging two handles or by typing times.
 struct ClipCard: View {
     let media: MediaInfo
-    let allowsGIF: Bool
-    var isRingtone = false
     @EnvironmentObject private var desk: MediaDesk
-
-    private var isOpen: Bool { desk.clipOn || isRingtone }
 
     var body: some View {
         if let duration = media.duration, duration > 3 {
             VStack(alignment: .leading, spacing: 13) {
                 HStack(spacing: 11) {
-                    Emblem(symbol: isRingtone ? "bell" : "scissors", tint: .violet, size: 32)
-                    Text(isRingtone ? "Pick up to 40 seconds" : "Keep only a part").font(.app(14.5, .bold)).tracking(-0.2)
-                    Spacer(minLength: 0)
-                    if !isRingtone {
-                        Toggle("Keep only a part", isOn: $desk.clipOn.animation(.snappy(duration: 0.25))).toggleStyle(.switch).labelsHidden().tint(Theme.main)
-                    }
+                    Emblem(symbol: "bell", tint: .violet, size: 32)
+                    Text("Pick up to 40 seconds").font(.app(14.5, .bold)).tracking(-0.2)
                 }
-                if isOpen {
-                    RangeStrip(range: $desk.clip, limits: 0...duration, longest: isRingtone ? AudioFormat.ringtoneLimit : nil, picture: media.artwork).frame(height: 50)
-                    HStack {
-                        TimeField(label: "Start", value: $desk.clip.start, limits: 0...max(0, desk.clip.end - 0.5))
-                        Spacer()
-                        Text(Wording.clock(desk.clip.length)).font(.app(13, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet)
-                        Spacer()
-                        TimeField(label: "End", value: $desk.clip.end, limits: min(duration, desk.clip.start + 0.5)...duration)
-                    }
-                    if allowsGIF {
-                        ChoiceChip(title: desk.clip.length <= 30 ? "Save it as a GIF" : "Save it as a GIF, 30 seconds at most", symbol: "photo.stack", isOn: $desk.gif)
-                            .disabled(desk.clip.length > 30)
-                            .onChange(of: desk.clip) { if desk.clip.length > 30 { desk.gif = false } }
-                    }
+                RangeStrip(range: $desk.clip, limits: 0...duration, longest: AudioFormat.ringtoneLimit, picture: media.artwork).frame(height: 50)
+                HStack {
+                    TimeField(label: "Start", value: $desk.clip.start, limits: 0...max(0, desk.clip.end - 0.5))
+                    Spacer()
+                    Text(Wording.clock(desk.clip.length)).font(.app(13, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet)
+                    Spacer()
+                    TimeField(label: "End", value: $desk.clip.end, limits: min(duration, desk.clip.start + 0.5)...duration)
                 }
             }
             .padding(15)
             .cardStyle()
-            .onChange(of: isRingtone) {
-                if isRingtone, desk.clip.length > AudioFormat.ringtoneLimit { desk.clip.end = desk.clip.start + 30 }
-            }
+            .onAppear { if desk.clip.length > AudioFormat.ringtoneLimit { desk.clip.end = desk.clip.start + 30 } }
         }
     }
 }

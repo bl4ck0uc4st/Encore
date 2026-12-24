@@ -37,6 +37,14 @@ struct DownloadRequest: Codable, Identifiable, Hashable {
 
     var isSong: Bool { if case .song = work { return true } else { return false } }
     var isVideo: Bool { if case .video = work { return true } else { return false } }
+    /// Only a part of the video, or several.
+    var isPart: Bool {
+        switch work {
+        case .video(let options): return options.isPart
+        case .audio(let options): return options.isPart
+        case .song: return false
+        }
+    }
 
     var summary: String {
         switch work {

@@ -8,6 +8,7 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 - [Search instead of a link](#search-instead-of-a-link)
 - [Video](#video)
 - [Audio](#audio)
+- [Trim](#trim)
 - [Playlists and channels](#playlists-and-channels)
 - [Spotify](#spotify)
 - [Downloads](#downloads)
@@ -22,9 +23,13 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 
 ## The first start
 
+Encore belongs into your Applications folder. If you open it straight from the disk image, it offers to move there with one click, and ejects the disk when it's done.
+
+<p><img src="images/move.webp" width="430" alt="A window that asks whether to move Encore to Applications"></p>
+
 Encore needs three free programs: **yt-dlp** reads links and downloads, **FFmpeg** joins picture and sound, and **Deno** runs the checks YouTube asks for. Encore gets them from their makers on GitHub, compares each one with its published fingerprint, and keeps them in its own folder. That's about 130 MB, once. Nothing else on your Mac changes and you don't need a password.
 
-<img src="images/setup.webp" width="430" alt="The setup window with a line for each of the three tools">
+<p><img src="images/setup.webp" width="430" alt="The setup window with a line for each of the three tools"></p>
 
 You can close the window and paste a link while the tools are still coming. The download starts when they're there.
 
@@ -32,7 +37,7 @@ If you like to start apps from the Desktop, turn on **Keep an icon on the Deskto
 
 ## Home
 
-<img src="images/home.webp" width="820" alt="The home page with the valley, five things to do and what was saved last">
+<p><img src="images/home.webp" width="820" alt="The home page with the valley, five things to do and what was saved last"></p>
 
 Encore opens here. The big buttons take the link you copied or put the cursor in the search field, the five cards lead to what you want to do, and **Recent** shows what's on its way and what you saved last. Click a picture to play it.
 
@@ -53,7 +58,7 @@ Nothing downloads until you press the button.
 
 Type a few words in the same field and press <kbd>Return</kbd>. **Video** looks on YouTube and **Audio** on YouTube Music.
 
-<img src="images/search.webp" width="820" alt="Search results for night skies, with pictures, lengths and view counts">
+<p><img src="images/search.webp" width="820" alt="Search results for night skies, with pictures, lengths and view counts"></p>
 
 - Click a result, or pick it with the arrow keys and press <kbd>Return</kbd>, to see every quality and format.
 - Press the round button, or <kbd>⌘</kbd> <kbd>Return</kbd>, to download it right away with your usual quality.
@@ -61,7 +66,7 @@ Type a few words in the same field and press <kbd>Return</kbd>. **Video** looks 
 
 ## Video
 
-<img src="images/video.webp" width="820" alt="The Video screen with a list of qualities and file sizes">
+<p><img src="images/video.webp" width="820" alt="The Video screen with a list of qualities and file sizes"></p>
 
 Each row is one size, and the number on the right is how big the file will be, sound included. **Best for Mac** marks the largest one that plays everywhere on your Mac.
 
@@ -75,21 +80,52 @@ Each row is one size, and the number on the right is how big the file will be, s
 | **Chapters and cover** | Puts both inside the file |
 | **Subtitles** | Adds the ones in your language, set in Settings |
 | **Skip sponsors** | Leaves out parts that viewers marked in SponsorBlock |
-| **Keep only a part** | Drag the two handles or type the times. Only that part is downloaded |
-| **Save it as a GIF** | Turns the picked part into a looping GIF, 30 seconds at most |
+
+Only need a part, or a GIF of it? Click **Trim** below the title, and the video goes [on the timeline](#trim).
 
 **About 1440p, 4K and 8K:** YouTube only has these in newer formats. Which ones QuickTime opens depends on your Mac. When yours can't, Encore says so and offers to convert the file. That takes a while, because the whole picture is written again. IINA and VLC play the file as it is.
 
 ## Audio
 
-<img src="images/audio.webp" width="820" alt="The Audio screen with eight formats">
+<p><img src="images/audio.webp" width="820" alt="The Audio screen with eight formats"></p>
 
 **M4A** is the sound as YouTube stores it. It isn't converted, so it's quick and as good as it gets. The others are there for players and apps that need them. YouTube's sound is already compressed, so FLAC or WAV make a bigger file, not a better one.
 
 - **Cover and details** adds title, artist, album and picture. The cover is cut square.
 - **One song per chapter** turns a full album or a mix into numbered songs in a folder. It shows up when the video has chapters.
 - **Cut talking and sponsors** removes the parts without music that viewers marked.
-- **Ringtone** saves up to 40 seconds as an .m4r file with a soft start and end. Connect your iPhone, open it in Finder and drag the file onto it.
+- **Ringtone** saves up to 40 seconds as an .m4r file with a soft start and end. Drag the two handles to the part you like. Then connect your iPhone, open it in Finder and drag the file onto it.
+- **Trim** below the title is for any other part. It works for sound as it does for videos.
+
+## Trim
+
+<p><img src="images/trim.webp" width="820" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved"></p>
+
+Paste a link here, or click **Trim** next to a video you've opened. The whole video lies on a timeline, and only what you pick from it is downloaded. What you see and hear before that is a preview.
+
+**Pick your part** in the way you like best:
+
+- **Drag the two ends** of the film. Near a chapter they click into place.
+- **Let it play** with <kbd>Space</kbd>, and press <kbd>I</kbd> where your part starts and <kbd>O</kbd> where it ends.
+- **Type the times** on the right, down to a tenth of a second.
+- **Click a chapter**, or one of the three moments people replay most.
+- **Search the words.** When a video has subtitles, everything that's said is listed under **Words**. Click a line to go there. **Start** and **End** next to it set your part.
+- **Bring a moment along.** A link with a time in it, such as `&t=95s`, opens there, with the next 30 seconds picked.
+
+**Keep several parts.** <kbd>S</kbd> splits a part where the playhead is, so you can take something out of the middle. Beside a part, the same key adds another one. **One file with all parts** joins them, and without it each part becomes a file of its own. Under **Chapters**, one button makes a file of every chapter.
+
+**Look closer.** Pinch, turn a mouse wheel, or press <kbd>+</kbd> and <kbd>-</kbd>. The thin line at the bottom shows where you are. The arrow keys go one second, five with <kbd>⇧</kbd>, and one frame with <kbd>⌥</kbd>.
+
+| Choice | What it does |
+| --- | --- |
+| **Video**, **Sound** or **GIF** | What your part becomes. Sound comes in every format of the Audio section, and a GIF is 30 seconds long at most |
+| **The three shapes** | As it is, upright with 1080 by 1920 for Shorts, Reels and TikTok, or square. Drag the bright frame in the preview to what matters |
+| **Exact** | Starts and ends on the very frame. Your part is written again for that, in high quality |
+| **Quick** | Keeps the original picture and is done in seconds. Some apps show a moment before the start |
+
+The part that's picked plays over and over, so you hear whether it starts in the right place. <kbd>L</kbd> turns that off and <kbd>M</kbd> mutes it.
+
+Now and then YouTube doesn't hand out a preview. Then you see the pictures of the timeline in its place, and everything else works as usual.
 
 ## Playlists and channels
 
@@ -99,7 +135,7 @@ A link to a video inside a playlist opens the video. **Get the whole playlist** 
 
 ## Spotify
 
-<img src="images/spotify.webp" width="820" alt="A Spotify playlist with a match for every song">
+<p><img src="images/spotify.webp" width="820" alt="A Spotify playlist with a match for every song"></p>
 
 Paste a link to a song, album, playlist or artist. You can also select songs in the Spotify app, copy them and paste them into Encore. That's the way to go for more than 100 songs, because Spotify's public pages stop there.
 
@@ -118,7 +154,7 @@ Live versions, covers, karaoke and sped-up versions are only picked when the son
 
 ## Downloads
 
-<img src="images/downloads.webp" width="820" alt="Five downloads in progress, and what was saved below them">
+<p><img src="images/downloads.webp" width="820" alt="Five downloads in progress, and what was saved below them"></p>
 
 What's on its way is at the top, with its speed and the time left. What you saved is below, by day, as pictures or as a list. **Active** and **Finished** show only one of the two, and **Find** looks through everything you saved.
 
@@ -132,7 +168,7 @@ The Dock icon and the menu bar show how far everything is, and macOS tells you w
 
 ## The player
 
-<img src="images/player.webp" width="820" alt="A song's cover as the moon over a meadow, with a skyline that moves with the music">
+<p><img src="images/player.webp" width="820" alt="A song's cover as the moon over a meadow, with a skyline that moves with the music"></p>
 
 Click the picture of anything you saved and the player opens.
 
@@ -141,7 +177,7 @@ Click the picture of anything you saved and the player opens.
 - **Films** run on a big screen in the meadow. The button with the two arrows makes them as large as the window.
 - After the last one, the player asks **Encore?** One click plays it again.
 
-<img src="images/film.webp" width="820" alt="A film on a screen in the meadow">
+<p><img src="images/film.webp" width="820" alt="A film on a screen in the meadow"></p>
 
 **Encore** at the top left, or <kbd>Esc</kbd>, brings you back to the app. Music plays on, and a small card in the sidebar shows what's playing. Films wait for you.
 
@@ -151,7 +187,7 @@ MKV and WebM files open in your usual player instead, because macOS can't play t
 
 ## Send links from your phone
 
-<img src="images/phone.webp" width="560" alt="A code to scan, with three steps beside it">
+<p><img src="images/phone.webp" width="560" alt="A code to scan, with three steps beside it"></p>
 
 1. In Encore, click **From your phone** in the sidebar and turn it on.
 2. Scan the code with your phone's camera and open the page.
@@ -168,19 +204,14 @@ If the page doesn't open, click **It doesn't open on my phone**. Usually it's a 
 
 - **Shortcut:** copy a link anywhere and press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd>. A small card in the corner tells you that it's downloading, with your usual quality.
 - **Menu bar:** the icon shows what's running and downloads the copied link.
-- **Bookmark or Shortcuts:** open `encore://add?url=` followed by the address. Encore opens the link and waits for you.
-
-This bookmark sends the page you're looking at to Encore. Make a new bookmark in your browser and paste this as its address:
-
-```
-javascript:location.href='encore://add?url='+encodeURIComponent(location.href)
-```
+- **Buttons for your browser:** click **Set up…** under Settings, General. A page opens with two buttons that you drag to your bookmarks bar. **Save with Encore** opens the video you're watching, and **Trim with Encore** puts it on the timeline at the moment you're at.
+- **Shortcuts and other apps:** open `encore://add?url=` or `encore://trim?url=` followed by the address. Encore opens the link and waits for you.
 
 ## Settings
 
 | Page | What's there |
 | --- | --- |
-| **General** | Light or dark, updates, folders, icons in the menu bar and on the Desktop, the shortcut, offers for copied links, messages, Apple Music |
+| **General** | Updates, light or dark, folders, icons in the menu bar and on the Desktop, the shortcut, buttons for your browser, offers for copied links, messages, Apple Music |
 | **Downloads** | Your usual quality and format, subtitle language, how many at once, a speed limit, your browser's sign-in |
 | **Tools** | Versions of the download tools, reinstalling, nightly builds |
 | **About** | Version, links and the uninstall button |
@@ -189,12 +220,13 @@ javascript:location.href='encore://add?url='+encodeURIComponent(location.href)
 
 ## Updates
 
-<img src="images/update.webp" width="430" alt="A window that says a new version is ready, with what's new in it">
+<p><img src="images/update.webp" width="430" alt="A window that says a new version is ready, with what's new in it"></p>
 
 Encore looks for a new version when it starts and every few hours. When there is one, the words at the top right change to **Update ready**. It's fetched in the background and compared with its published fingerprint, and goes in when you quit. Click those words to see what's new, or to put it in right away with **Install and reopen**. Downloads carry on afterwards, and your settings and history stay as they are.
 
 - **Look now:** choose **Encore → Check for Updates…**, click the words at the top right, or use the button under Settings, General.
 - **Decide yourself:** turn off **Install updates automatically**, in the same place. Encore still tells you, but fetches nothing until you say so.
+- **Not in Applications yet?** An app can't replace itself on a disk image. Encore offers to move to Applications first, and an update you've already started goes there by itself.
 - **Version 1.0** can't update itself yet. Download the disk image once more and drag Encore onto Applications.
 
 If macOS doesn't let Encore replace itself, allow it in System Settings under **Privacy & Security → App Management** and try again. After an update, macOS may ask again for things you've allowed before, such as Full Disk Access.
@@ -224,6 +256,6 @@ Encore says what happened and what to do next. The usual ones:
 
 ## Uninstall
 
-<img src="images/uninstall.webp" width="430" alt="The uninstall window with everything it removes">
+<p><img src="images/uninstall.webp" width="430" alt="The uninstall window with everything it removes"></p>
 
 Choose **Encore → Uninstall Encore…** in the menu bar, or use the button under Settings, About. Encore moves itself to the Trash and removes its icon on the Desktop, its tools, history and settings. Your videos and songs stay, unless you tick them. Then they go to the Trash too, where you can still get them back.

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encore in your browser</title>
+<style>
+  :root { --ink: #2a1631; --quiet: #6b5b73; --card: #fff; --line: #ece4eb; --desk: #faf7f9; --main: #d3275a; --soft: #fdeaf0; --trim: #7244ce; --wash: #f0eafd; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f6f1ff; --quiet: #bcb0d3; --card: #1a1435; --line: #2d2549; --desk: #0f0b1d; --main: #ffb27c; --soft: #3a213f; --trim: #c3a6ff; --wash: #2d2255; } }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 17px/1.5 "DM Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: var(--ink); background: var(--desk); }
+  header { padding: 34px 24px 96px; color: #fff; background: linear-gradient(#2b1a58, #6d3a86 62%, #e4766f); }
+  header div { max-width: 712px; margin: 0 auto; }
+  main { max-width: 760px; margin: 0 auto; }
+  header svg { height: 44px; display: block; }
+  h1 { font-size: 40px; line-height: 1.1; letter-spacing: -1.4px; margin: 22px 0 6px; }
+  main { margin-top: -62px; padding: 0 24px 60px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 28px; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .buttons p { color: var(--quiet); font-size: 15px; margin-top: 12px; }
+  a.button { display: block; padding: 15px 20px; border-radius: 14px; font-weight: 700; text-align: center; text-decoration: none; cursor: grab; border: 2px dashed currentColor; }
+  a.save { color: var(--main); background: var(--soft); }
+  a.trim { color: var(--trim); background: var(--wash); }
+  h2 { font-size: 22px; letter-spacing: -.5px; margin: 34px 0 12px; }
+  ol { padding: 0; list-style: none; counter-reset: step; }
+  li { counter-increment: step; display: flex; gap: 14px; padding: 9px 0; }
+  li::before { content: counter(step); flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--soft); color: var(--main); font-weight: 700; font-size: 15px; display: grid; place-items: center; }
+  kbd { font: inherit; font-size: 15px; font-weight: 700; border: 1px solid var(--line); border-radius: 7px; padding: 1px 7px; background: var(--desk); }
+  .keys { white-space: nowrap; }
+  .note { color: var(--quiet); font-size: 15px; margin-top: 22px; }
+  #hint { min-height: 24px; margin-top: 14px; font-weight: 700; color: var(--main); text-align: center; }
+  @media (max-width: 620px) { .buttons { grid-template-columns: 1fr; } h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<header><div>
+  <svg viewBox="0 0 108 100" aria-hidden="true"><defs><linearGradient id="echo" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#FF6A55"/><stop offset="1" stop-color="#CF2470"/></linearGradient></defs><path d="M24.00 27.32A12.00 12.00 0 0 1 41.79 16.81L87.70 42.12A9.00 9.00 0 0 1 87.70 57.88L41.79 83.19A12.00 12.00 0 0 1 24.00 72.68Z" fill="#FFC57F"/><path d="M14.00 27.32A12.00 12.00 0 0 1 31.79 16.81L77.70 42.12A9.00 9.00 0 0 1 77.70 57.88L31.79 83.19A12.00 12.00 0 0 1 14.00 72.68Z" fill="#FF9152"/><path d="M4.00 27.32A12.00 12.00 0 0 1 21.79 16.81L45.49 29.87A2.60 2.60 0 0 1 44.24 34.75L29.00 34.75A3.00 3.00 0 0 0 26.00 37.75L26.00 39.25A3.00 3.00 0 0 0 29.00 42.25L67.27 42.25A2.60 2.60 0 0 1 68.53 42.57L74.97 46.12A4.42 4.42 0 0 1 74.97 53.88L68.53 57.43A2.60 2.60 0 0 1 67.27 57.75L29.00 57.75A3.00 3.00 0 0 0 26.00 60.75L26.00 62.25A3.00 3.00 0 0 0 29.00 65.25L44.24 65.25A2.60 2.60 0 0 1 45.49 70.13L21.79 83.19A12.00 12.00 0 0 1 4.00 72.68Z" fill="url(#echo)"/></svg>
+  <h1>Encore, right in your browser</h1>
+  <p>Two buttons for your bookmarks bar. They work on the video you're watching.</p>
+</div></header>
+<main>
+  <section>
+    <div class="buttons">
+      <div>
+        <a class="button save" href="javascript:void(location.href='encore://add?url='+encodeURIComponent(location.href))">Save with Encore</a>
+        <p>Opens the video in Encore, with every quality to pick from.</p>
+      </div>
+      <div>
+        <a class="button trim" href="javascript:void((()=>{const v=document.querySelector('video'),u=new URL(location.href);if(v){v.pause();if(v.currentTime>1)u.searchParams.set('t',Math.floor(v.currentTime)+'s')}location.href='encore://trim?url='+encodeURIComponent(u.href)})())">Trim with Encore</a>
+        <p>Opens the timeline, and your part starts at the moment you're at.</p>
+      </div>
+    </div>
+    <p id="hint" role="status"></p>
+    <h2>How to set them up</h2>
+    <ol>
+      <li><span>Show the bar with your bookmarks. In Safari and Chrome press <span class="keys"><kbd>Shift</kbd> <kbd>⌘</kbd> <kbd>B</kbd>.</span></span></li>
+      <li><span>Drag one of the buttons above, or both, up to that bar and let go.</span></li>
+      <li><span>Open a video on YouTube and click the button. The first time, your browser asks if it may open Encore.</span></li>
+    </ol>
+    <p class="note">The buttons only hand the address of the page to Encore on this Mac. Nothing is sent anywhere else. To remove one, delete it like any other bookmark.</p>
+  </section>
+</main>
+<script>
+  // Clicked here, there's no video to work with.
+  for (const link of document.querySelectorAll('a.button')) link.addEventListener('click', event => {
+    event.preventDefault();
+    document.getElementById('hint').textContent = 'Drag it up to your bookmarks bar instead of clicking it.';
+  });
+</script>
+</body>
+</html>

@@ -56,6 +56,10 @@ private enum Display {
 private struct Studio {
     let output: URL
     let demo: Demo
+    /// ENCORE_SHOTS=trim,home takes only the pictures that begin like this.
+    private let wanted = ProcessInfo.processInfo.environment["ENCORE_SHOTS"]?.split(separator: ",").map(String.init)
+
+    private func isWanted(_ name: String) -> Bool { wanted?.contains { name.hasPrefix($0) } ?? true }
 
     func shootAll() async {
         let dark = NSAppearance(named: .darkAqua), light = NSAppearance(named: .aqua)
@@ -65,11 +69,46 @@ private struct Studio {
             $0.updater.pretend(.ready, demo.news)
             $0.pretend(playing: demo.single(.show), open: false)
         })
-        await shoot("video", light, demo.model(.video) {
-            watching($0)
-            $0.desk.clipOn = true
-            $0.desk.clip = ClipRange(start: 130, end: 285)
+        await shoot("video", light, demo.model(.video) { watching($0) })
+        await shoot("trim", light, demo.model(.trim) { demo.lay(demo.aurora, on: $0, picture: 1, at: 341) { trim in trim.change { $0.choose(ClipRange(start: 316.4, end: 392)) } } })
+        await shoot("trim-parts", dark, demo.model(.trim) {
+            demo.lay(demo.aurora, on: $0, picture: 1, at: 512) { trim in
+                trim.change { $0.replace(with: [(ClipRange(start: 96, end: 152.5), nil), (ClipRange(start: 301.2, end: 398), nil), (ClipRange(start: 474, end: 551.8), nil)]) }
+                trim.join(true)
+            }
         })
+        await shoot("trim-words", dark, demo.model(.trim) {
+            demo.lay(demo.lighthouse, on: $0, picture: 3, at: 201) { trim in
+                trim.change { $0.choose(ClipRange(start: 187.3, end: 222.9)) }
+                trim.side = .words
+                trim.shape = .tall
+                trim.framing = 0.965
+            }
+        })
+        await shoot("trim-small", light, demo.model(.trim) {
+            demo.lay(demo.lighthouse, on: $0, picture: 3, at: 201) { trim in
+                trim.change { $0.choose(ClipRange(start: 187.3, end: 222.9)) }
+                trim.span.reveal(ClipRange(start: 187.3, end: 222.9))
+                trim.span.zoom(2.2, around: 195)
+                trim.saving = .gif
+            }
+        }, size: NSSize(width: 960, height: 660))
+        await shoot("trim-start", light, demo.model(.trim) { _ in })
+        await shoot("trim-reading", light, demo.model(.trim) { $0.desk.show(.reading(demo.arriving), text: "youtube.com/watch?v=aurora") })
+        await shoot("trim-whole", light, demo.model(.trim) { demo.lay(demo.aurora, on: $0, picture: 1, at: 0) { _ in } })
+        await shoot("trim-chapters", light, demo.model(.trim) {
+            demo.lay(demo.aurora, on: $0, picture: 1, at: 380) { trim in
+                trim.take(ClipRange(start: 330, end: 471), name: "All over the sky")
+                trim.side = .chapters
+                trim.saving = .sound
+            }
+        })
+        await shoot("trim-upright", dark, demo.model(.trim) {
+            demo.lay(demo.upright, on: $0, picture: 3, at: 21) { trim in trim.change { $0.choose(ClipRange(start: 12, end: 38.5)) } }
+        })
+        await shoot("trim-large", light, demo.model(.trim) {
+            demo.lay(demo.aurora, on: $0, picture: 1, at: 341) { trim in trim.change { $0.choose(ClipRange(start: 316.4, end: 392)) } }
+        }, size: NSSize(width: 1440, height: 870))
         await shoot("video-dark", dark, demo.model(.video) { watching($0, 2160) })
         await shoot("audio", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) })
         await shoot("spotify", light, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
@@ -113,6 +152,7 @@ private struct Studio {
         await shootSheet("phone-off", light, PhoneSheet().environmentObject(ready).environmentObject(PhoneDesk()))
         ready.updater.pretend(.ready, demo.news)
         await shootSheet("update", light, UpdateSheet().environmentObject(ready).environmentObject(ready.updater).environmentObject(ready.queue))
+        await shootSheet("move", light, MoveSheet().environmentObject(ready))
         await shootSheet("update-dark", dark, UpdateSheet().environmentObject(ready).environmentObject(ready.updater).environmentObject(ready.queue))
         await shootPage("phone-page", dark)
         await shootPage("phone-page-light", light)
@@ -120,6 +160,7 @@ private struct Studio {
 
     /// The page on a phone, served by the real server and drawn by the engine an iPhone uses.
     private func shootPage(_ name: String, _ appearance: NSAppearance?) async {
+        guard isWanted(name) else { return }
         let model = demo.model(.downloads) { _ in }
         demo.fill(model.phone, from: model.queue)
         let desk = model.phone, ports = AsyncStream<UInt16>.makeStream()
@@ -161,6 +202,7 @@ private struct Studio {
     }
 
     private func photograph(_ window: NSWindow, _ name: String, _ appearance: NSAppearance?) async {
+        guard isWanted(name) else { return }
         window.appearance = appearance
         window.isReleasedWhenClosed = false
         // On a Retina screen if there is one, because its pictures are twice as sharp.
@@ -215,7 +257,67 @@ private struct Demo {
         sound.kbps = 129
         sound.bytes = 12_400_000
         info.streams.append(sound)
+        info.storyboards = [reel(1, 768)]
+        info.chapters = [("Blue hour", 0.0, 118.0), ("First stars", 118, 236), ("The lights begin", 236, 330), ("All over the sky", 330, 471), ("On the lake", 471, 640), ("Dawn", 640, 768)]
+            .map { Chapter(title: $0.0, start: $0.1, end: $0.2) }
+        info.heat = heat(768, [(0.48, 0.035, 1), (0.62, 0.03, 0.72), (0.33, 0.04, 0.42), (0.86, 0.05, 0.3)])
         return info
+    }
+
+    var lighthouse: MediaInfo {
+        var info = MediaInfo(id: "lighthouse", page: URL(string: "https://www.youtube.com/watch?v=lighthouse")!, title: "The lighthouse keeper's morning",
+                             channel: "Slow Light Films", duration: 540, artwork: video(3), isYouTube: true)
+        info.streams = [stream("400", 1440, .av1, mb: 510, seconds: 540), stream("299", 1080, .h264, mb: 280, seconds: 540), stream("298", 720, .h264, mb: 150, seconds: 540)]
+        info.storyboards = [reel(3, 540)]
+        info.heat = heat(540, [(0.38, 0.03, 1), (0.71, 0.04, 0.6)])
+        info.words = WordsSource(address: URL(string: "https://www.youtube.com/words")!, language: "en", isAutomatic: true)
+        return info
+    }
+
+    /// A film made for phones.
+    var upright: MediaInfo {
+        var info = MediaInfo(id: "upright", page: URL(string: "https://www.youtube.com/shorts/upright")!, title: "One minute with the light on",
+                             channel: "Slow Light Films", duration: 58, artwork: video(3), isYouTube: true)
+        info.streams = [(1920, 1080), (1280, 720)].map { height, width in
+            var stream = MediaStream(id: "\(height)")
+            (stream.height, stream.width, stream.video, stream.fps) = (height, width, .h264, 60)
+            return stream
+        }
+        info.storyboards = [reel(3, 58)]
+        return info
+    }
+
+    /// The video as it looks before YouTube has told all about it.
+    var arriving: MediaDesk.Preview { .init(link: .video(id: "aurora", list: nil, music: false), title: aurora.title, channel: aurora.channel, artwork: video(1)) }
+
+    /// Twenty-five frames of a film on one sheet, the way YouTube keeps them.
+    private func reel(_ number: Int, _ seconds: Double) -> Storyboard {
+        Storyboard(width: 320, height: 180, columns: 5, rows: 5, count: 25, interval: seconds / 25, sheets: [artwork.appending(path: "reel\(number).jpg")])
+    }
+
+    /// Everyone sees the start, and then a few moments stand out.
+    private func heat(_ seconds: Double, _ peaks: [(place: Double, width: Double, height: Double)]) -> [HeatSpot] {
+        (0..<100).map { index in
+            let place = Double(index) / 100
+            let hills = peaks.map { $0.height * exp(-pow((place - $0.place) / $0.width, 2)) }.max() ?? 0
+            let value = max(hills, exp(-place * 38), 0.13 + 0.05 * sin(Double(index) * 0.9) + 0.03 * sin(Double(index) * 2.3))
+            return HeatSpot(start: place * seconds, end: (place + 0.01) * seconds, value: min(1, value))
+        }
+    }
+
+    private var said: [SpokenLine] {
+        [(171.0, "Every morning I climb a hundred and forty steps."), (177.4, "You stop counting after the first winter."), (182.0, "Then you start again after the second."),
+         (187.3, "And right before the sun is up,"), (191.8, "there is this one minute"), (195.2, "when the lamp and the sky have the same colour."), (201.0, "Nobody on the ships can tell them apart."),
+         (207.5, "I wait for that minute every single day."), (214.6, "Then I switch off the light"), (218.3, "and put the kettle on."), (223.0, "People ask if it gets lonely."), (228.7, "I tell them to come up and see.")]
+            .enumerated().map { index, line in SpokenLine(id: index, start: line.0, end: line.0 + 4.4, text: line.1) }
+    }
+
+    /// Puts a video on the cutting table, as if its preview had stopped at this moment.
+    func lay(_ media: MediaInfo, on model: AppModel, picture: Int, at now: Double, _ work: (TrimDesk) -> Void) {
+        model.desk.show(.ready(media), text: media.page.absoluteString.replacingOccurrences(of: "https://www.", with: ""), quality: 1080)
+        model.trim.open(media)
+        model.trim.pretend(still: NSImage(contentsOf: video(picture)), words: media.words == nil ? [] : said, at: now)
+        work(model.trim)
     }
 
     var lanterns: MediaInfo {

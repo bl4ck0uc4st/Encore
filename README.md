@@ -2,7 +2,7 @@
   <img src="docs/images/hero.jpg" alt="Encore's home page at sunset: a field for a link, five things to do, and what was saved last">
 </p>
 
-<h3 align="center">Save YouTube videos in any quality, keep just the sound,<br>or turn a Spotify playlist into tagged songs</h3>
+<h3 align="center">Save YouTube videos in any quality, or only the part you want.<br>Keep just the sound, or turn a Spotify playlist into tagged songs.</h3>
 
 <p align="center">One native Mac app. Free, with no ads and no account.</p>
 
@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#install">Install</a>&nbsp;&nbsp;&nbsp;
+  <a href="#only-the-part-you-want">Trim</a>&nbsp;&nbsp;&nbsp;
   <a href="#your-first-download">First download</a>&nbsp;&nbsp;&nbsp;
   <a href="#every-format">Formats</a>&nbsp;&nbsp;&nbsp;
   <a href="#shortcuts">Shortcuts</a>&nbsp;&nbsp;&nbsp;
@@ -34,7 +35,7 @@
     <td width="50%" valign="top">
       <img src="docs/images/video.webp" alt="The Video screen with qualities from 4K to 144p and the size of each">
       <h3>Every version YouTube has</h3>
-      From 8K down to 144p, as MP4, MKV or WebM, with the size of each before you take it. Keep only a part, or turn that part into a GIF. Want a certain codec? Click <b>Show every version</b>.
+      From 8K down to 144p, as MP4, MKV or WebM, with the size of each before you take it. Subtitles and chapters go inside, sponsors stay out. Want a certain codec? Click <b>Show every version</b>.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/audio.webp" alt="The Audio screen with eight formats, from M4A to ringtone">
@@ -56,9 +57,30 @@
   </tr>
 </table>
 
+### Only the part you want
+
+<p><img src="docs/images/trim.webp" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved"></p>
+
+Paste a link, and **Trim** lays the whole video out on a timeline with its pictures, its chapters and the moments people replay most. Drag the two ends, or let it play and press <kbd>I</kbd> where your part starts and <kbd>O</kbd> where it ends. Encore downloads that part and leaves the rest where it is, so a minute out of a three-hour stream is a small download.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/trim-parts.webp" alt="Three parts of one video on the timeline, saved as one file">
+      <h3>Leave out the middle</h3>
+      Press <kbd>S</kbd> to split, take out what you don't need, and save the rest as one film or as a file each. Cut to the very frame, or in a few seconds without touching the picture.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/trim-words.webp" alt="A wide video with an upright frame on it, and everything that's said in it beside it">
+      <h3>From wide to upright</h3>
+      Find the moment by what's said in it. Then keep it as it is, or make it upright for Shorts, Reels and TikTok, square, a GIF, or just the sound.
+    </td>
+  </tr>
+</table>
+
 ### Press play, and the moon comes up
 
-<img src="docs/images/player.webp" alt="The player: a song's cover as the moon over a meadow, and a skyline that moves with the music">
+<p><img src="docs/images/player.webp" alt="The player: a song's cover as the moon over a meadow, and a skyline that moves with the music"></p>
 
 Play anything you saved without leaving Encore. The cover rises over a meadow, and a skyline behind the hills moves with what you're hearing. Playlists play through, with shuffle and repeat. Films run on a big screen outdoors, and their light falls on the grass.
 
@@ -71,7 +93,7 @@ Play anything you saved without leaving Encore. The cover rises over a meadow, a
 
 ### Light by day, dark by night
 
-<img src="docs/images/home-dark.webp" alt="Encore's home page in the dark, with the same valley at night">
+<p><img src="docs/images/home-dark.webp" alt="Encore's home page in the dark, with the same valley at night"></p>
 
 Encore follows your Mac, or the switch at the bottom of the sidebar. The valley on the home page changes with it.
 
@@ -108,14 +130,14 @@ Encore follows your Mac, or the switch at the bottom of the sidebar. The valley 
 
 ### Search without a browser
 
-<img src="docs/images/search.webp" alt="Results for night skies, with pictures, lengths and a download button on every row">
+<p><img src="docs/images/search.webp" alt="Results for night skies, with pictures, lengths and a download button on every row"></p>
 
 Type a few words instead of a link. **Video** looks on YouTube and **Audio** on YouTube Music. Open a result to see every quality, or press its arrow and it downloads with your usual one.
 
 ### Small things that save time
 
 - **One shortcut, anywhere.** Copy a link in any app and press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd>. Encore saves it with your usual quality.
-- **Clips and GIFs.** Drag two handles to keep only a part, or turn up to 30 seconds into a GIF.
+- **Two buttons for your browser.** One opens the video you're watching in Encore. The other opens it in Trim, at the very moment you're at. You find them under **Settings → General**.
 - **No sponsors.** Leave out sponsor segments, using the open SponsorBlock database.
 - **Straight into Apple Music.** Finished playlists can arrive there as playlists.
 - **Looks after itself.** When YouTube changes something, Encore fetches newer download tools and tries again.
@@ -132,7 +154,7 @@ You need **macOS 14 Sonoma or later**, on Apple silicon or Intel.
 3. **Allow it.** Open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to Encore. You only do this once.
 4. **Get the tools.** On the first start, Encore downloads three free programs it works with, about 130 MB. No password needed.
 
-Now you can eject the disk image and throw it away. Encore stays in Applications until you uninstall it. If you'd like an **icon on the Desktop** too, there's a switch in the first window and under **Settings → General**. Dragging that icon to the Trash only takes away the icon.
+Now you can eject the disk image and throw it away. If you opened Encore straight from it, that's fine too: Encore offers to move itself to Applications. There it stays until you uninstall it. If you'd like an **icon on the Desktop** too, there's a switch in the first window and under **Settings → General**. Dragging that icon to the Trash only takes away the icon.
 
 <details>
 <summary><strong>Prefer to build it yourself?</strong> Then macOS doesn't ask.</summary>
@@ -167,7 +189,7 @@ That builds Encore, copies it to Applications and opens it. To make your own dis
 | **MP4** | Opens in every Mac app up to 1080p. For 1440p and above, YouTube only has newer codecs, so Encore can convert them for QuickTime and Photos. |
 | **MKV** | Keeps the best picture and sound exactly as YouTube stores them. |
 | **WebM** | For browsers and web pages. |
-| **GIF** | Up to 30 seconds of a video, without sound. |
+| **GIF** | Up to 30 seconds of a video, without sound. Made in **Trim**. |
 
 | Audio | What it's good for |
 | --- | --- |
@@ -186,12 +208,14 @@ YouTube's sound is already compressed. A bigger file never sounds better than M4
 | --- | --- |
 | <kbd>⌘</kbd> <kbd>V</kbd> | Open the copied link |
 | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd> | Download the copied link from any app |
-| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>5</kbd> | Home, Video, Audio, Spotify, Downloads |
+| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>6</kbd> | Home, Video, Audio, Trim, Spotify, Downloads |
 | <kbd>⌘</kbd> <kbd>L</kbd> | Type a link or search |
 | <kbd>Return</kbd> | Download |
 | <kbd>⌘</kbd> <kbd>.</kbd> | Pause or resume everything |
-| <kbd>Space</kbd> | Play or pause in the player |
-| <kbd>←</kbd> <kbd>→</kbd> | Skip 5 seconds in the player, or change song with <kbd>⌘</kbd> |
+| <kbd>Space</kbd> | Play or pause, in Trim and in the player |
+| <kbd>I</kbd> and <kbd>O</kbd> | In Trim, your part starts or ends at this moment |
+| <kbd>S</kbd> | In Trim, split the part, or add another one |
+| <kbd>←</kbd> <kbd>→</kbd> | In Trim, one second back or on, five with <kbd>⇧</kbd>, one frame with <kbd>⌥</kbd>. In the player, five seconds, or another song with <kbd>⌘</kbd> |
 | <kbd>Esc</kbd> | Leave the player. Music plays on |
 
 ## How the Spotify part works
@@ -210,7 +234,7 @@ Encore has no account, no analytics and no server of its own. It talks to YouTub
 
 **Uninstall:** choose **Encore → Uninstall Encore…** in the menu bar. It lists what goes, with sizes: the app, its icon on the Desktop, its tools, history and settings. Your videos and songs stay unless you tick them.
 
-<img src="docs/images/uninstall.webp" width="430" alt="The uninstall window lists the app, tools, history and settings, with saved files left unticked">
+<p><img src="docs/images/uninstall.webp" width="430" alt="The uninstall window lists the app, tools, history and settings, with saved files left unticked"></p>
 
 ## When something goes wrong
 

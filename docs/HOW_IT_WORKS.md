@@ -8,6 +8,7 @@ Sources/Encore
 ├── Core      links, formats, arguments, progress, song matching, names. No windows, no network
 ├── Engine    running programs, the queue, FFmpeg, searching, tools, history, updates
 ├── Player    songs and films in the open air, and the skyline that follows the music
+├── Trim      the video on the timeline: its preview, its pictures and its parts
 ├── Phone     the small server for links from a phone, and its page
 └── UI        the look and every screen
 ```
@@ -27,6 +28,23 @@ Sources/Encore
 - If a server refuses that, Encore goes on with one part at a time instead of starting over.
 - The page is only read once per video.
 - Songs from a playlist don't start yt-dlp to search. `SongFinder` asks YouTube Music directly, which takes a fraction of a second.
+
+## Trimming
+
+**Watching before saving.** `PreviewSource` lists the ways a video can be played straight from YouTube, and `PreviewPlayer` takes the first that starts. Often there's a playlist made for Apple's players, or a small film with sound. When there are only separate files for picture and sound, AVPlayer can't open them together. `MovieIndex` then reads the index at the start of each file, which says where every few seconds lie, and `PairStream` hands AVPlayer a playlist that points to those bytes. Nothing is converted or kept.
+
+**The film strip** shows the storyboards YouTube makes for its own player, sheets with many small pictures. The curve above it is YouTube's record of which moments people replay, and `Highlights` picks the best three.
+
+**Picking.** `TrimPlan` holds the parts: always in order, never overlapping. `TimelineSpan` is the stretch of time the timeline shows. Both are plain values, so the tests can try every odd case.
+
+**Cutting.** yt-dlp hands the part to FFmpeg, and FFmpeg fetches only the bytes it needs. It asks for ten megabytes at a time, because YouTube slows down longer answers.
+
+- *Exact* writes the part again, so it can begin between two key pictures.
+- *Quick* copies it from the key picture before, and a note in the file tells players where to begin.
+- A tall or square film is cut from the full picture first and then scaled.
+- Several parts are cut in the same way, so their pictures can be joined without writing them again. Their sound is written once more in one go. Otherwise each joint would add a tiny gap.
+
+A part that comes out shorter than it should counts as failed, not as finished.
 
 ## Matching songs
 
@@ -55,6 +73,8 @@ A clear winner counts as matched. When it's close, Encore asks you. A wrong song
 1. It fetches `Encore.dmg` and `Encore.dmg.sha256`, only ever from this project's releases, and throws the image away if the two don't match.
 2. It opens the image out of sight and makes sure it holds Encore, in the version the release promises, with an intact signature, for a macOS this Mac has.
 3. When Encore quits, or when someone clicks **Install and reopen**, the new app takes the place of the old one in a single step. If that fails, the old one stays.
+
+On a disk image nothing can be replaced. `Mover` sees that at the start, offers to copy Encore to Applications, opens it there and ejects the disk. An update that was started from the disk image goes to Applications too.
 
 The notes in the update window are the list from the release, which comes from `CHANGELOG.md`.
 
@@ -94,7 +114,9 @@ The Command Line Tools are enough, with one catch: they come without the plug-in
 
 The app is signed ad hoc, for this Mac only. That's why macOS asks once before it opens a downloaded copy.
 
-Tests can't press **Install and reopen** or hold a phone, so `scripts/tryout.sh` does that part with the real app: it installs an update, quits, sends a link from a simulated iPhone, plays a song and a film, and uninstalls. It takes Encore's settings with it, so it only runs on build machines. Start **Try it for real** on the Actions page.
+`scripts/test.sh` runs the tests and makes sure every one of them had its turn.
+
+Tests can't press **Install and reopen** or hold a phone, so `scripts/tryout.sh` does that part with the real app: it moves Encore from its disk image, installs an update, quits, sends a link from a simulated iPhone, plays a song and a film, trims a video, and uninstalls. It takes Encore's settings with it, so it only runs on build machines. Start **Try it for real** on the Actions page.
 
 `scripts/snapshots.sh <folder>` photographs every screen with made-up content. `Design/` holds the scripts that draw the rest:
 

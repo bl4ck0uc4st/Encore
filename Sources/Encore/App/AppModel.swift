@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum AppSection: String, Hashable, CaseIterable {
-    case home, video, audio, spotify, downloads
+    case home, video, audio, trim, spotify, downloads
 
     var title: String { rawValue.capitalized }
 
@@ -11,6 +11,7 @@ enum AppSection: String, Hashable, CaseIterable {
         case .home: return "house"
         case .video: return "movieclapper"
         case .audio: return "waveform"
+        case .trim: return "scissors"
         case .spotify: return "music.note.list"
         case .downloads: return "arrow.down.to.line"
         }
@@ -20,6 +21,7 @@ enum AppSection: String, Hashable, CaseIterable {
         switch self {
         case .home, .video, .downloads: return .rose
         case .audio: return .amber
+        case .trim: return .violet
         case .spotify: return .green
         }
     }
@@ -41,13 +43,20 @@ final class AppModel: ObservableObject {
     static let shared = AppModel()
 
     @Published var section: AppSection {
-        didSet { if section == .video || section == .audio { desk.turn(to: section == .audio ? .songs : .videos) } }
+        didSet {
+            if section == .video || section == .audio { desk.turn(to: section == .audio ? .songs : .videos) }
+            if oldValue == .trim, section != .trim { trim.player.halt() }
+            // The same video is open everywhere, so it needn't be read again.
+            if section == .trim, let media = desk.media { trim.open(media, at: desk.takeMoment()) }
+        }
     }
     @Published private(set) var toast: Toast?
     @Published var showSetup = false
     @Published var showUninstall = false
     @Published var showPhone = false
     @Published var showUpdate = false
+    /// Encore runs from its disk image and could move to Applications.
+    @Published var showMove = false
     /// A supported link sitting on the clipboard, offered but never opened by itself.
     @Published private(set) var clipboardOffer: ClipboardOffer?
     @Published var duplicate: HistoryItem?
@@ -61,6 +70,7 @@ final class AppModel: ObservableObject {
     let queue: DownloadQueue
     let desk: MediaDesk
     let spotify: SpotifyDesk
+    let trim = TrimDesk()
     let phone = PhoneDesk()
     let updater = Updater()
 
@@ -80,13 +90,21 @@ final class AppModel: ObservableObject {
         queue.onFinish = { [weak self] item in self?.finished(item) }
         queue.onIdle = { [weak self] saved, failed in self?.idle(saved: saved, failed: failed) }
         phone.attach(self)
+        desk.onReady = { [weak self] media in
+            guard let self, self.section == .trim else { return }
+            self.trim.open(media, at: self.desk.takeMoment())
+        }
+        // Two sounds at once help nobody.
+        trim.player.onPlay = { [weak self] in self?.stage?.rest() }
     }
 
     func start() {
         Places.create()
         PageStore.tidy()
         tools.check()
-        if !tools.isReady {
+        if Mover.shared.isNeeded {
+            showMove = true
+        } else if !tools.isReady {
             showSetup = true
         } else {
             tools.updateIfDue()
@@ -106,6 +124,13 @@ final class AppModel: ObservableObject {
                 showUpdate = true
                 try? await Task.sleep(for: .seconds(2))
                 installUpdate()
+            }
+        }
+        if test["ENCORE_TEST_MOVE"] != nil {
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                NSLog("Encore should move: \(showMove)")
+                moveToApplications()
             }
         }
         if test["ENCORE_TEST_ICON"] != nil {
@@ -138,8 +163,36 @@ final class AppModel: ObservableObject {
             defaults.removeObject(forKey: Pref.carryOn)
             if tools.isReady { queue.resumeAll() }
         }
-        guard let before, let old = AppVersion(before), old < updater.current else { return }
-        show(Toast(text: "Encore is now version \(updater.current).", symbol: "sparkles"))
+        let hasMoved = defaults.bool(forKey: Pref.hasMoved)
+        defaults.removeObject(forKey: Pref.hasMoved)
+        if let before, let old = AppVersion(before), old < updater.current {
+            show(Toast(text: "Encore is now version \(updater.current).", symbol: "sparkles"))
+        } else if hasMoved {
+            show(Toast(text: "Encore is in Applications now. You can throw the disk image away.", symbol: "sparkles"))
+        }
+    }
+
+    // MARK: Moving in
+
+    func moveToApplications() {
+        Task { await Mover.shared.move { [self] in await windDown(isMoving: true) } }
+    }
+
+    /// For people who want to look around first.
+    func stayInDiskImage() {
+        showMove = false
+        if !tools.isReady { showSetup = true }
+    }
+
+    /// Stops everything gently, so the next Encore can carry on with it.
+    private func windDown(isMoving: Bool = false) async {
+        let wasBusy = queue.isBusy
+        UserDefaults.standard.set(wasBusy, forKey: Pref.carryOn)
+        if isMoving { UserDefaults.standard.set(true, forKey: Pref.hasMoved) }
+        closePlayer()
+        queue.stopForQuit()
+        // Give yt-dlp a moment to close its files so they can resume.
+        if wasBusy { try? await Task.sleep(for: .seconds(1)) }
     }
 
     // MARK: Updates
@@ -161,14 +214,7 @@ final class AppModel: ObservableObject {
 
     func installUpdate() {
         Task {
-            await updater.install { [self] in
-                UserDefaults.standard.set(queue.isBusy, forKey: Pref.carryOn)
-                let wasBusy = queue.isBusy
-                closePlayer()
-                queue.stopForQuit()
-                // Give yt-dlp a moment to close its files so they can resume.
-                if wasBusy { try? await Task.sleep(for: .seconds(1)) }
-            }
+            await updater.install { [self] in await windDown(isMoving: updater.isPassing) }
             if case .failed = updater.phase {
                 UserDefaults.standard.removeObject(forKey: Pref.carryOn)
                 showUpdate = true
@@ -180,7 +226,7 @@ final class AppModel: ObservableObject {
 
     /// Handles pasted, dropped and sent links. Nothing downloads until the person says so.
     @discardableResult
-    func open(text: String, interrupting: Bool = true) -> Bool {
+    func open(text: String, interrupting: Bool = true, toTrim: Bool = false) -> Bool {
         let links = LinkParser.all(in: text)
         guard let first = links.first else {
             show(Toast(text: "That doesn't look like a link. Copy the address from your browser and try again.", symbol: "link", isProblem: true))
@@ -194,15 +240,23 @@ final class AppModel: ObservableObject {
                 section = .spotify
                 spotify.open(songs)
             } else {
-                if case .video(_, _, true) = first {
+                if toTrim || section == .trim {
+                    section = .trim
+                } else if case .video(_, _, true) = first {
                     section = .audio
                 } else if section != .video && section != .audio {
                     section = UserDefaults.standard.string(forKey: Pref.lastSection) == AppSection.audio.rawValue ? .audio : .video
                 }
-                desk.open(first)
+                desk.open(first, at: LinkParser.moment(in: text))
             }
         }
         return true
+    }
+
+    /// Puts the video that's open on the cutting table.
+    func openTrim(forSound: Bool = false) {
+        section = .trim
+        if desk.media?.hasPicture == true { trim.saving = forSound ? .sound : .video }
     }
 
     func openClipboard() {
@@ -289,8 +343,9 @@ final class AppModel: ObservableObject {
         download(requests, confirmed: true)
     }
 
+    /// Two parts of the same video are two different things.
     func earlierDownload(of request: DownloadRequest) -> HistoryItem? {
-        history.earlier(page: request.page, kind: request.isVideo ? .video : (request.isSong ? .song : .audio), summary: request.summary)
+        request.isPart ? nil : history.earlier(page: request.page, kind: request.isVideo ? .video : (request.isSong ? .song : .audio), summary: request.summary)
     }
 
     private func finished(_ item: HistoryItem) {
@@ -345,6 +400,7 @@ final class AppModel: ObservableObject {
             return
         }
         self.stage?.leave()
+        trim.player.halt()
         let next = StageModel(item)
         stage = next
         showPlayer()

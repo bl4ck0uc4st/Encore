@@ -159,6 +159,12 @@ private struct GeneralSettings: View {
                     Note("Copy a link in any app and press \(GlobalShortcut.label). Encore saves it with your usual quality and format.")
                 }
                 Toggle("Offer links I've copied", isOn: $clipboard)
+                VStack(alignment: .leading, spacing: 3) {
+                    LabeledContent("Buttons for your browser") {
+                        Button("Set up…") { if let page = Assets.browserPage { NSWorkspace.shared.open(page) } }.disabled(Assets.browserPage == nil)
+                    }
+                    Note("Save or trim the video you're watching with one click in Safari, Chrome or any other browser.")
+                }
                 Toggle("Tell me when downloads finish", isOn: $notify)
             }
             SwiftUI.Section("Apple Music") {

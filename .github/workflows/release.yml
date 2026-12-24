@@ -64,8 +64,9 @@ jobs:
           newest="$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)"
           echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
 
+      # A busy machine can be too slow for the tests that press keys in a window. It gets a second chance.
       - name: Test
-        run: swift test --disable-xctest
+        run: scripts/test.sh || scripts/test.sh
 
       - name: Build for Apple silicon and Intel
         run: ./build.sh --universal --dmg

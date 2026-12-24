@@ -200,9 +200,37 @@ struct MediaKit: Sendable {
         guard CGImageDestinationFinalize(target) else { throw Problem(.converting, details: "The cover couldn't be saved.") }
     }
 
+    /// One frame of a film, to tell it from others in a list.
+    func still(_ input: URL, at seconds: Double, to output: URL) async throws {
+        try await run(["-ss", Self.seconds(seconds), "-i", input.path, "-map", "0:V:0", "-frames:v", "1", "-vf", "scale='min(960,iw)':-2", "-q:v", "3", output.path])
+    }
+
+    /// Puts films that were made in the same way behind each other. The picture is copied. The sound is made
+    /// anew, because copied pieces of it would drift away from the picture a little with every part.
+    func join(_ films: [URL], to output: URL, title: String?, source: String) async throws {
+        let list = output.deletingLastPathComponent().appending(path: "list.txt")
+        defer { try? FileManager.default.removeItem(at: list) }
+        try films.map { "file '\($0.lastPathComponent)'\n" }.joined().write(to: list, atomically: true, encoding: .utf8)
+        var arguments = ["-f", "concat", "-safe", "0", "-i", list.path, "-map", "0:V:0", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1"]
+        if let title { arguments += ["-metadata", "title=\(title)", "-metadata", "comment=\(source)"] }
+        try await run(arguments + ["-movflags", "+faststart", output.path])
+    }
+
+    /// Several parts of one sound file in one, without losing anything.
+    func join(_ parts: [ClipRange], of input: URL, to output: URL) async throws {
+        try await run(["-i", input.path, "-filter_complex", Self.joining(parts), "-map", "[all]", "-c:a", "flac", "-sample_fmt", "s16", output.path])
+    }
+
+    static func joining(_ parts: [ClipRange]) -> String {
+        let cuts = parts.enumerated().map { index, part in
+            "[0:a:0]atrim=start=\(seconds(part.start)):end=\(seconds(part.end)),asetpts=PTS-STARTPTS[p\(index)]"
+        }
+        return (cuts + [parts.indices.map { "[p\($0)]" }.joined() + "concat=n=\(parts.count):v=0:a=1[all]"]).joined(separator: ";")
+    }
+
     /// A looping GIF with its own colour palette, small enough to send in a chat.
     func gif(_ input: URL, to output: URL, length: Double?, progress: @escaping @Sendable (Double) -> Void) async throws {
-        let filter = "fps=15,scale='min(540,iw)':-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+        let filter = "fps=15,scale=w='min(540,iw)':h='min(540,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
         try await run(["-i", input.path, "-filter_complex", filter, "-an", "-loop", "0", output.path], length: length, progress: progress)
     }
 

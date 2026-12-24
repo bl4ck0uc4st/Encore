@@ -13,6 +13,7 @@ struct SearchScreen: View {
     private var columns: Int { isAudio ? 1 : min(5, max(2, Int((width - 48) / 268))) }
 
     private var line: String {
+        if let note = page.note { return note }
         switch page.phase {
         case .looking(let isSlow): return isSlow ? "Still searching. \(page.kind.site) can be slow." : "Searching \(page.kind.site)"
         // When YouTube Music doesn't answer, Audio shows videos.
@@ -129,33 +130,6 @@ struct SearchScreen: View {
         NSAccessibility.post(element: window, notification: .announcementRequested,
                              userInfo: [.announcement: news, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
-}
-
-/// Hears keys anywhere in the window, so nothing has to be clicked first. Text fields and sheets keep
-/// their keys to themselves.
-private struct KeyListener: NSViewRepresentable {
-    /// Says whether it had a use for the key.
-    let hear: (NSEvent) -> Bool
-
-    final class Ear: NSView {
-        var hear: ((NSEvent) -> Bool)?
-        private var monitor: Any?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self, let window = self.window, event.window === window, window.attachedSheet == nil,
-                      !(window.firstResponder is NSText), self.hear?(event) == true else { return event }
-                return nil
-            }
-        }
-    }
-
-    func makeNSView(context: Context) -> Ear { Ear() }
-    func updateNSView(_ ear: Ear, context: Context) { ear.hear = hear }
 }
 
 // MARK: - Results

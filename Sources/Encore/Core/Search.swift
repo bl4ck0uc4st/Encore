@@ -45,8 +45,10 @@ struct SearchResult: Identifiable, Hashable, Sendable {
     /// Listed by YouTube Music as a song.
     var isSong = false
     var artwork: URL?
+    /// Only set for videos on other sites, which have no number that YouTube knows.
+    var address: URL?
 
-    var link: Link { .video(id: id, list: nil, music: isSong) }
+    var link: Link { address.map(Link.other) ?? .video(id: id, list: nil, music: isSong) }
 
     /// Covers come in any size, and a list of large ones would be slow.
     var thumbnail: URL? {
@@ -87,8 +89,23 @@ struct SearchPage: Equatable {
     var kind: SearchKind
     var results: [SearchResult] = []
     var phase = Phase.looking(isSlow: false)
+    /// Said about the results in place of where they were found.
+    var note: String?
 
     var isLooking: Bool { if case .looking = phase { return true } else { return false } }
+}
+
+extension SearchPage {
+    /// The videos of a playlist, to open one of them.
+    init(picking list: PlaylistInfo) {
+        self.init(words: list.title, kind: .videos)
+        results = list.entries.filter(\.isAvailable).map { entry in
+            let isYouTube = LinkParser.first(in: entry.page.absoluteString)?.isYouTube == true
+            return SearchResult(id: entry.id, title: entry.title, channel: entry.channel, duration: entry.duration, artwork: entry.artwork, address: isYouTube ? nil : entry.page)
+        }
+        phase = .found
+        note = "Pick the video you want to trim"
+    }
 }
 
 /// Reads YouTube's search results. YouTube is moving from one kind of item to another, so an answer

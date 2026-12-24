@@ -60,6 +60,23 @@ enum Wording {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
+    /// 4:32.6, for places where a tenth of a second matters.
+    static func moment(_ seconds: Double) -> String {
+        let tenths = Int((max(0, seconds) * 10).rounded())
+        let (h, m, s) = (tenths / 36_000, tenths / 600 % 60, tenths / 10 % 60)
+        return (h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)) + ".\(tenths % 10)"
+    }
+
+    /// 28.4 sec, 2:05 min or 1:02:09 hr
+    static func stretch(_ seconds: Double) -> String {
+        switch seconds {
+        case ..<9.95: return String(format: "%.1f sec", max(0, seconds))
+        case ..<59.5: return "\(Int(seconds.rounded())) sec"
+        case ..<3599.5: return clock(seconds) + " min"
+        default: return clock(seconds) + " hr"
+        }
+    }
+
     /// 1 hr 32 min
     static func length(_ seconds: Double) -> String {
         let minutes = Int((max(0, seconds) / 60).rounded())

@@ -42,6 +42,10 @@ enum Pref {
     static let downloadsAsList = "downloadsAsList"
     /// Where Encore's icon lies on the Desktop, or nothing.
     static let desktopIcon = "desktopIcon"
+    /// Parts are copied as they are, which takes seconds.
+    static let quickCut = "quickCut"
+    /// Set when Encore moved itself to Applications, to say so once.
+    static let hasMoved = "hasMoved"
 
     static func registerDefaults(_ defaults: UserDefaults = .standard) {
         defaults.register(defaults: [
