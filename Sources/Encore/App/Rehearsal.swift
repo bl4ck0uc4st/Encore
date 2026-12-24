@@ -83,7 +83,11 @@ enum Rehearsal {
         try? await Task.sleep(for: .seconds(1.5))
         say("HEARD trim picked \(desk.plan.ranges.map { "\($0.start) to \($0.end)" })")
         await photograph(window, "trim-picked", output)
-        model.download(desk.requests())
+        // Return presses the button, as it does for everyone at a keyboard.
+        for isDown in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: isDown)?.postToPid(getpid()) }
+        await wait(4) { !model.queue.items.isEmpty }
+        say("HEARD trim return: \(model.queue.items.count) downloads, key window \(window.isKeyWindow)")
+        if model.queue.items.isEmpty { model.download(desk.requests()) }
         desk.shape = .tall
         desk.framing = 0.3
         model.download(desk.requests())

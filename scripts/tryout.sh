@@ -200,6 +200,7 @@ CODE
   is_about() { awk -v a="$(length "$1")" -v b="$2" 'BEGIN { exit !(a > b - 0.1 && a < b + 0.1) }'; }
   check "the preview and the timeline open" seen "HEARD trim preview=ready pictures=true tools=true"
   check "the preview plays" seen "HEARD trim plays at [3-9]"
+  check "Return downloads the part" seen "HEARD trim return: 1 downloads"
   check "the part is saved, and nothing else" is_about "$OUT/Parts/Northern lights over Jasper (0.12 to 0.22).mp4" 9.5
   check "and once more as a tall film" is_about "$OUT/Parts/Northern lights over Jasper (0.12 to 0.22) 2.mp4" 9.5
   rm -rf "$OUT/Parts"

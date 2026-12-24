@@ -144,7 +144,7 @@ struct FilmTimeline: View {
         let low = TimelineLane.edge, high = lane.width - TimelineLane.edge
         return ForEach(Array(gaps.enumerated()), id: \.offset) { _, gap in
             let left = max(low, lane.x(gap.0)), right = min(high, lane.x(gap.1))
-            if right > left { Rectangle().fill(Theme.desk.opacity(0.72)).frame(width: right - left, height: size.film).offset(x: left, y: size.above) }
+            if right > left { Rectangle().fill(Theme.desk.opacity(0.6)).frame(width: right - left, height: size.film).offset(x: left, y: size.above) }
         }
         .allowsHitTesting(false)
     }
