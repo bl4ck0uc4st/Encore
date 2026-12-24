@@ -293,7 +293,7 @@ private struct TrimPreview: View {
         .environment(\.colorScheme, .dark)
         .overlay(alignment: .topLeading) {
             if player.state == .unavailable {
-                Label("Pictures only, this one can't be played before it's saved", systemImage: "photo.on.rectangle")
+                Label(player.canTryAgain ? "Pictures only. Click to try again." : "Pictures only, this one can't be played before it's saved", systemImage: "photo.on.rectangle")
                     .labelStyle(TightLabel()).font(.app(12, .semibold)).foregroundStyle(.white).padding(.horizontal, 11).frame(height: 28)
                     .background(Capsule().fill(Color(hex: 0x14051E, opacity: 0.7))).padding(12)
             }

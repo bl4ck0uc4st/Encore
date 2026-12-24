@@ -29,12 +29,17 @@ final class PreviewPlayer: ObservableObject {
     /// Told when the preview starts to make a sound.
     var onPlay: (() -> Void)?
 
+    /// Every way to play it, and those that haven't been tried yet.
+    private var ways: [PreviewSource] = []
+    private var others: [PreviewSource] = []
     private var opening: Task<Void, Never>?
+    /// It was playing when it broke off.
+    private var goesOn = false
     /// Hands out playlists for as long as the film is open.
     private var stream: PairStream?
     private var ticking: Any?
     private var watching: [NSKeyValueObservation] = []
-    private var ending: NSObjectProtocol?
+    private var endings: [NSObjectProtocol] = []
     private var goal: (seconds: Double, isExact: Bool)?
     private var isSeeking = false
 
@@ -50,32 +55,58 @@ final class PreviewPlayer: ObservableObject {
         close()
         self.duration = duration
         clock.now = start
-        guard !sources.isEmpty else { return state = .unavailable }
+        ways = sources
+        others = sources
+        tryNext()
+    }
+
+    func close() {
+        letGo()
+        ways = []
+        others = []
+        goesOn = false
+        state = .empty
+    }
+
+    /// There's a way to play it, even if none worked just now.
+    var canTryAgain: Bool { state == .unavailable && !ways.isEmpty }
+
+    private func tryNext() {
+        guard !others.isEmpty else { return state = .unavailable }
         state = .opening
         opening = Task { [weak self] in
-            for source in sources {
-                guard let self, !Task.isCancelled else { return }
-                if await self.opens(source) { return }
+            while let self, !Task.isCancelled, !self.others.isEmpty {
+                if await self.opens(self.others.removeFirst()) { return }
             }
             guard !Task.isCancelled else { return }
             self?.state = .unavailable
         }
     }
 
-    func close() {
+    /// A preview can end in the middle, for example when YouTube stops handing out one of its files. Another
+    /// way takes over at the same moment.
+    private func brokeOff(_ item: AVPlayerItem?) {
+        guard state == .ready, item === player.currentItem else { return }
+        NSLog("The preview broke off: \(item?.error?.localizedDescription ?? "no reason given")")
+        let wasPlaying = isPlaying
+        letGo()
+        goesOn = wasPlaying
+        tryNext()
+    }
+
+    private func letGo() {
         opening?.cancel()
         opening = nil
         halt()
         watching = []
         if let ticking { player.removeTimeObserver(ticking) }
         ticking = nil
-        if let ending { NotificationCenter.default.removeObserver(ending) }
-        ending = nil
+        endings.forEach { NotificationCenter.default.removeObserver($0) }
+        endings = []
         player.replaceCurrentItem(with: nil)
         stream = nil
         goal = nil
         isSeeking = false
-        state = .empty
     }
 
     private func opens(_ source: PreviewSource) async -> Bool {
@@ -112,21 +143,37 @@ final class PreviewPlayer: ObservableObject {
         ticking = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time.seconds) }
         }
-        ending = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.ended() }
-        }
+        endings = [
+            NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.ended() }
+            },
+            NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self, weak item] _ in
+                MainActor.assumeIsolated { self?.brokeOff(item) }
+            },
+        ]
         watching = [player.observe(\.timeControlStatus) { [weak self] player, _ in
             let isWaiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.isWaiting = isWaiting } }
+        }, item.observe(\.status) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.brokeOff(item) } }
         }]
         state = .ready
         let start = clock.now
         if start > 0 { seek(to: start) }
+        if goesOn { play() }
+        goesOn = false
     }
 
     // MARK: Playing
 
-    func toggle() { isPlaying ? halt() : play() }
+    func toggle() {
+        if canTryAgain {
+            others = ways
+            return tryNext()
+        }
+        isPlaying ? halt() : play()
+    }
 
     func play() {
         guard state == .ready, !isPlaying else { return }

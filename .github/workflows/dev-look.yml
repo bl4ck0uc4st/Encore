@@ -59,7 +59,7 @@ jobs:
         env:
           ENCORE_LIVE: "1"
         run: |
-          swift test --skip-build --disable-xctest --filter 'LiveTests/(cutsClipsAndMakesGIFs|trimsParts|trimsSound|previewsBeforeSaving|cutsSound|savesVideosInEveryContainer)' 2>&1 | tee "$RUNNER_TEMP/live.log" | grep -E '^LIVE|✘|✔|↳|Test run|recorded an issue' | cut -c1-900
+          swift test --skip-build --disable-xctest --filter 'LiveTests/(trimsParts|trimsSound|previewsBeforeSaving)' 2>&1 | tee "$RUNNER_TEMP/live.log" | grep -E '^LIVE|✘|✔|↳|Test run|recorded an issue' | cut -c1-900
 
   tryout:
     name: Try everything

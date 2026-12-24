@@ -367,6 +367,26 @@ struct LiveTests {
             #expect(!player.isPlaying)
             player.close()
         }
+        // One that ends halfway, as YouTube's do at times. The next one goes on from there.
+        let list = try String(contentsOf: site.root.appending(path: "hls/0.m3u8"), encoding: .utf8)
+        try list.replacingOccurrences(of: #"0-00[3-9]\.ts"#, with: "0-gone.ts", options: .regularExpression)
+            .write(to: site.root.appending(path: "hls/ends.m3u8"), atomically: true, encoding: .utf8)
+        let lucky = PreviewPlayer(), start = ProcessInfo.processInfo.systemUptime
+        lucky.isMuted = true
+        lucky.open([.film(site.page("hls/ends.m3u8"), agent: nil), .film(site.page("film.mp4"), agent: nil)], duration: 12, at: 3)
+        _ = await eventually(within: 40) { lucky.state != .opening }
+        lucky.play()
+        let goesOn = await eventually(within: 60) { lucky.clock.now > 7.5 }
+        Live.say("preview  one that ends: \(lucky.state), playing \(lucky.isPlaying), at \(Live.seconds(lucky.clock.now)) after \(Live.seconds(ProcessInfo.processInfo.systemUptime - start)), \(lucky.player.currentItem?.asset.description.prefix(200) ?? "")")
+        #expect(goesOn && lucky.isPlaying)
+        lucky.close()
+        // None works. Another try is up to the person.
+        lucky.open([.film(site.page("gone.mp4"), agent: nil)], duration: 12, at: 0)
+        #expect(await eventually(within: 20) { lucky.canTryAgain })
+        lucky.toggle()
+        #expect(lucky.state == .opening)
+        lucky.close()
+
         let pictures = TimelinePictures()
         pictures.open(info)
         #expect(await eventually(within: 10) { !pictures.isEmpty })

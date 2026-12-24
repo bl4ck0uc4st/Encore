@@ -89,7 +89,7 @@ private struct PlayControls: View {
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .disabled(player.state != .ready)
+            .disabled(player.state != .ready && !player.canTryAgain)
             .opacity(player.state == .ready ? 1 : 0.45)
             .help(player.isPlaying ? "Pause (Space)" : "Play (Space)")
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
