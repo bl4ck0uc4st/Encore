@@ -39,8 +39,7 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(github.event.head_commit.message, '(test)') }}
         run: |
           scripts/test.sh --skip-build > "$RUNNER_TEMP/test.log" 2>&1 && echo "ended well" || echo "ended with $?"
-          grep -E '✘|recorded an issue|Test run with|error|rash|signal|^EXIT' "$RUNNER_TEMP/test.log" | cut -c1-700 | head -60 || true
-          echo "---- the last lines"; tail -25 "$RUNNER_TEMP/test.log" | cut -c1-300
+          grep -E '✘|↳|recorded an issue|Test run with|error|rash|signal' "$RUNNER_TEMP/test.log" | cut -c1-900 | head -80 || true
 
   live:
     name: Real programs
@@ -60,7 +59,7 @@ jobs:
         env:
           ENCORE_LIVE: "1"
         run: |
-          swift test --skip-build --disable-xctest --filter 'LiveTests/(cutsClipsAndMakesGIFs|trimsParts|trimsSound|previewsBeforeSaving|cutsSound|savesVideosInEveryContainer)' 2>&1 | tee "$RUNNER_TEMP/live.log" | grep -E '^LIVE|✘|✔|Test run|recorded an issue' | cut -c1-600
+          swift test --skip-build --disable-xctest --filter 'LiveTests/(cutsClipsAndMakesGIFs|trimsParts|trimsSound|previewsBeforeSaving|cutsSound|savesVideosInEveryContainer)' 2>&1 | tee "$RUNNER_TEMP/live.log" | grep -E '^LIVE|✘|✔|↳|Test run|recorded an issue' | cut -c1-900
 
   tryout:
     name: Try everything

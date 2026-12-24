@@ -89,7 +89,7 @@ private struct Studio {
             demo.lay(demo.lighthouse, on: $0, picture: 3, at: 201) { trim in
                 trim.change { $0.choose(ClipRange(start: 187.3, end: 222.9)) }
                 trim.span.reveal(ClipRange(start: 187.3, end: 222.9))
-                trim.span.zoom(3, around: 205)
+                trim.span.zoom(2.2, around: 195)
                 trim.saving = .gif
             }
         }, size: NSSize(width: 960, height: 660))

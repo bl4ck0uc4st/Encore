@@ -1,38 +1,73 @@
 import SwiftUI
 
-/// Playing, setting the ends, splitting and zooming, right above the film.
-struct TrimTools: View {
+/// Playing, setting the ends, splitting and zooming, right above the film. In one row where there's room, in two otherwise.
+struct TrimButtons: View {
     @ObservedObject var trim: TrimDesk
+    let isOneRow: Bool
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(isRoomy: true, showsKeys: true)
-            row(isRoomy: true, showsKeys: false)
-            row(isRoomy: false, showsKeys: false)
+        if isOneRow {
+            ViewThatFits(in: .horizontal) {
+                row(showsKeys: true)
+                row(showsKeys: false)
+            }
+        } else {
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    PlayControls(trim: trim, player: trim.player, clock: trim.player.clock)
+                    Spacer(minLength: 4)
+                    ZoomButtons(trim: trim)
+                }
+                .frame(height: 40)
+                ViewThatFits(in: .horizontal) {
+                    ends(isShort: false, showsKeys: true, isWide: true)
+                    ends(isShort: false, showsKeys: false, isWide: true)
+                    ends(isShort: true, showsKeys: true, isWide: true)
+                    ends(isShort: true, showsKeys: false, isWide: true)
+                }
+                .frame(height: 34)
+            }
         }
     }
 
-    private func row(isRoomy: Bool, showsKeys: Bool) -> some View {
+    private func row(showsKeys: Bool) -> some View {
         HStack(spacing: 8) {
             PlayControls(trim: trim, player: trim.player, clock: trim.player.clock)
             Spacer(minLength: 10)
-            Button { trim.startHere() } label: { KeyLabel(title: "Start here", symbol: "arrow.right.to.line", key: showsKeys ? "I" : nil) }
-                .buttonStyle(LineButton(isSmall: true)).help("The part starts at this moment (I)")
-            Button { trim.endHere() } label: { KeyLabel(title: "End here", symbol: "arrow.left.to.line", key: showsKeys ? "O" : nil) }
-                .buttonStyle(LineButton(isSmall: true)).help("The part ends at this moment (O)")
-            CutButton(trim: trim, clock: trim.player.clock, showsKey: showsKeys)
+            ends(isShort: false, showsKeys: showsKeys, isWide: false)
             Spacer(minLength: 10)
-            if !trim.highlights.isEmpty { HighlightMenu(trim: trim, showsTitle: isRoomy) }
-            HStack(spacing: 2) {
-                RoundButton(symbol: "minus.magnifyingglass", label: "See more of the film (-)", size: 32) {
-                    withAnimation(.snappy(duration: 0.2)) { trim.span.zoom(1 / 1.8, around: trim.now) }
-                }
-                .disabled(trim.span.isWhole).opacity(trim.span.isWhole ? 0.4 : 1)
-                RoundButton(symbol: "plus.magnifyingglass", label: "Go closer (+)", size: 32) {
-                    withAnimation(.snappy(duration: 0.2)) { trim.span.zoom(1.8, around: trim.now) }
-                }
-                .disabled(trim.span.isClosest).opacity(trim.span.isClosest ? 0.4 : 1)
+            ZoomButtons(trim: trim)
+        }
+    }
+
+    private func ends(isShort: Bool, showsKeys: Bool, isWide: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button { trim.startHere() } label: {
+                KeyLabel(title: isShort ? "Start" : "Start here", symbol: "arrow.right.to.line", key: showsKeys ? "I" : nil, isWide: isWide)
             }
+            .buttonStyle(LineButton(isSmall: true)).help("The part starts at this moment (I)").accessibilityLabel("Start here")
+            Button { trim.endHere() } label: {
+                KeyLabel(title: isShort ? "End" : "End here", symbol: "arrow.left.to.line", key: showsKeys ? "O" : nil, isWide: isWide)
+            }
+            .buttonStyle(LineButton(isSmall: true)).help("The part ends at this moment (O)").accessibilityLabel("End here")
+            CutButton(trim: trim, clock: trim.player.clock, isShort: isShort, showsKey: showsKeys, isWide: isWide)
+        }
+    }
+}
+
+private struct ZoomButtons: View {
+    @ObservedObject var trim: TrimDesk
+
+    var body: some View {
+        HStack(spacing: 2) {
+            RoundButton(symbol: "minus.magnifyingglass", label: "See more of the film (-)", size: 32) {
+                withAnimation(.snappy(duration: 0.2)) { trim.span.zoom(1 / 1.8, around: trim.now) }
+            }
+            .disabled(trim.span.isWhole).opacity(trim.span.isWhole ? 0.4 : 1)
+            RoundButton(symbol: "plus.magnifyingglass", label: "Go closer (+)", size: 32) {
+                withAnimation(.snappy(duration: 0.2)) { trim.span.zoom(1.8, around: trim.now) }
+            }
+            .disabled(trim.span.isClosest).opacity(trim.span.isClosest ? 0.4 : 1)
         }
     }
 }
@@ -76,16 +111,18 @@ private struct PlayControls: View {
 private struct CutButton: View {
     @ObservedObject var trim: TrimDesk
     @ObservedObject var clock: PlayClock
+    let isShort: Bool
     let showsKey: Bool
+    let isWide: Bool
 
     var body: some View {
         let cut = trim.plan.cut(at: clock.now), isAdding = { if case .add = cut { return true } else { return false } }()
-        Button { trim.cutHere() } label: {
-            KeyLabel(title: isAdding ? "Add a part" : "Split here", symbol: isAdding ? "plus" : "scissors", key: showsKey ? "S" : nil)
-        }
-        .buttonStyle(LineButton(isSmall: true))
-        .disabled(cut == .nothing)
-        .help(isAdding ? "Another part starts here (S)" : "Two parts from here on (S)")
+        let title = isAdding ? (isShort ? "Add" : "Add a part") : (isShort ? "Split" : "Split here")
+        Button { trim.cutHere() } label: { KeyLabel(title: title, symbol: isAdding ? "plus" : "scissors", key: showsKey ? "S" : nil, isWide: isWide) }
+            .buttonStyle(LineButton(isSmall: true))
+            .disabled(cut == .nothing)
+            .help(isAdding ? "Another part starts here (S)" : "Two parts from here on (S)")
+            .accessibilityLabel(isAdding ? "Add a part" : "Split here")
     }
 }
 
@@ -94,42 +131,19 @@ private struct KeyLabel: View {
     let title: String
     let symbol: String
     let key: String?
+    /// Shares a row evenly with the others.
+    let isWide: Bool
 
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: symbol).font(.system(size: 11.5, weight: .bold))
-            Text(title)
+            Text(title).fixedSize()
             if let key {
                 Text(key).font(.app(11, .bold)).foregroundStyle(Theme.faint).frame(width: 18, height: 18)
                     .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Theme.sunken)).accessibilityHidden(true)
             }
         }
-    }
-}
-
-/// The three moments people go back to most, from YouTube's own numbers.
-private struct HighlightMenu: View {
-    @ObservedObject var trim: TrimDesk
-    let showsTitle: Bool
-
-    var body: some View {
-        Menu {
-            ForEach(Array(trim.highlights.enumerated()), id: \.offset) { index, range in
-                Button("\(Wording.clock(range.start)) to \(Wording.clock(range.end))" + (index == 0 ? ", the favourite" : "")) { trim.take(range) }
-            }
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "flame").font(.system(size: 12, weight: .bold)).foregroundStyle(Tint.amber.ink)
-                if showsTitle { Text("Most replayed") }
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.faint)
-            }
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(LineButton(isSmall: true))
-        .fixedSize()
-        .help("The parts people watch again and again")
-        .accessibilityLabel("Most replayed parts")
+        .frame(maxWidth: isWide ? .infinity : nil)
     }
 }
 
@@ -180,6 +194,10 @@ private struct PartList: View {
                 ForEach(Array(plan.parts.enumerated()), id: \.element.id) { index, part in
                     PartRow(trim: trim, part: part, number: isOnly ? nil : index + 1, isActive: !isOnly && part.id == plan.activeID)
                 }
+                if !plan.isWhole {
+                    Button("Start over") { trim.startOver() }.buttonStyle(WordButton()).padding(.leading, 7).padding(.top, 6)
+                }
+                if !trim.highlights.isEmpty { MostReplayed(trim: trim).padding(.top, plan.isWhole ? 6 : 14) }
                 if plan.isWhole {
                     VStack(alignment: .leading, spacing: 9) {
                         tip("arrow.left.and.right", "Drag the two ends of the film to the part you want.")
@@ -187,9 +205,7 @@ private struct PartList: View {
                         tip("scissors", "S splits it, so you can take something out of the middle.")
                     }
                     .padding(.horizontal, 6)
-                    .padding(.top, 10)
-                } else {
-                    Button("Start over") { trim.startOver() }.buttonStyle(WordButton()).padding(.leading, 7).padding(.top, 8)
+                    .padding(.top, 12)
                 }
             }
             .padding(.horizontal, 10)
@@ -204,6 +220,32 @@ private struct PartList: View {
             Text(text).font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The three moments people go back to most, from YouTube's own numbers.
+private struct MostReplayed: View {
+    @ObservedObject var trim: TrimDesk
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: "flame.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Tint.amber.ink)
+                Text("Most replayed").font(.app(12.5, .bold))
+            }
+            .padding(.leading, 7)
+            .padding(.bottom, 3)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            ForEach(Array(trim.highlights.enumerated()), id: \.offset) { index, range in
+                SideRow(time: range.start, text: Wording.stretch(range.length) + (index == 0 ? ", the favourite" : ""), isNow: false,
+                        isPicked: trim.plan.parts.contains { abs($0.start - range.start) < 0.1 && abs($0.end - range.end) < 0.1 },
+                        action: { trim.take(range) }) {
+                    if !trim.plan.isWhole { SideButton(title: "Add", help: "Add this moment as another part") { trim.take(range, asAnother: true) } }
+                }
+            }
+        }
+        .help("The moments people watch again and again")
     }
 }
 

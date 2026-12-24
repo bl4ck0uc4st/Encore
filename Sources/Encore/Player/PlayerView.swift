@@ -355,9 +355,15 @@ private struct FillingFilm: View {
 /// The picture of a film, and nothing around it.
 struct FilmSurface: NSViewRepresentable {
     let player: AVPlayer
+    /// Covers all of its place, for a place that has the shape of the film already.
+    var fills = false
 
     func makeNSView(context: Context) -> Surface { Surface(player) }
-    func updateNSView(_ view: Surface, context: Context) { if view.picture.player !== player { view.picture.player = player } }
+
+    func updateNSView(_ view: Surface, context: Context) {
+        if view.picture.player !== player { view.picture.player = player }
+        view.picture.videoGravity = fills ? .resizeAspectFill : .resizeAspect
+    }
 
     final class Surface: NSView {
         let picture = AVPlayerLayer()
@@ -367,6 +373,7 @@ struct FilmSurface: NSViewRepresentable {
             wantsLayer = true
             picture.player = player
             picture.videoGravity = .resizeAspect
+            picture.masksToBounds = true
             layer?.addSublayer(picture)
         }
 

@@ -53,13 +53,13 @@ struct WindowTests {
 
     /// Sends a key the way macOS does, through the app's own queue.
     private func press(_ characters: String, code: UInt16) throws {
-        let down = try key(characters, code: code), up = try key(characters, code: code, type: .keyUp)
-        // Posting an event ends the run loop that's turning. That must be the one in the next line, because
-        // without the outer one the whole test run would be over, and nobody would notice.
+        // Posting an event ends the run loop that's turning. That must be the one below, because without the
+        // outer one the whole test run would be over, and it would look like a success.
         RunLoop.main.perform(inModes: [.default]) {
             MainActor.assumeIsolated {
-                NSApp.postEvent(down, atStart: false)
-                NSApp.postEvent(up, atStart: false)
+                for type in [NSEvent.EventType.keyDown, .keyUp] {
+                    if let event = try? key(characters, code: code, type: type) { NSApp.postEvent(event, atStart: false) }
+                }
             }
         }
         while let event = NSApp.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.25), inMode: .default, dequeue: true) { NSApp.sendEvent(event) }

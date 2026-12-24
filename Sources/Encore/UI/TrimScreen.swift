@@ -41,7 +41,7 @@ private struct TrimReading: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        TrimLayout {
+        TrimLayout(ratio: 16.0 / 9) {
             ZStack {
                 Color(hex: 0x0C071A)
                 if let artwork = preview.artwork { Artwork([artwork]).opacity(0.45).blur(radius: 14) }
@@ -62,39 +62,82 @@ private struct TrimReading: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-        } tools: {
+        } tools: { _ in
             Color.clear
-        } film: {
-            Placeholder(radius: 10).frame(height: FilmTimeline.film).padding(.horizontal, TimelineLane.edge).padding(.top, FilmTimeline.above)
-                .frame(height: FilmTimeline.height, alignment: .top)
+        } film: { size in
+            Placeholder(radius: 10).frame(height: size.film).padding(.horizontal, TimelineLane.edge).padding(.top, size.above)
+                .frame(height: size.height, alignment: .top)
         } bar: {
-            EmptyView()
+            ActionBar { EmptyView() } action: { EmptyView() }
         }
+    }
+}
+
+/// How the window is shared out. The preview gets the shape of the video, the list beside it goes as far down
+/// as the buttons, and the film takes what's left.
+struct TrimRoom: Equatable {
+    /// Height of the preview.
+    let stage: CGFloat
+    /// Width of the list.
+    let side: CGFloat
+    /// Height of both together.
+    let columns: CGFloat
+    let film: FilmSize
+    /// All buttons fit next to each other.
+    let hasOneRow: Bool
+
+    static let gap: CGFloat = 20, below: CGFloat = 13
+    static func buttons(inOneRow isOneRow: Bool) -> CGFloat { isOneRow ? 40 : 40 + 10 + 34 }
+
+    init(in size: CGSize, ratio: CGFloat) {
+        let ratio = max(0.1, ratio), narrow: CGFloat = 324, isOneRow = size.width - narrow - Self.gap >= 760
+        let rows = 11 + 20 + 12 + Self.buttons(inOneRow: isOneRow)
+        let most = max(rows + 60, size.height - Self.below - FilmSize.small.height)
+        var stage = (size.width - narrow - Self.gap) / ratio, side = narrow
+        if stage > most - rows {
+            // More width than the preview can use. The list can, as long as the buttons still fit.
+            stage = most - rows
+            side = min(440, max(narrow, size.width - Self.gap - max(460, stage * ratio)))
+        }
+        // The list needs this much for its choices and a few lines.
+        let film = FilmSize.fitting(size.height - Self.below - min(most, max(stage + rows, 345)))
+        let columns = max(rows + 60, size.height - Self.below - film.height)
+        // A little that's left goes between the rows. More than that goes to the preview.
+        if columns - rows - stage > 44 { stage = columns - rows }
+        (self.stage, self.side, self.columns, self.film, hasOneRow) = (stage, side, columns, film, isOneRow)
     }
 }
 
 /// The preview with the choices beside it, the film under both across the whole width.
 private struct TrimLayout<Preview: View, Title: View, Side: View, Tools: View, Film: View, Bar: View>: View {
+    let ratio: CGFloat
     @ViewBuilder let preview: Preview
     @ViewBuilder let title: Title
     @ViewBuilder let side: Side
-    @ViewBuilder let tools: Tools
-    @ViewBuilder let film: Film
+    /// Told whether everything goes into one row.
+    @ViewBuilder let tools: (Bool) -> Tools
+    @ViewBuilder let film: (FilmSize) -> Film
     @ViewBuilder let bar: Bar
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                HStack(alignment: .top, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 11) {
-                        preview.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        title.frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+            GeometryReader { space in
+                let room = TrimRoom(in: space.size, ratio: ratio)
+                VStack(spacing: 0) {
+                    HStack(alignment: .top, spacing: TrimRoom.gap) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            preview.frame(maxWidth: .infinity).frame(height: room.stage)
+                            Spacer(minLength: 11)
+                            title.frame(maxWidth: .infinity, alignment: .leading).frame(height: 20)
+                            Spacer(minLength: 12)
+                            tools(room.hasOneRow).frame(height: TrimRoom.buttons(inOneRow: room.hasOneRow))
+                        }
+                        side.frame(width: room.side).frame(maxHeight: .infinity, alignment: .top).cardStyle(18, lifted: true)
                     }
-                    side.frame(width: 324).frame(maxHeight: .infinity, alignment: .top).cardStyle(18, lifted: true)
+                    .frame(height: room.columns)
+                    Spacer(minLength: 0)
+                    film(room.film).zIndex(1)
                 }
-                .frame(maxHeight: .infinity)
-                tools.frame(height: 44).padding(.top, 13).padding(.bottom, 4)
-                film.zIndex(1)
             }
             .padding(.horizontal, 32)
             .padding(.top, 4)
@@ -128,16 +171,16 @@ struct TrimPage: View {
     private var format: AudioFormat { AudioFormat(rawValue: formatName) ?? .m4a }
 
     var body: some View {
-        TrimLayout {
+        TrimLayout(ratio: TrimPreview.ratio(of: media)) {
             TrimPreview(trim: trim)
         } title: {
             TrimTitle(title: trim.saving == .sound ? (media.song ?? media.title) : media.title, channel: media.channel)
         } side: {
             TrimSide(media: media)
-        } tools: {
-            TrimTools(trim: trim)
-        } film: {
-            FilmTimeline(trim: trim)
+        } tools: { isOneRow in
+            TrimButtons(trim: trim, isOneRow: isOneRow)
+        } film: { size in
+            FilmTimeline(trim: trim, size: size)
         } bar: {
             ActionBar(summary: summary) {
                 FolderButton(isMusic: trim.saving == .sound)
@@ -222,18 +265,24 @@ private struct TrimPreview: View {
         player = trim.player
     }
 
-    private var ratio: CGFloat { CGFloat(min(3, max(0.4, trim.media?.ratio ?? 16.0 / 9))) }
+    static func ratio(of media: MediaInfo?) -> CGFloat { CGFloat(min(3, max(0.4, media?.ratio ?? 16.0 / 9))) }
+    private var ratio: CGFloat { Self.ratio(of: trim.media) }
 
     var body: some View {
         ZStack {
             Color(hex: 0x0C071A)
-            ZStack {
-                TrimStill(trim: trim, clock: player.clock, pictures: trim.pictures, needsSharp: player.state == .unavailable)
-                if player.state == .ready { FilmSurface(player: player.player) }
-                if trim.shape != .original { SliceFrame(trim: trim, ratio: ratio) }
+            GeometryReader { space in
+                // A hair's breadth of black at the edge would look like a mistake.
+                let shown = space.size.width / max(1, space.size.height), fits = abs(shown / ratio - 1) < 0.012
+                ZStack {
+                    TrimStill(trim: trim, clock: player.clock, pictures: trim.pictures, needsSharp: player.state == .unavailable)
+                    if player.state == .ready { FilmSurface(player: player.player, fills: fits) }
+                    if trim.shape != .original { SliceFrame(trim: trim, ratio: ratio) }
+                }
+                .aspectRatio(fits ? shown : ratio, contentMode: .fit)
+                .clipped()
+                .frame(width: space.size.width, height: space.size.height)
             }
-            .aspectRatio(ratio, contentMode: .fit)
-            .clipped()
             if player.state == .opening || (player.isWaiting && player.isPlaying) {
                 ProgressView().controlSize(.regular).tint(.white).padding(14).background(Circle().fill(.black.opacity(0.45)))
             } else if player.state == .ready, !player.isPlaying, trim.shape == .original {

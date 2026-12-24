@@ -1,12 +1,30 @@
 import AppKit
 import SwiftUI
 
+/// How high the pictures on the timeline are, and what's above them. A larger window has room for more.
+struct FilmSize: Equatable {
+    var above: CGFloat = 36
+    var film: CGFloat = 64
+    /// The times, and the thin line of the whole video.
+    static let below: CGFloat = 34
+    var height: CGFloat { above + film + Self.below }
+
+    static let small = FilmSize(), large = FilmSize(above: 52, film: 92)
+
+    /// Between the two, for a timeline that may be this high.
+    static func fitting(_ height: CGFloat) -> FilmSize {
+        let share = min(1, max(0, (height - small.height) / (large.height - small.height)))
+        return FilmSize(above: (small.above + share * (large.above - small.above)).rounded(), film: (small.film + share * (large.film - small.film)).rounded())
+    }
+}
+
 /// Where moments lie across the timeline. The handles need a little room at both ends.
 struct TimelineLane: Equatable {
     static let edge: CGFloat = 14
 
     var span: TimelineSpan
     var width: CGFloat
+    var size = FilmSize()
 
     var track: CGFloat { max(1, width - 2 * Self.edge) }
     func x(_ seconds: Double) -> CGFloat { Self.edge + track * CGFloat(span.place(of: seconds)) }
@@ -24,30 +42,27 @@ struct FilmTimeline: View {
         case playhead
     }
 
-    static let above: CGFloat = 36
-    static let film: CGFloat = 64
-    static let below: CGFloat = 34
-    static let height = above + film + below
-
+    let size: FilmSize
     @ObservedObject var trim: TrimDesk
     @ObservedObject var pictures: TimelinePictures
     @LocalState private var held: Grip? = nil
     @LocalState private var pointer: CGPoint? = nil
 
-    init(trim: TrimDesk) {
+    init(trim: TrimDesk, size: FilmSize) {
         self.trim = trim
+        self.size = size
         pictures = trim.pictures
     }
 
     var body: some View {
         GeometryReader { space in
-            let lane = TimelineLane(span: trim.span, width: space.size.width)
+            let lane = TimelineLane(span: trim.span, width: space.size.width, size: size)
             ZStack(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
                     if let heat = trim.media?.heat, !heat.isEmpty {
                         HeatCurve(heat: heat, span: lane.span)
                             .fill(LinearGradient(colors: [Tint.violet.ink.opacity(0.5), Tint.violet.ink.opacity(0.16)], startPoint: .top, endPoint: .bottom))
-                            .frame(width: lane.track, height: Self.above - 10)
+                            .frame(width: lane.track, height: size.above - 10)
                             .offset(x: TimelineLane.edge, y: 10)
                     }
                     strip(lane)
@@ -60,18 +75,18 @@ struct FilmTimeline: View {
                     if !lane.span.isWhole { Overview(trim: trim, lane: lane) }
                     Playhead(clock: trim.player.clock, trim: trim, lane: lane)
                 }
-                .frame(width: space.size.width, height: Self.height, alignment: .topLeading)
+                .frame(width: space.size.width, height: size.height, alignment: .topLeading)
                 .clipped()
                 if let pointer { bubble(at: pointer, lane) }
                 handles(lane)
             }
-            .frame(width: space.size.width, height: Self.height, alignment: .topLeading)
+            .frame(width: space.size.width, height: size.height, alignment: .topLeading)
             .contentShape(Rectangle())
             .gesture(drag(lane))
             .onContinuousHover(coordinateSpace: .local) { hover($0, lane) }
             .background { WheelListener { wheel($0, at: $1, lane) } }
         }
-        .frame(height: Self.height)
+        .frame(height: size.height)
     }
 
     // MARK: The film
@@ -80,27 +95,28 @@ struct FilmTimeline: View {
     private var shape: CGFloat { CGFloat(min(2.4, max(0.56, trim.media?.ratio ?? 16.0 / 9))) }
 
     private func strip(_ lane: TimelineLane) -> some View {
-        let count: CGFloat = max(1, (lane.track / (Self.film * shape)).rounded())
+        // Wide pictures lose a little at the sides here, because more of them say more about the film.
+        let count: CGFloat = max(1, (lane.track / (size.film * min(1.5, shape))).rounded())
         // Every frame keeps its place on the film, so the strip glides along when it's moved.
         let each: Double = lane.span.length / Double(count), width: CGFloat = lane.track / count
         let first = Int((lane.span.start / each + 0.001).rounded(.down)), last = max(first + 1, Int((lane.span.end / each - 0.001).rounded(.up)))
         return ZStack(alignment: .topLeading) {
-            Rectangle().fill(Theme.track).frame(width: lane.track, height: Self.film)
+            Rectangle().fill(Theme.track).frame(width: lane.track, height: size.film)
             ForEach(first..<last, id: \.self) { index in
                 let from = Double(index) * each
                 still(at: min(trim.duration, from + each / 2))
-                    .frame(width: width + 0.5, height: Self.film)
+                    .frame(width: width + 0.5, height: size.film)
                     .clipped()
                     .offset(x: lane.x(from) - TimelineLane.edge)
             }
             // Chapters are separate pieces of film.
             ForEach(cuts(lane), id: \.self) { cut in
-                Rectangle().fill(Theme.desk).frame(width: 2.5, height: Self.film).offset(x: lane.x(cut) - TimelineLane.edge - 1.25)
+                Rectangle().fill(Theme.desk).frame(width: 2.5, height: size.film).offset(x: lane.x(cut) - TimelineLane.edge - 1.25)
             }
         }
-        .frame(width: lane.track, height: Self.film, alignment: .topLeading)
+        .frame(width: lane.track, height: size.film, alignment: .topLeading)
         .rounded(10)
-        .offset(x: TimelineLane.edge, y: Self.above)
+        .offset(x: TimelineLane.edge, y: size.above)
         .accessibilityHidden(true)
     }
 
@@ -128,7 +144,7 @@ struct FilmTimeline: View {
         let low = TimelineLane.edge, high = lane.width - TimelineLane.edge
         return ForEach(Array(gaps.enumerated()), id: \.offset) { _, gap in
             let left = max(low, lane.x(gap.0)), right = min(high, lane.x(gap.1))
-            if right > left { Rectangle().fill(Theme.desk.opacity(0.72)).frame(width: right - left, height: Self.film).offset(x: left, y: Self.above) }
+            if right > left { Rectangle().fill(Theme.desk.opacity(0.72)).frame(width: right - left, height: size.film).offset(x: left, y: size.above) }
         }
         .allowsHitTesting(false)
     }
@@ -142,7 +158,7 @@ struct FilmTimeline: View {
                 .monospacedDigit()
                 .foregroundStyle(Theme.faint)
                 .fixedSize()
-                .position(x: min(lane.width - 16, max(16, x)), y: Self.above + Self.film + 13)
+                .position(x: min(lane.width - 16, max(16, x)), y: size.above + size.film + 13)
         }
         .accessibilityHidden(true)
     }
@@ -151,7 +167,8 @@ struct FilmTimeline: View {
 
     /// What lies under the mouse. The handles of the part that's being worked on come before all others.
     static func grip(at point: CGPoint, plan: TrimPlan, lane: TimelineLane) -> Grip {
-        if point.y > above - 8, point.y < above + film + 8 {
+        let size = lane.size
+        if point.y > size.above - 8, point.y < size.above + size.film + 8 {
             var best: (grip: Grip, far: CGFloat)?
             for part in [plan.active] + plan.parts.filter({ $0.id != plan.activeID }) {
                 for (grip, x) in [(Grip.start(part.id), lane.x(part.start) - TimelineLane.edge / 2), (.end(part.id), lane.x(part.end) + TimelineLane.edge / 2)] {
@@ -162,7 +179,7 @@ struct FilmTimeline: View {
             if let best { return best.grip }
         }
         // Above the film is the label of a part. It moves all of it.
-        if point.y <= above - 8, !plan.isWhole {
+        if point.y <= size.above - 8, !plan.isWhole {
             let moment = lane.seconds(point.x)
             if let part = plan.parts.first(where: { lane.x($0.start) - 14 <= point.x && point.x <= lane.x($0.end) + 14 }) { return .part(part.id, moment - part.start) }
         }
@@ -266,7 +283,7 @@ struct FilmTimeline: View {
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Theme.raised).shadow(color: Color(hex: 0x14051E, opacity: 0.28), radius: 12, y: 5))
         .fixedSize()
         .frame(width: 0, height: 0, alignment: .bottom)
-        .offset(x: min(lane.width - width / 2 - 6, max(width / 2 + 6, point.x)), y: Self.above - 8)
+        .offset(x: min(lane.width - width / 2 - 6, max(width / 2 + 6, point.x)), y: size.above - 8)
         .allowsHitTesting(false)
         .transition(.opacity)
         .accessibilityHidden(true)
@@ -289,8 +306,8 @@ struct FilmTimeline: View {
             ForEach([true, false], id: \.self) { isStart in
                 let x = isStart ? lane.x(part.start) - TimelineLane.edge : lane.x(part.end)
                 Color.clear
-                    .frame(width: TimelineLane.edge, height: Self.film)
-                    .offset(x: x, y: Self.above)
+                    .frame(width: TimelineLane.edge, height: size.film)
+                    .offset(x: x, y: size.above)
                     .accessibilityElement()
                     .accessibilityLabel(isStart ? "Start of the part" : "End of the part")
                     .accessibilityValue(Wording.moment(isStart ? part.start : part.end))
@@ -315,19 +332,31 @@ private struct PartWindow: View {
     let lane: TimelineLane
 
     var body: some View {
-        let edge = TimelineLane.edge, left = lane.x(part.start), right = lane.x(part.end), ink = isActive ? Tint.violet.ink : Tint.violet.ink.opacity(0.62)
-        let seen = (low: max(edge, left), high: min(lane.width - edge, right))
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(ink, lineWidth: 3)
-                .frame(width: max(2 * edge, right - left + 2 * edge), height: FilmTimeline.film)
-                .offset(x: left - edge, y: FilmTimeline.above)
-            grip(isStart: true, ink).offset(x: left - edge, y: FilmTimeline.above)
-            grip(isStart: false, ink).offset(x: right, y: FilmTimeline.above)
-            if seen.high > seen.low, !isWhole { label(ink).position(x: min(lane.width - 40, max(40, (seen.low + seen.high) / 2)), y: 17) }
+        // Close up, a long part would be miles wide. Nobody sees more of it than this.
+        let edge = TimelineLane.edge, left = max(-60, lane.x(part.start)), right = min(lane.width + 60, lane.x(part.end))
+        let ink = isActive ? Tint.violet.ink : Tint.violet.ink.opacity(0.62)
+        // Where it goes on out of view, it ends with the film.
+        let goesLeft = left < edge - 1, goesRight = right > lane.width - edge + 1
+        let low = goesLeft ? edge : left - edge, high = goesRight ? lane.width - edge : right + edge
+        if high > low + 2 {
+            ZStack(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(ink, lineWidth: 3)
+                        .frame(width: max(2 * edge, right - left + 2 * edge), height: lane.size.film)
+                    grip(isStart: true, ink)
+                    grip(isStart: false, ink).offset(x: right - left + edge)
+                }
+                .offset(x: left - edge - low)
+                .frame(width: high - low, height: lane.size.film, alignment: .topLeading)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: goesLeft ? 10 : 0, bottomLeadingRadius: goesLeft ? 10 : 0,
+                                                  bottomTrailingRadius: goesRight ? 10 : 0, topTrailingRadius: goesRight ? 10 : 0, style: .continuous))
+                .offset(x: low, y: lane.size.above)
+                if !isWhole { label(ink).position(x: min(lane.width - 40, max(40, (low + high) / 2)), y: lane.size.above - 25) }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private func grip(isStart: Bool, _ ink: Color) -> some View {
@@ -336,7 +365,7 @@ private struct PartWindow: View {
                                    bottomTrailingRadius: isStart ? 0 : 11, topTrailingRadius: isStart ? 0 : 11, style: .continuous).fill(ink)
             Capsule().fill(Theme.card).frame(width: 2.5, height: 20)
         }
-        .frame(width: TimelineLane.edge, height: FilmTimeline.film)
+        .frame(width: TimelineLane.edge, height: lane.size.film)
     }
 
     @ViewBuilder
@@ -365,11 +394,11 @@ private struct Playhead: View {
     var body: some View {
         let x = lane.x(clock.now)
         ZStack(alignment: .top) {
-            Capsule().fill(.white).frame(width: 3, height: FilmTimeline.film + 10).shadow(color: .black.opacity(0.5), radius: 2)
+            Capsule().fill(.white).frame(width: 3, height: lane.size.film + 10).shadow(color: .black.opacity(0.5), radius: 2)
             Circle().fill(Theme.main).overlay(Circle().strokeBorder(.white, lineWidth: 2)).frame(width: 13, height: 13).offset(y: -5)
         }
         .frame(width: 13)
-        .offset(x: x - 6.5, y: FilmTimeline.above - 5)
+        .offset(x: x - 6.5, y: lane.size.above - 5)
         .opacity(lane.isInView(x) ? 1 : 0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -427,7 +456,7 @@ private struct Overview: View {
             before = start
             trim.span.pan(start + Double(change.translation.width / scale) - trim.span.start)
         }.onEnded { _ in before = nil })
-        .offset(x: TimelineLane.edge, y: FilmTimeline.above + FilmTimeline.film + 23)
+        .offset(x: TimelineLane.edge, y: lane.size.above + lane.size.film + 23)
     }
 }
 

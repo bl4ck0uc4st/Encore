@@ -172,7 +172,7 @@ struct TimelineTests {
 
     @Test func findsWhatIsUnderTheMouse() {
         var plan = TrimPlan(duration: 100, start: 20, end: 40)
-        let lane = TimelineLane(span: TimelineSpan(duration: 100), width: 1028), film = FilmTimeline.above + 20
+        let lane = TimelineLane(span: TimelineSpan(duration: 100), width: 1028), film = lane.size.above + 20
         #expect(lane.x(0) == 14 && lane.x(100) == 1014)
         #expect(abs(lane.seconds(lane.x(37.5)) - 37.5) < 0.001)
         func grip(_ x: CGFloat, _ y: CGFloat) -> FilmTimeline.Grip { FilmTimeline.grip(at: CGPoint(x: x, y: y), plan: plan, lane: lane) }
@@ -189,6 +189,26 @@ struct TimelineTests {
         #expect(grip(lane.x(40) + 1, film) == .end(first))
         #expect(FilmTimeline.grip(at: CGPoint(x: 500, y: 10), plan: TrimPlan(duration: 100), lane: lane) == .playhead)
     }
+
+    /// Nothing black around the preview in the window as it first opens, and no window that doesn't add up.
+    @Test func sharesTheWindowOut() {
+        let usual = TrimRoom(in: CGSize(width: 956, height: 664), ratio: 16.0 / 9)
+        #expect(abs(usual.stage - usual.stageWithoutBars(956)) < 0.5)
+        #expect(usual.film == .large && usual.side == 324 && !usual.hasOneRow)
+        for size in [CGSize(width: 676, height: 530), CGSize(width: 956, height: 664), CGSize(width: 1156, height: 744), CGSize(width: 1636, height: 899), CGSize(width: 2276, height: 1200)] {
+            for ratio: CGFloat in [0.5625, 1, 16.0 / 9, 2.4] {
+                let room = TrimRoom(in: size, ratio: ratio), what: Comment = "\(size), \(ratio): \(room)"
+                #expect(abs(room.columns + TrimRoom.below + room.film.height - size.height) < 0.5, what)
+                #expect(room.columns >= 344, what)
+                #expect(room.stage + 43 + TrimRoom.buttons(inOneRow: room.hasOneRow) <= room.columns + 0.5, what)
+                #expect(size.width - TrimRoom.gap - room.side >= 332, what)
+            }
+        }
+    }
+}
+
+private extension TrimRoom {
+    func stageWithoutBars(_ width: CGFloat) -> CGFloat { (width - side - Self.gap) * 9 / 16 }
 }
 
 struct TrimReadingTests {
