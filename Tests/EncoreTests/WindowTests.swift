@@ -140,6 +140,8 @@ struct WindowTests {
         model.desk.show(.ready(media), text: "https://youtu.be/dQw4w9WgXcQ", quality: 1080)
         try await settle()
         window.makeFirstResponder(nil)
+        // Without its tools, Encore would offer to get them first.
+        model.tools.pretend(.installing, rows: [:], versions: [:])
         press("\r", code: 36)
         #expect(await eventually(within: 3) { model.queue.items.count == 1 }, "\(focus)")
         #expect(model.queue.items.first?.request.title == "A video")
@@ -163,6 +165,7 @@ struct WindowTests {
         #expect(await eventually(within: 3) { model.trim.plan.parts.count == 2 })
         press("\u{7f}", code: 51)
         #expect(await eventually(within: 3) { model.trim.plan.ranges == [ClipRange(start: 20, end: 30)] }, "\(model.trim.plan)")
+        model.tools.pretend(.installing, rows: [:], versions: [:])
         press("\r", code: 36)
         #expect(await eventually(within: 3) { model.queue.items.count == 1 }, "\(focus)")
         #expect(model.queue.items.first?.request.isPart == true)

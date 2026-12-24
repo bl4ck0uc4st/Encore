@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0
+
+- **Trim.** Paste a link, see the whole video on a timeline, and download only the part you want, exact to the frame
+- **Several parts.** Split, take out the middle, and save the rest as one film or as separate files
+- **Find the moment.** By chapter, by what's said, or by what people replay most
+- **Any shape.** Upright for Shorts, Reels and TikTok, square, a GIF, or just the sound
+- **One click into Applications.** Opened from its disk image, Encore offers to move itself. From there it updates and reopens on its own
+- **Buttons for your browser.** One opens the video you're watching in Encore, the other puts it on the timeline at the same moment. Set them up under Settings, General
+
+Needs macOS 14 or later, on Apple silicon or Intel. If you have 1.1 in your Applications folder, Encore gets this one by itself. If you're new, macOS asks before it opens Encore for the first time: open **System Settings → Privacy & Security** and click **Open Anyway**.
+
 ## 1.1.1
 
 - **The player in full screen.** The way back to Encore is at the left edge now, in line with the buttons at the bottom, for songs and films

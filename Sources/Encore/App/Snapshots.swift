@@ -94,6 +94,21 @@ private struct Studio {
             }
         }, size: NSSize(width: 960, height: 660))
         await shoot("trim-start", light, demo.model(.trim) { _ in })
+        await shoot("trim-reading", light, demo.model(.trim) { $0.desk.show(.reading(demo.arriving), text: "youtube.com/watch?v=aurora") })
+        await shoot("trim-whole", light, demo.model(.trim) { demo.lay(demo.aurora, on: $0, picture: 1, at: 0) { _ in } })
+        await shoot("trim-chapters", light, demo.model(.trim) {
+            demo.lay(demo.aurora, on: $0, picture: 1, at: 380) { trim in
+                trim.take(ClipRange(start: 330, end: 471), name: "All over the sky")
+                trim.side = .chapters
+                trim.saving = .sound
+            }
+        })
+        await shoot("trim-upright", dark, demo.model(.trim) {
+            demo.lay(demo.upright, on: $0, picture: 3, at: 21) { trim in trim.change { $0.choose(ClipRange(start: 12, end: 38.5)) } }
+        })
+        await shoot("trim-large", light, demo.model(.trim) {
+            demo.lay(demo.aurora, on: $0, picture: 1, at: 341) { trim in trim.change { $0.choose(ClipRange(start: 316.4, end: 392)) } }
+        }, size: NSSize(width: 1440, height: 870))
         await shoot("video-dark", dark, demo.model(.video) { watching($0, 2160) })
         await shoot("audio", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) })
         await shoot("spotify", light, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
@@ -258,6 +273,22 @@ private struct Demo {
         info.words = WordsSource(address: URL(string: "https://www.youtube.com/words")!, language: "en", isAutomatic: true)
         return info
     }
+
+    /// A film made for phones.
+    var upright: MediaInfo {
+        var info = MediaInfo(id: "upright", page: URL(string: "https://www.youtube.com/shorts/upright")!, title: "One minute with the light on",
+                             channel: "Slow Light Films", duration: 58, artwork: video(3), isYouTube: true)
+        info.streams = [(1920, 1080), (1280, 720)].map { height, width in
+            var stream = MediaStream(id: "\(height)")
+            (stream.height, stream.width, stream.video, stream.fps) = (height, width, .h264, 60)
+            return stream
+        }
+        info.storyboards = [reel(3, 58)]
+        return info
+    }
+
+    /// The video as it looks before YouTube has told all about it.
+    var arriving: MediaDesk.Preview { .init(link: .video(id: "aurora", list: nil, music: false), title: aurora.title, channel: aurora.channel, artwork: video(1)) }
 
     /// Twenty-five frames of a film on one sheet, the way YouTube keeps them.
     private func reel(_ number: Int, _ seconds: Double) -> Storyboard {

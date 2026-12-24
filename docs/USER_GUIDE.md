@@ -8,6 +8,7 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 - [Search instead of a link](#search-instead-of-a-link)
 - [Video](#video)
 - [Audio](#audio)
+- [Trim](#trim)
 - [Playlists and channels](#playlists-and-channels)
 - [Spotify](#spotify)
 - [Downloads](#downloads)
@@ -21,6 +22,10 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 - [Uninstall](#uninstall)
 
 ## The first start
+
+Encore belongs into your Applications folder. If you open it straight from the disk image, it offers to move there with one click, and ejects the disk when it's done.
+
+<img src="images/move.webp" width="430" alt="A window that asks whether to move Encore to Applications">
 
 Encore needs three free programs: **yt-dlp** reads links and downloads, **FFmpeg** joins picture and sound, and **Deno** runs the checks YouTube asks for. Encore gets them from their makers on GitHub, compares each one with its published fingerprint, and keeps them in its own folder. That's about 130 MB, once. Nothing else on your Mac changes and you don't need a password.
 
@@ -75,8 +80,8 @@ Each row is one size, and the number on the right is how big the file will be, s
 | **Chapters and cover** | Puts both inside the file |
 | **Subtitles** | Adds the ones in your language, set in Settings |
 | **Skip sponsors** | Leaves out parts that viewers marked in SponsorBlock |
-| **Keep only a part** | Drag the two handles or type the times. Only that part is downloaded |
-| **Save it as a GIF** | Turns the picked part into a looping GIF, 30 seconds at most |
+
+Only need a part, or a GIF of it? Click **Trim** below the title, and the video goes [on the timeline](#trim).
 
 **About 1440p, 4K and 8K:** YouTube only has these in newer formats. Which ones QuickTime opens depends on your Mac. When yours can't, Encore says so and offers to convert the file. That takes a while, because the whole picture is written again. IINA and VLC play the file as it is.
 
@@ -89,7 +94,38 @@ Each row is one size, and the number on the right is how big the file will be, s
 - **Cover and details** adds title, artist, album and picture. The cover is cut square.
 - **One song per chapter** turns a full album or a mix into numbered songs in a folder. It shows up when the video has chapters.
 - **Cut talking and sponsors** removes the parts without music that viewers marked.
-- **Ringtone** saves up to 40 seconds as an .m4r file with a soft start and end. Connect your iPhone, open it in Finder and drag the file onto it.
+- **Ringtone** saves up to 40 seconds as an .m4r file with a soft start and end. Drag the two handles to the part you like. Then connect your iPhone, open it in Finder and drag the file onto it.
+- **Trim** below the title is for any other part. It works for sound as it does for videos.
+
+## Trim
+
+<img src="images/trim.webp" width="820" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved">
+
+Paste a link here, or click **Trim** next to a video you've opened. The whole video lies on a timeline, and only what you pick from it is downloaded. What you see and hear before that is a preview.
+
+**Pick your part** in the way you like best:
+
+- **Drag the two ends** of the film. Near a chapter they click into place.
+- **Let it play** with <kbd>Space</kbd>, and press <kbd>I</kbd> where your part starts and <kbd>O</kbd> where it ends.
+- **Type the times** on the right, down to a tenth of a second.
+- **Click a chapter**, or one of the three moments people replay most.
+- **Search the words.** When a video has subtitles, everything that's said is listed under **Words**. Click a line to go there. **Start** and **End** next to it set your part.
+- **Bring a moment along.** A link with a time in it, such as `&t=95s`, opens there, with the next 30 seconds picked.
+
+**Keep several parts.** <kbd>S</kbd> splits a part where the playhead is, so you can take something out of the middle. Beside a part, the same key adds another one. **One file with all parts** joins them, and without it each part becomes a file of its own. Under **Chapters**, one button makes a file of every chapter.
+
+**Look closer.** Pinch, turn a mouse wheel, or press <kbd>+</kbd> and <kbd>-</kbd>. The thin line at the bottom shows where you are. The arrow keys go one second, five with <kbd>⇧</kbd>, and one frame with <kbd>⌥</kbd>.
+
+| Choice | What it does |
+| --- | --- |
+| **Video**, **Sound** or **GIF** | What your part becomes. Sound comes in every format of the Audio section, and a GIF is 30 seconds long at most |
+| **The three shapes** | As it is, upright with 1080 by 1920 for Shorts, Reels and TikTok, or square. Drag the bright frame in the preview to what matters |
+| **Exact** | Starts and ends on the very frame. Your part is written again for that, in high quality |
+| **Quick** | Keeps the original picture and is done in seconds. Some apps show a moment before the start |
+
+The part that's picked plays over and over, so you hear whether it starts in the right place. <kbd>L</kbd> turns that off and <kbd>M</kbd> mutes it.
+
+Now and then YouTube doesn't hand out a preview. Then you see the pictures of the timeline in its place, and everything else works as usual.
 
 ## Playlists and channels
 
@@ -168,19 +204,14 @@ If the page doesn't open, click **It doesn't open on my phone**. Usually it's a 
 
 - **Shortcut:** copy a link anywhere and press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd>. A small card in the corner tells you that it's downloading, with your usual quality.
 - **Menu bar:** the icon shows what's running and downloads the copied link.
-- **Bookmark or Shortcuts:** open `encore://add?url=` followed by the address. Encore opens the link and waits for you.
-
-This bookmark sends the page you're looking at to Encore. Make a new bookmark in your browser and paste this as its address:
-
-```
-javascript:location.href='encore://add?url='+encodeURIComponent(location.href)
-```
+- **Buttons for your browser:** click **Set up…** under Settings, General. A page opens with two buttons that you drag to your bookmarks bar. **Save with Encore** opens the video you're watching, and **Trim with Encore** puts it on the timeline at the moment you're at.
+- **Shortcuts and other apps:** open `encore://add?url=` or `encore://trim?url=` followed by the address. Encore opens the link and waits for you.
 
 ## Settings
 
 | Page | What's there |
 | --- | --- |
-| **General** | Light or dark, updates, folders, icons in the menu bar and on the Desktop, the shortcut, offers for copied links, messages, Apple Music |
+| **General** | Updates, light or dark, folders, icons in the menu bar and on the Desktop, the shortcut, buttons for your browser, offers for copied links, messages, Apple Music |
 | **Downloads** | Your usual quality and format, subtitle language, how many at once, a speed limit, your browser's sign-in |
 | **Tools** | Versions of the download tools, reinstalling, nightly builds |
 | **About** | Version, links and the uninstall button |
@@ -195,6 +226,7 @@ Encore looks for a new version when it starts and every few hours. When there is
 
 - **Look now:** choose **Encore → Check for Updates…**, click the words at the top right, or use the button under Settings, General.
 - **Decide yourself:** turn off **Install updates automatically**, in the same place. Encore still tells you, but fetches nothing until you say so.
+- **Not in Applications yet?** An app can't replace itself on a disk image. Encore offers to move to Applications first, and an update you've already started goes there by itself.
 - **Version 1.0** can't update itself yet. Download the disk image once more and drag Encore onto Applications.
 
 If macOS doesn't let Encore replace itself, allow it in System Settings under **Privacy & Security → App Management** and try again. After an update, macOS may ask again for things you've allowed before, such as Full Disk Access.
