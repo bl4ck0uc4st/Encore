@@ -35,10 +35,22 @@ struct DownloadEngine: Sendable {
     // MARK: Video
 
     private func video(_ request: DownloadRequest, _ options: VideoOptions, _ staging: URL, _ report: @escaping Report) async throws -> EngineResult {
-        if options.clip != nil { report(.stage(Self.cutting, fraction: nil)) }
-        let exact = Self.details(for: request.page, in: staging)?.stream(for: options)
-        let selection = EngineArguments.video(options, isYouTube: request.isYouTube, exact: exact)
-        var file = try await fetchVideo(request.page, selection: selection, clip: options.clip, staging: staging, report: report)
+        var file: URL
+        if let parts = options.parts, !parts.isEmpty {
+            file = try await film(of: parts, request, options, staging, report)
+        } else {
+            if options.clip != nil { report(.stage(Self.cutting, fraction: nil)) }
+            let exact = Self.details(for: request.page, in: staging)?.stream(for: options)
+            let selection = EngineArguments.video(options, isYouTube: request.isYouTube, exact: exact)
+            file = try await fetchVideo(request.page, selection: selection, clip: options.clip, staging: staging, report: report)
+        }
+        // Several parts of one video would all look the same in the list, so each brings its own picture.
+        var picture: Data?
+        if options.isPart {
+            let still = staging.appending(path: "still.jpg")
+            try? await kit.still(file, at: min(1, (request.duration ?? 2) / 3), to: still)
+            picture = try? Data(contentsOf: still)
+        }
 
         if options.gif {
             let step = "Making the GIF"
@@ -56,10 +68,57 @@ struct DownloadEngine: Sendable {
                 file = output
             }
         }
+        return EngineResult(files: [try deliver(file, named: Self.name(request, options.clip, options.parts), to: request.folder)], cover: picture)
+    }
+
+    /// "A walk (0.42 to 1.10)" for one part and "A walk (3 parts)" for several in one file.
+    private static func name(_ request: DownloadRequest, _ clip: ClipRange?, _ parts: [ClipRange]?) -> String {
         var name = FileNaming.clean(request.title)
-        if let clip = options.clip { name += " (\(Wording.clock(clip.start).replacingOccurrences(of: ":", with: ".")) to \(Wording.clock(clip.end).replacingOccurrences(of: ":", with: ".")))" }
+        // Chapters go by their own names.
+        if request.group != nil {
+        } else if let parts {
+            name += " (\(Wording.count(parts.count, "part")))"
+        } else if let clip {
+            func time(_ seconds: Double) -> String { Wording.clock(seconds).replacingOccurrences(of: ":", with: ".") }
+            name += " (\(time(clip.start)) to \(time(clip.end)))"
+        }
         if request.numbersFile, let position = request.position { name = String(format: "%02d ", position) + name }
-        return EngineResult(files: [try deliver(file, named: name, to: request.folder)])
+        return name
+    }
+
+    /// Cuts every part by itself, all in the same way, and joins them. Parts that are finished stay, so a paused
+    /// download carries on with the next one.
+    private func film(of parts: [ClipRange], _ request: DownloadRequest, _ options: VideoOptions, _ staging: URL, _ report: @escaping Report) async throws -> URL {
+        let manager = FileManager.default, whole = max(0.1, parts.reduce(0) { $0 + $1.length })
+        var pieces: [URL] = [], done = 0.0
+        for (index, part) in parts.enumerated() {
+            try Task.checkCancellation()
+            let step = "Cutting part \(index + 1) of \(parts.count)", before = done
+            report(.stage(step, fraction: before / whole))
+            let piece = staging.appending(path: "part-\(index + 1).mp4")
+            if !manager.fileExists(atPath: piece.path) {
+                let work = staging.appending(path: "work-\(index + 1)", directoryHint: .isDirectory)
+                try manager.createDirectory(at: work, withIntermediateDirectories: true)
+                var single = options
+                single.parts = nil
+                single.clip = part
+                single.isQuick = nil
+                single.gif = false
+                single.extras = false
+                single.container = .mp4
+                let file = try await fetchVideo(request.page, selection: EngineArguments.video(single, isYouTube: request.isYouTube), clip: part, staging: work) { update in
+                    if case .stage(_, let share) = update { report(.stage(step, fraction: (before + (share ?? 0) * part.length) / whole)) }
+                }
+                try manager.moveItem(at: file, to: piece)
+                try? manager.removeItem(at: work)
+            }
+            pieces.append(piece)
+            done += part.length
+        }
+        report(.stage("Joining the parts", fraction: nil))
+        let film = staging.appending(path: "joined.mp4")
+        try await kit.join(pieces, to: film, title: options.extras ? request.title : nil, source: request.page.absoluteString)
+        return film
     }
 
     /// Leaves out an extra the site can't deliver. The video is still worth having without it, and
@@ -92,8 +151,14 @@ struct DownloadEngine: Sendable {
     private func audio(_ request: DownloadRequest, _ options: AudioOptions, _ staging: URL, _ report: @escaping Report) async throws -> EngineResult {
         let wantsCover = options.extras || options.splitChapters
         async let loadingCover = wantsCover ? self.cover([request.artwork], page: request.page, staging: staging) : nil
-        let file = try await fetch(request.page, selection: EngineArguments.audio(options.format, skipSponsors: options.skipSponsors, isYouTube: request.isYouTube),
-                                   staging: staging, report: report)
+        let (fetched, range) = try await soundFile(request, options, staging, report)
+        var file = fetched
+        if let parts = options.parts, !parts.isEmpty {
+            report(.stage("Joining the parts", fraction: nil))
+            let joined = staging.appending(path: "joined.flac")
+            try await kit.join(parts, of: file, to: joined)
+            file = joined
+        }
         let facts = try await kit.facts(file)
         let picture = await loadingCover
         let step = Self.stepName(options.format, codec: facts.soundCodec)
@@ -112,10 +177,28 @@ struct DownloadEngine: Sendable {
         }
         let output = staging.appending(path: "finished.\(options.format.fileExtension)")
         try await kit.sound(file, codec: facts.soundCodec, to: output, format: options.format, bitrate: options.bitrate, tags: tags,
-                            cover: picture, range: options.clip, length: facts.duration) { report(.stage(step, fraction: $0)) }
-        var name = FileNaming.clean(request.title)
-        if request.numbersFile, let position = request.position { name = String(format: "%02d ", position) + name }
+                            cover: picture, range: range, length: facts.duration) { report(.stage(step, fraction: $0)) }
+        // A ringtone goes by the song's name alone.
+        let name = Self.name(request, options.format == .ringtone ? nil : options.clip, options.parts)
         return EngineResult(files: [try deliver(output, named: name, to: request.folder)], cover: picture.flatMap { try? Data(contentsOf: $0) })
+    }
+
+    /// The sound, and which part of that file is still to be cut out. The sound of an hour is big, so then only
+    /// the part is fetched. A shorter one is here in a moment, and cutting it here is exact.
+    private func soundFile(_ request: DownloadRequest, _ options: AudioOptions, _ staging: URL, _ report: @escaping Report) async throws -> (URL, ClipRange?) {
+        func selection(_ clip: ClipRange?) -> [String] {
+            EngineArguments.audio(options.format, skipSponsors: options.skipSponsors, isYouTube: request.isYouTube, clip: clip)
+        }
+        if let clip = options.clip, options.format != .ringtone, let whole = Self.details(for: request.page, in: staging)?.duration, whole > 1200, clip.length < whole / 2 {
+            let work = staging.appending(path: "work", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            do {
+                return (try await fetch(request.page, selection: selection(clip), clip: clip, staging: work, report: report), nil)
+            } catch let problem as Problem where problem.mayWorkPlainly || problem.kind == .converting {
+                // Some sites only give out the whole.
+            }
+        }
+        return (try await fetch(request.page, selection: selection(nil), staging: staging, report: report), options.clip)
     }
 
     /// Turns a long mix or full album into one tagged song per chapter. The folder appears in one go

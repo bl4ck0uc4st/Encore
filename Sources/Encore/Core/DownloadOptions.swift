@@ -109,12 +109,36 @@ struct VideoOptions: Codable, Hashable {
     var automaticSubtitles = true
     var skipSponsors = false
     var convertForApple = false
+    /// Only this part.
     var clip: ClipRange?
     var gif = false
 
+    // Newer choices are optional, so downloads that were saved before them can still be read.
+
+    /// Several parts that become one film.
+    var parts: [ClipRange]?
+    /// Copies the part instead of making it anew. That takes seconds and keeps the original picture, but
+    /// the file holds a few seconds before the start, which some apps show.
+    var isQuick: Bool?
+    var shape: FrameShape?
+    /// Where the slice for another shape sits, from 0 to 1.
+    var framing: Double?
+    /// Width over height of the picture on the site.
+    var ratio: Double?
+
+    /// True when only a part is wanted, or several.
+    var isPart: Bool { clip != nil || parts != nil }
+    var copiesPart: Bool { clip != nil && isQuick == true && !gif && (shape ?? .original) == .original }
+
     var summary: String {
         if gif { return "GIF" }
-        let size = shortSide.map { VideoQuality.name(for: $0) } ?? "Best quality"
+        let size: String
+        switch shape ?? .original {
+        case .original: size = shortSide.map { VideoQuality.name(for: $0) } ?? "Best quality"
+        case .tall: size = "Tall"
+        case .square: size = "Square"
+        }
+        if let parts { return "\(size) video of \(parts.count) parts" }
         return "\(size) video" + (clip == nil ? "" : " clip")
     }
 }
@@ -127,9 +151,14 @@ struct AudioOptions: Codable, Hashable {
     var clip: ClipRange?
     /// Saves each chapter as its own song.
     var splitChapters = false
+    /// Several parts that become one file.
+    var parts: [ClipRange]?
+
+    var isPart: Bool { clip != nil || parts != nil }
 
     var summary: String {
         if format == .ringtone { return "Ringtone" }
+        if let parts { return "\(format.label) audio of \(parts.count) parts" }
         return format.label + " audio" + (clip == nil ? "" : " clip")
     }
 }

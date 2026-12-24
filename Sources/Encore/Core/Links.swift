@@ -127,6 +127,36 @@ enum LinkParser {
         return nil
     }
 
+    /// The moment a link was copied at: "?t=1m5s", "&t=65" or "#t=65", and an end if there is one.
+    static func moment(in text: String) -> (start: Double, end: Double?)? {
+        guard let match = text.range(of: #"https?://\S+"#, options: .regularExpression) ?? text.range(of: #"\S+/\S+"#, options: .regularExpression),
+              let parts = URLComponents(string: String(text[match])) else { return nil }
+        var items = parts.queryItems ?? []
+        items += URLComponents(string: "?" + (parts.fragment ?? ""))?.queryItems ?? []
+        func seconds(_ names: [String]) -> Double? {
+            items.first { names.contains($0.name) }?.value.flatMap(Self.seconds)
+        }
+        let start = seconds(["t", "start", "time_continue"]), end = seconds(["end"])
+        guard let start = start ?? (end == nil ? nil : 0), start > 0 || end != nil else { return nil }
+        return (start, end.flatMap { $0 > start ? $0 : nil })
+    }
+
+    /// Reads 65, 65s, 1m5s, 1h2m3s and 1:05.
+    private static func seconds(_ text: String) -> Double? {
+        if let plain = Wording.seconds(from: text) { return plain }
+        var total = 0.0, number = ""
+        for letter in text.lowercased() {
+            if letter.isASCII, letter.isNumber || letter == "." {
+                number.append(letter)
+                continue
+            }
+            guard let value = Double(number), let unit = ["h": 3600.0, "m": 60, "s": 1][letter] else { return nil }
+            total += value * unit
+            number = ""
+        }
+        return number.isEmpty ? total : Double(number).map { total + $0 }
+    }
+
     private static func channel(_ name: String, tab: String?) -> Link? {
         let tab = tab.flatMap { ["shorts", "streams"].contains($0) ? $0 : nil } ?? "videos"
         return URL(string: "https://www.youtube.com/\(name)/\(tab)").map { .channel($0) }

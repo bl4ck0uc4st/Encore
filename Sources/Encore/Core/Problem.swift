@@ -5,7 +5,7 @@ struct Problem: Error, Hashable, Codable {
     enum Kind: String, Codable, CaseIterable {
         case offline, noAnswer, privateVideo, removed, region, age, signIn, members, live, upcoming, slowDown, refused, siteChanged
         case toolMissing, versionGone, protected, unsupported, diskFull, folder, converting, noMatch, spotify, cookies
-        case nothingFound, search
+        case nothingFound, search, noLength
         case cancelled, unknown
     }
 
@@ -44,6 +44,7 @@ struct Problem: Error, Hashable, Codable {
         case .cookies: return "Encore couldn't read your browser's sign-in. For Safari, allow Full Disk Access in System Settings."
         case .nothingFound: return "Nothing came up for these words. Check the spelling, or try fewer words."
         case .search: return "YouTube didn't answer this search. Try again in a moment, or paste a link."
+        case .noLength: return "This video doesn't say how long it is, so there's no timeline for it. You can still save all of it under Video."
         case .cancelled: return "Stopped."
         case .unknown: return "Something went wrong with this download."
         }
@@ -55,7 +56,7 @@ struct Problem: Error, Hashable, Codable {
     var mayComeFromCover: Bool { kind == .converting || details.lowercased().contains("unsupported url scheme") }
     /// Newer download tools often fix these.
     var mayNeedUpdate: Bool { kind == .siteChanged || kind == .refused }
-    var canRetry: Bool { ![.privateVideo, .removed, .region, .protected, .unsupported, .nothingFound].contains(kind) }
+    var canRetry: Bool { ![.privateVideo, .removed, .region, .protected, .unsupported, .nothingFound, .noLength].contains(kind) }
 
     /// The big words above the message.
     var headline: String { kind == .nothingFound ? "Nothing found" : "That didn't work" }

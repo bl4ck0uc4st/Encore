@@ -1,0 +1,133 @@
+name: Development look
+
+# Only for development, removed before a release. It compiles a side branch, tests it and photographs every screen.
+# The words in brackets at the end of a commit message say how much to do: (compile), (test), (live), (try), (look), (tools).
+on:
+  push:
+    branches: [trim]
+
+concurrency:
+  group: check-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  check:
+    name: Compile and test
+    if: contains(github.event.head_commit.message, '(compile)') || contains(github.event.head_commit.message, '(test)')
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR=$newest/Contents/Developer swift --version
+      - name: Compile
+        id: compile
+        run: swift build --build-tests 2>&1 | tee "$RUNNER_TEMP/compile.log" | grep -vE '^\[[0-9]+/[0-9]+\]'
+      - name: Test
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(github.event.head_commit.message, '(test)') }}
+        run: swift test --skip-build --disable-xctest 2>&1 | tail -90
+
+  live:
+    name: Real programs
+    if: contains(github.event.head_commit.message, '(live)')
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Build
+        run: swift build --build-tests 2>&1 | grep -E 'error|Compiling|Build' | tail -5
+      - name: Run
+        env:
+          ENCORE_LIVE: "1"
+        run: |
+          swift test --skip-build --disable-xctest --filter 'LiveTests/(cutsClipsAndMakesGIFs|trimsParts|trimsSound|previewsBeforeSaving|cutsSound|savesVideosInEveryContainer)' 2>&1 | tee "$RUNNER_TEMP/live.log" | grep -E '^LIVE|✘|✔|Test run|recorded an issue' | cut -c1-600
+
+  tryout:
+    name: Try everything
+    if: contains(github.event.head_commit.message, '(try)')
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Try everything
+        run: scripts/tryout.sh "$RUNNER_TEMP/after"
+      - name: Keep the pictures on a side branch
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/after"
+          git init -q -b "screens-real"
+          git config user.name "Vraj Patel"
+          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
+          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
+
+  tools-only:
+    name: Command Line Tools only
+    if: contains(github.event.head_commit.message, '(tools)')
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+    steps:
+      - uses: actions/checkout@v7
+      - name: Put Xcode out of reach
+        run: |
+          sudo xcode-select --switch "$DEVELOPER_DIR"
+          for app in /Applications/Xcode*.app; do sudo mv "$app" "$app.away"; done
+          swift --version
+      - name: Build the app
+        run: ./build.sh
+      - name: Check the app
+        run: scripts/check_app.sh build/Encore.app --launch
+
+  ask:
+    name: Ask for ${{ matrix.which }}
+    if: contains(github.event.head_commit.message, '(look)')
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [pictures, newer]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WHICH: ${{ matrix.which }}
+    steps:
+      - name: Ask until there's a machine
+        run: |
+          for try in $(seq 1 10); do
+            gh workflow run tryout.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f which="$WHICH"
+            sleep 30
+            id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tryout.yml --limit 10 --json databaseId,displayTitle --jq "[.[] | select(.displayTitle | endswith(\", $WHICH\"))][0].databaseId")"
+            echo "try $try is run $id"
+            while [[ "$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" != completed ]]; do sleep 30; done
+            result="$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json conclusion,jobs --jq '.conclusion + " " + ([.jobs[].steps | length] | add | tostring)')"
+            echo "$result"
+            # A run without steps never had a machine.
+            [[ "${result##* }" -gt 0 ]] && break
+            sleep 60
+          done

@@ -88,8 +88,9 @@ enum MainMenu {
         menu.addItem(item("Home", #selector(AppDelegate.menuHome(_:)), "1", target: target))
         menu.addItem(item("Video", #selector(AppDelegate.menuVideo(_:)), "2", target: target))
         menu.addItem(item("Audio", #selector(AppDelegate.menuAudio(_:)), "3", target: target))
-        menu.addItem(item("Spotify", #selector(AppDelegate.menuSpotify(_:)), "4", target: target))
-        menu.addItem(item("Downloads", #selector(AppDelegate.menuDownloads(_:)), "5", target: target))
+        menu.addItem(item("Trim", #selector(AppDelegate.menuTrim(_:)), "4", target: target))
+        menu.addItem(item("Spotify", #selector(AppDelegate.menuSpotify(_:)), "5", target: target))
+        menu.addItem(item("Downloads", #selector(AppDelegate.menuDownloads(_:)), "6", target: target))
         menu.addItem(.separator())
         menu.addItem(item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
         return menu

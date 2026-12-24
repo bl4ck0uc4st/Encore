@@ -118,6 +118,18 @@ struct MediaInfo: Identifiable, Hashable {
     var song: String?
     var artist: String?
     var album: String?
+    /// What the timeline and the preview are made of.
+    var storyboards: [Storyboard] = []
+    var heat: [HeatSpot] = []
+    var words: WordsSource?
+    var previews: [PreviewSource] = []
+
+    /// Width over height, the way the video is meant to be seen.
+    var ratio: Double? {
+        guard let best = streams.filter({ $0.hasPicture && ($0.width ?? 0) > 0 && ($0.height ?? 0) > 0 }).max(by: { ($0.height ?? 0) < ($1.height ?? 0) }) else { return nil }
+        return Double(best.width!) / Double(best.height!)
+    }
+    var hasPicture: Bool { streams.contains(where: \.hasPicture) }
 }
 
 struct PlaylistEntry: Identifiable, Hashable {
@@ -182,6 +194,13 @@ extension MediaInfo {
         let artists = json["artists"].array.compactMap(\.string)
         artist = artists.isEmpty ? json["artist"].string : artists.joined(separator: ", ")
         album = json["album"].string
+        storyboards = json["formats"].array.compactMap { Storyboard(json: $0) }
+        heat = json["heatmap"].array.compactMap {
+            guard let start = $0["start_time"].number, let end = $0["end_time"].number, let value = $0["value"].number, end > start else { return nil }
+            return HeatSpot(start: start, end: end, value: min(1, max(0, value)))
+        }
+        words = WordsSource(json: json)
+        previews = PreviewSource.all(in: json)
     }
 
     /// The largest still that both the window and an embedded cover can use.
@@ -231,7 +250,7 @@ extension MediaInfo {
     /// The version behind a row of the quality list, so the file matches the size shown there.
     /// Nil when the choice names a version itself or doesn't come from this list.
     func stream(for options: VideoOptions) -> MediaStream? {
-        guard options.container == .mp4, options.streamID == nil, options.clip == nil, let side = options.shortSide else { return nil }
+        guard options.container == .mp4, options.streamID == nil, options.clip == nil || options.copiesPart, let side = options.shortSide else { return nil }
         return recommended(in: streams.filter { $0.hasPicture && $0.shortSide == side })
     }
 

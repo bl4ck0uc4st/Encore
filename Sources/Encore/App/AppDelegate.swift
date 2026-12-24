@@ -85,7 +85,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for url in urls {
             if url.scheme?.lowercased() == "encore" {
                 let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-                if let link = items?.first(where: { $0.name == "url" })?.value { model.open(text: link) }
+                // encore://trim?url=… opens it on the timeline.
+                if let link = items?.first(where: { $0.name == "url" })?.value { model.open(text: link, toTrim: url.host()?.lowercased() == "trim") }
             } else if !url.isFileURL {
                 model.open(text: url.absoluteString)
             }
@@ -134,7 +135,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     /// Music from a window that's gone would be a riddle.
-    func windowWillClose(_ notification: Notification) { model.closePlayer() }
+    func windowWillClose(_ notification: Notification) {
+        model.closePlayer()
+        model.trim.player.halt()
+    }
 
     // MARK: Menu commands
 
@@ -164,6 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func menuHome(_ sender: Any?) { showMain(.home) }
     @objc func menuVideo(_ sender: Any?) { showMain(.video) }
     @objc func menuAudio(_ sender: Any?) { showMain(.audio) }
+    @objc func menuTrim(_ sender: Any?) { showMain(.trim) }
     @objc func menuSpotify(_ sender: Any?) { showMain(.spotify) }
     @objc func menuDownloads(_ sender: Any?) { showMain(.downloads) }
     @objc func menuPauseAll(_ sender: Any?) { model.queue.isBusy ? model.queue.pauseAll() : model.queue.resumeAll() }

@@ -352,7 +352,8 @@ private struct FillingFilm: View {
     }
 }
 
-private struct FilmSurface: NSViewRepresentable {
+/// The picture of a film, and nothing around it.
+struct FilmSurface: NSViewRepresentable {
     let player: AVPlayer
 
     func makeNSView(context: Context) -> Surface { Surface(player) }

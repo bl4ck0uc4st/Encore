@@ -34,6 +34,7 @@ struct RootView: View {
         .ignoresSafeArea()
         .onDrop(of: [.url, .plainText, .utf8PlainText], isTargeted: $dropping, perform: accept)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dropping)
+        .sheet(isPresented: $model.showMove) { MoveSheet().quitsAnytime().environmentObject(model) }
         .sheet(isPresented: $model.showSetup) { SetupSheet().quitsAnytime().environmentObject(model).environmentObject(model.tools) }
         .sheet(isPresented: $model.showUninstall) { UninstallSheet().quitsAnytime().environmentObject(model) }
         .sheet(isPresented: $model.showPhone) { PhoneSheet().quitsAnytime().environmentObject(model).environmentObject(model.phone) }
@@ -58,6 +59,7 @@ struct RootView: View {
         case .home: HomeScreen().environmentObject(model.queue).environmentObject(model.history)
         case .video: MediaScreen(isAudio: false).environmentObject(model.desk)
         case .audio: MediaScreen(isAudio: true).environmentObject(model.desk)
+        case .trim: TrimScreen().environmentObject(model.desk)
         case .spotify: SpotifyScreen().environmentObject(model.spotify)
         case .downloads: DownloadsScreen().environmentObject(model.queue).environmentObject(model.history)
         }
@@ -228,7 +230,7 @@ struct TopBar: View {
     private var text: Binding<String> {
         switch model.section {
         case .home, .downloads: return $loose
-        case .video, .audio: return $desk.text
+        case .video, .audio, .trim: return $desk.text
         case .spotify: return $spotify.text
         }
     }
@@ -237,18 +239,19 @@ struct TopBar: View {
         switch model.section {
         case .home, .downloads: return false
         case .spotify: return spotify.state == .reading
-        case .video, .audio:
+        case .video, .audio, .trim:
             if case .search(let page) = desk.state { return page.isLooking }
             return desk.isReading
         }
     }
 
     private var searched: String? {
-        guard model.section == .video || model.section == .audio, case .search(let page) = desk.state else { return nil }
+        guard holdsMedia, case .search(let page) = desk.state else { return nil }
         return page.words
     }
 
-    private var back: (() -> Void)? { model.section == .video || model.section == .audio ? model.wayBack : nil }
+    private var holdsMedia: Bool { [.video, .audio, .trim].contains(model.section) }
+    private var back: (() -> Void)? { holdsMedia ? model.wayBack : nil }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -278,6 +281,7 @@ struct TopBar: View {
     private var prompt: String {
         switch model.section {
         case .audio: return "Paste a link or search for a song"
+        case .trim: return "Paste a link to trim, or search YouTube"
         case .spotify: return "Paste a Spotify playlist, album or song"
         default: return "Paste a link or search YouTube"
         }

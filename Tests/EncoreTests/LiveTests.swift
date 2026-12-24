@@ -255,6 +255,133 @@ struct LiveTests {
         #expect(isNear(loop.length, 3, by: 0.3))
     }
 
+    /// Everything the timeline can save, from files stored the way YouTube stores them.
+    @Test func trimsParts() async throws {
+        let site = try await Live.site(), folder = Sandbox.fresh("parts")
+        let video = Link.video(id: "ggggggggggg", list: nil, music: false).url
+        let info = try Films.pretend(video, on: site, isApart: true)
+        func trim(_ name: String, isYouTube: Bool = true, _ adjust: (inout VideoOptions) -> Void) async throws -> (Saved, MediaKit.Facts) {
+            var options = VideoOptions()
+            options.shortSide = 1080
+            options.ratio = info.ratio
+            adjust(&options)
+            let final = options
+            let saved = try await save(.video(final), from: video, title: name, to: folder) {
+                $0.isYouTube = isYouTube
+                $0.duration = final.clip?.length ?? final.parts?.reduce(0) { $0 + $1.length }
+            }
+            #expect(saved.result.cover != nil, "\(name) has no picture of its own")
+            return (saved, try await describe("trim  \(name)", saved).facts)
+        }
+        func tones(_ saved: Saved, _ places: [(Double, Double)]) async throws -> [Int] {
+            var found: [Int] = []
+            for place in places { found.append(Int(try await Live.tone(in: saved.file, from: place.0, to: place.1).rounded())) }
+            return found
+        }
+        let (exact, exactFacts) = try await trim("Exact") { $0.clip = ClipRange(start: 7, end: 10) }
+        #expect(isNear(exactFacts.duration, 3, by: 0.1))
+        let exactTones = try await tones(exact, [(0.1, 0.8), (1.3, 2.8)])
+        #expect(isNear(Double(exactTones[0]), 440, by: 15) && isNear(Double(exactTones[1]), 660, by: 15), "\(exactTones)")
+
+        // Copied, it still begins at the right moment for everyone who reads the file properly.
+        let (quick, quickFacts) = try await trim("Quick") { $0.clip = ClipRange(start: 7, end: 10); $0.isQuick = true }
+        let seen = await Live.look(at: quick.file), quickTones = try await tones(quick, [(0.1, 0.8), (1.3, 2.8)])
+        Live.say("trim  Quick took \(Live.seconds(quick.seconds)), Exact \(Live.seconds(exact.seconds)). AVFoundation says \(String(format: "%.2f", seen.length)) s, tones \(quickTones)")
+        #expect(quickFacts.pictureCodec == "h264" && quickFacts.height == 1080)
+        #expect(isNear(seen.length, 3, by: 0.15))
+        #expect(isNear(Double(quickTones[0]), 440, by: 15) && isNear(Double(quickTones[1]), 660, by: 15))
+
+        let (tall, tallFacts) = try await trim("Tall") { $0.clip = ClipRange(start: 1, end: 3); $0.shape = .tall; $0.framing = 1 }
+        #expect(tallFacts.width == 1080 && tallFacts.height == 1920)
+        #expect(tall.file.lastPathComponent == "Tall (0.01 to 0.03).mp4")
+
+        // One second out of each chapter.
+        let (joined, joinedFacts) = try await trim("Joined") { $0.parts = [ClipRange(start: 2, end: 3), ClipRange(start: 10, end: 11.5), ClipRange(start: 17, end: 18)] }
+        let joinedTones = try await tones(joined, [(0.15, 0.85), (1.15, 2.35), (2.65, 3.35)])
+        Live.say("trim  Joined: tones \(joinedTones), steps \(joined.steps)")
+        #expect(joined.file.lastPathComponent == "Joined (3 parts).mp4")
+        #expect(isNear(joinedFacts.duration, 3.5, by: 0.15))
+        #expect(zip(joinedTones, Films.tones).allSatisfy { isNear(Double($0), $1, by: 15) })
+        #expect(joined.steps.contains("Cutting part 3 of 3"))
+
+        let (loop, _) = try await trim("Loop") { $0.clip = ClipRange(start: 4, end: 6); $0.gif = true; $0.shape = .square }
+        let pictures = try Live.loop(loop.file)
+        #expect(pictures.width == 540 && pictures.height == 540 && isNear(pictures.length, 2, by: 0.3))
+    }
+
+    @Test func trimsSound() async throws {
+        let site = try await Live.site(), folder = Sandbox.fresh("sound parts")
+        // A long one, so only the part is fetched.
+        let long = Link.video(id: "hhhhhhhhhhh", list: nil, music: false).url
+        try Films.pretend(long, on: site, isApart: true, lasting: 3000)
+        var options = AudioOptions()
+        options.format = .mp3
+        options.clip = ClipRange(start: 7, end: 10)
+        let before = site.requests.count
+        let part = try await save(.audio(options), from: long, title: "Part", to: folder) { $0.isYouTube = true }
+        let asked = site.requests[before...].compactMap { $0["path"].string }
+        let (facts, _) = try await describe("trim  part of a long sound", part)
+        let tones = (try await Live.tone(in: part.file, from: 0.1, to: 0.8), try await Live.tone(in: part.file, from: 1.3, to: 2.7))
+        Live.say("trim  asked for \(asked), tones \(Int(tones.0)) then \(Int(tones.1))")
+        #expect(isNear(facts.duration, 3, by: 0.15) && isNear(tones.0, 440, by: 15) && isNear(tones.1, 660, by: 15))
+        #expect(part.file.lastPathComponent == "Part (0.07 to 0.10).mp3")
+
+        options = AudioOptions()
+        options.parts = [ClipRange(start: 2, end: 3), ClipRange(start: 10, end: 11.5)]
+        let short = Link.video(id: "iiiiiiiiiii", list: nil, music: false).url
+        try Films.pretend(short, on: site)
+        let joined = try await save(.audio(options), from: short, title: "Joined", to: folder)
+        let (joinedFacts, seen) = try await describe("trim  joined sound", joined)
+        #expect(isNear(joinedFacts.duration, 2.5, by: 0.1) && seen.title == "Joined")
+        #expect(isNear(try await Live.tone(in: joined.file, from: 1.2, to: 2.3), 660, by: 15))
+        #expect(joined.file.lastPathComponent == "Joined (2 parts).m4a")
+    }
+
+    /// The preview has to play all three kinds of films that sites offer.
+    @Test @MainActor func previewsBeforeSaving() async throws {
+        let site = try await Live.site()
+        let video = Link.video(id: "jjjjjjjjjjj", list: nil, music: false).url
+        let info = try Films.pretend(video, on: site, isApart: true)
+        try #require(info.previews.count == 1)
+        let ways: [(name: String, source: PreviewSource)] = [("two files", info.previews[0]), ("a playlist", .film(site.page("hls/master.m3u8"), agent: "Tester")), ("one film", .film(site.page("film.mp4"), agent: nil))]
+        for way in ways {
+            let player = PreviewPlayer(), start = ProcessInfo.processInfo.systemUptime
+            player.isMuted = true
+            player.open([.film(site.page("gone.mp4"), agent: nil), way.source], duration: 12, at: 4)
+            _ = await eventually(within: 40) { player.state != .opening }
+            Live.say("preview  \(way.name): \(player.state) after \(Live.seconds(ProcessInfo.processInfo.systemUptime - start)), \(player.player.currentItem?.error?.localizedDescription ?? "no trouble")")
+            #expect(player.state == .ready)
+            guard player.state == .ready else { continue }
+            let hasSound = (try? await player.player.currentItem?.asset.loadTracks(withMediaType: .audio))?.isEmpty == false
+            player.play()
+            let moves = await eventually(within: 20) { player.clock.now > 5.2 }
+            Live.say("preview  \(way.name): at \(Live.seconds(player.clock.now)), sound track listed: \(hasSound), size \(player.player.currentItem?.presentationSize ?? .zero)")
+            #expect(moves && player.clock.now < 9)
+            #expect((player.player.currentItem?.presentationSize.width ?? 0) >= 640)
+            // The part starts over at its end.
+            player.loop = ClipRange(start: 8, end: 9)
+            player.seek(to: 8.6)
+            let starts = await eventually(within: 15) { player.clock.now > 7.9 && player.clock.now < 8.4 }
+            #expect(starts, "\(way.name) is at \(player.clock.now)")
+            player.halt()
+            #expect(!player.isPlaying)
+            player.close()
+        }
+        let pictures = TimelinePictures()
+        pictures.open(info)
+        #expect(await eventually(within: 10) { !pictures.isEmpty })
+        let picture = try #require(pictures.picture(at: 12))
+        Live.say("preview  a timeline picture has \(picture.width)x\(picture.height)")
+        #expect(picture.width == 160 && picture.height == 90)
+        // Another site has only the film, so its pictures come from there.
+        var plain = info
+        plain.storyboards = []
+        plain.previews = [.film(site.page("film.mp4"), agent: nil)]
+        pictures.open(plain)
+        #expect(await eventually(within: 30) { pictures.picture(at: 12) != nil })
+        pictures.close()
+    }
+
     @Test func convertsForQuickTime() async throws {
         let site = try await Live.site(), folder = Sandbox.fresh("converted")
         var options = VideoOptions()

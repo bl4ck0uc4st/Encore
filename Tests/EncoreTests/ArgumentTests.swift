@@ -141,7 +141,8 @@ struct ArgumentTests {
         #expect(value(after: "--download-sections", in: list) == "*5.500-12.250")
         #expect(list.contains("--force-keyframes-at-cuts"))
         #expect(value(after: "-S", in: list) == "res:1072,hdr:sdr,fps,vcodec:h264")
-        #expect(value(after: "--downloader-args", in: list)?.hasPrefix("ffmpeg_o:-preset veryfast") == true)
+        #expect(list.contains { $0.hasPrefix("ffmpeg_o:-preset veryfast") })
+        #expect(list.contains { $0.hasPrefix("ffmpeg_i:-request_size") })
         // These belong to the whole video.
         #expect(!list.contains("--embed-subs"))
         #expect(!list.contains("--sponsorblock-remove"))
@@ -149,6 +150,19 @@ struct ArgumentTests {
         let gif = video { $0.clip = ClipRange(start: 0, end: 3); $0.gif = true; $0.container = .webm }
         #expect(value(after: "--merge-output-format", in: gif) == "mp4")
         #expect(!gif.contains("--embed-metadata"))
+    }
+
+    @Test func copiesPartsQuickly() {
+        let quick = video { $0.clip = ClipRange(start: 5, end: 12); $0.isQuick = true; $0.shortSide = 1080 }
+        #expect(value(after: "--download-sections", in: quick) == "*5.000-12.000")
+        #expect(!quick.contains("--force-keyframes-at-cuts") && !quick.contains { $0.hasPrefix("ffmpeg_o:") })
+        #expect(value(after: "-S", in: quick) == "res:1080,fps,vcodec:h264,acodec:aac")
+        #expect(quick.contains("--no-embed-chapters"))
+        // Another shape can't be copied, and neither can a GIF.
+        let tall = video { $0.clip = ClipRange(start: 5, end: 12); $0.isQuick = true; $0.shape = .tall; $0.ratio = 16.0 / 9; $0.framing = 1 }
+        #expect(tall.contains("--force-keyframes-at-cuts"))
+        #expect(tall.contains { $0.hasPrefix("ffmpeg_o:-vf crop=2*trunc(ih*1080/1920/2):ih:(iw-ow)*1.0000:0,scale=1080:1920") && $0.contains(" -preset veryfast") })
+        #expect(video { $0.clip = ClipRange(start: 5, end: 12); $0.isQuick = true; $0.gif = true }.contains("--force-keyframes-at-cuts"))
     }
 
     @Test func addsSubtitles() {
@@ -179,6 +193,8 @@ struct ArgumentTests {
         #expect(EngineArguments.audio(.m4a, skipSponsors: false, isYouTube: true) == ["-f", "ba[ext=m4a]/ba[acodec~='^(mp4a|aac)']/ba/b"])
         #expect(EngineArguments.audio(.opus, skipSponsors: false, isYouTube: true) == ["-f", "ba[acodec=opus]/ba/b"])
         #expect(EngineArguments.audio(.mp3, skipSponsors: true, isYouTube: true) == ["-f", "ba/b", "--sponsorblock-remove", "default"])
+        let part = EngineArguments.audio(.mp3, skipSponsors: true, isYouTube: false, clip: ClipRange(start: 1, end: 2))
+        #expect(part == ["-f", "ba/b", "--download-sections", "*1.000-2.000"])
     }
 
     @Test func asksAboutLinks() {
@@ -228,6 +244,11 @@ struct MediaKitArgumentTests {
         #expect(copied.contains("-ss") && !cutsFirst(copied))
         #expect(cutsFirst(converted))
         #expect(cutsFirst(song))
+    }
+
+    @Test func joinsParts() {
+        #expect(MediaKit.joining([ClipRange(start: 1, end: 2.5), ClipRange(start: 10, end: 11)])
+            == "[0:a:0]atrim=start=1.000:end=2.500,asetpts=PTS-STARTPTS[p0];[0:a:0]atrim=start=10.000:end=11.000,asetpts=PTS-STARTPTS[p1];[p0][p1]concat=n=2:v=0:a=1[all]")
     }
 
     @Test func keepsRingtonesShort() {

@@ -109,8 +109,9 @@ enum EngineArguments {
         let macFormats = "bv*\(macPicture)+ba\(macSound)/b\(macPicture)/bv*+ba/b"
         var choices: [String]
         var order = "\(limit)fps"
+        let isMadeAnew = options.clip != nil && !options.copiesPart
 
-        if options.clip != nil {
+        if isMadeAnew {
             // Clips are encoded again, so any codec will do. HDR colours wouldn't survive that.
             choices = pairs("bv*", container == .webm ? "ba\(webSound)" : "ba\(macSound)") + ["b"]
             if container == .webm { choices.insert("bv*\(webPicture)+ba\(webSound)", at: 0) }
@@ -146,8 +147,12 @@ enum EngineArguments {
         }
 
         if let clip = options.clip {
-            list += ["--download-sections", String(format: "*%.3f-%.3f", clip.start, clip.end), "--force-keyframes-at-cuts",
-                     "--downloader-args", "ffmpeg_o:" + (container == .webm ? webClip : macClip)]
+            list += section(clip, isYouTube: isYouTube)
+            if isMadeAnew {
+                let frame = options.ratio.flatMap { (options.shape ?? .original).filter(for: $0, at: options.framing ?? 0.5) }
+                list += ["--force-keyframes-at-cuts",
+                         "--downloader-args", "ffmpeg_o:" + (frame.map { "-vf \($0) " } ?? "") + (container == .webm ? webClip : macClip)]
+            }
         }
         if options.skipSponsors, isYouTube, options.clip == nil { list += ["--sponsorblock-remove", "default"] }
         if options.gif { return list }
@@ -163,6 +168,13 @@ enum EngineArguments {
                 : ["--embed-subs", "--write-subs", "--sub-langs", "\(language),\(language)-.*"]
         }
         return list
+    }
+
+    /// Only this stretch. FFmpeg finds the place in the file by itself and fetches little else.
+    private static func section(_ clip: ClipRange, isYouTube: Bool) -> [String] {
+        let list = ["--download-sections", String(format: "*%.3f-%.3f", clip.start, clip.end)]
+        // YouTube slows down whoever asks for a file in one go. In pieces it comes at full speed.
+        return isYouTube ? list + ["--downloader-args", "ffmpeg_i:-request_size 10485760 -initial_request_size 262144"] : list
     }
 
     /// Quick settings that look the same as the original at normal viewing size.
@@ -210,7 +222,8 @@ enum EngineArguments {
     }
 
     /// Fetches the sound as the site stores it. Converting and tagging happen afterwards in `MediaKit`.
-    static func audio(_ format: AudioFormat, skipSponsors: Bool, isYouTube: Bool) -> [String] {
+    /// With `clip`, only that part of the sound is fetched.
+    static func audio(_ format: AudioFormat, skipSponsors: Bool, isYouTube: Bool, clip: ClipRange? = nil) -> [String] {
         let choice: String
         switch format {
         case .m4a, .ringtone: choice = "ba[ext=m4a]/ba\(macSound)/ba/b"
@@ -218,6 +231,7 @@ enum EngineArguments {
         default: choice = "ba/b"
         }
         var list = ["-f", choice]
+        if let clip { return list + section(clip, isYouTube: isYouTube) }
         if skipSponsors, isYouTube { list += ["--sponsorblock-remove", "default"] }
         return list
     }

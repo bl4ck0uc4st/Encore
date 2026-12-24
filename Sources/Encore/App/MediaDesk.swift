@@ -31,15 +31,16 @@ final class MediaDesk: ObservableObject {
     /// The result the arrow keys are on.
     @Published var picked: SearchResult.ID?
 
-    /// Someone asked for a clip before there was a video. The next one opens with that switched on.
-    @Published var wantsClip = false
+    /// The moment the link was copied at, for the timeline.
+    private var moment: (start: Double, end: Double?)?
+    /// Told when a video has been read.
+    var onReady: ((MediaInfo) -> Void)?
 
     // Choices for what's open. They start from the saved defaults each time.
     @Published var quality: Int?
     @Published var version: MediaStream?
-    @Published var clipOn = false
+    /// The part that becomes a ringtone.
     @Published var clip = ClipRange(start: 0, end: 30)
-    @Published var gif = false
     @Published var splitChapters = false
 
     private let tools: HelperTools
@@ -62,14 +63,22 @@ final class MediaDesk: ObservableObject {
         return .playlist(id: list)
     }
 
-    func open(_ link: Link) {
+    func open(_ link: Link, at moment: (start: Double, end: Double?)? = nil) {
         page = nil
         start(link)
+        self.moment = moment
+    }
+
+    /// Counts once. After that the person decides where the part begins.
+    func takeMoment() -> (start: Double, end: Double?)? {
+        defer { moment = nil }
+        return moment
     }
 
     private func start(_ link: Link, from result: SearchResult? = nil) {
         task?.cancel()
         self.link = link
+        moment = nil
         text = link.url.absoluteString
         var preview = Preview(link: link, title: result?.title, channel: result?.channel, artwork: result?.artwork)
         if preview.artwork == nil, case .video(let id, _, _) = link { preview.artwork = YouTubeArtwork.standard(id) }
@@ -144,6 +153,8 @@ final class MediaDesk: ObservableObject {
 
     func open(_ result: SearchResult) {
         picked = result.id
+        // The way back from a video that was picked from a playlist.
+        if case .list(let list) = state { page = SearchPage(picking: list) }
         start(result.link, from: result)
     }
 
@@ -197,13 +208,10 @@ final class MediaDesk: ObservableObject {
     }
 
     private func settle(_ result: ProbeResult) {
-        gif = false
-        clipOn = false
         version = nil
         switch result {
         case .media(let info):
-            clipOn = wantsClip && (info.duration ?? 0) > 3
-            wantsClip = false
+            onReady?(info)
             quality = info.quality(upTo: UserDefaults.standard.integer(forKey: Pref.quality))?.shortSide
             clip = ClipRange(start: 0, end: min(info.duration ?? 30, 30))
             splitChapters = false

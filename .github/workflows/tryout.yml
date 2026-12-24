@@ -1,41 +1,88 @@
-name: Try it for real
+name: Development pictures
+run-name: Development pictures, ${{ inputs.which }}
 
-# Updates, quits, takes a link from an iPhone, plays, and uninstalls, with the real app and the real programs.
-# Slow, and Macs with graphics are scarce, so it only runs by hand.
+# Only for development, removed before a release. It photographs every screen and plays a song and a film.
 on:
   workflow_dispatch:
+    inputs:
+      which:
+        type: string
+        default: pictures
 
 concurrency:
-  group: tryout-${{ github.ref }}
+  group: pictures-${{ inputs.which }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 defaults:
   run:
     shell: bash -eo pipefail {0}
 
 jobs:
-  tryout:
-    name: Encore on a real Mac
+  pictures:
+    name: Photograph
+    if: inputs.which == 'pictures'
+    # The Intel machines have no graphics chip that the player could draw with.
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 50
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
-
-      - name: Take the newest Xcode
+      - name: Toolchain
         run: |
-          newest="$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)"
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
           echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
-
+      - name: Compile the app
+        id: compile
+        run: swift build 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]'
+      - name: Add a pretend Retina screen
+        run: |
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics .github/sharp.m -o "$RUNNER_TEMP/sharp"
+          ("$RUNNER_TEMP/sharp" > "$RUNNER_TEMP/sharp.log" 2>&1 &)
+          sleep 4
+          cat "$RUNNER_TEMP/sharp.log"
+      - name: Photograph the screens
+        run: scripts/snapshots.sh "$RUNNER_TEMP/shots"
       - name: Try everything
-        run: scripts/tryout.sh "$RUNNER_TEMP/pictures"
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: scripts/tryout.sh "$RUNNER_TEMP/shots/real"
+      - name: Keep the pictures on a side branch
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b "screens-${GITHUB_REF_NAME//\//-}"
+          git config user.name "Vraj Patel"
+          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
+          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
 
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: pictures
-          path: ${{ runner.temp }}/pictures
-          if-no-files-found: ignore
-          retention-days: 7
+  newer:
+    name: Photograph on macOS 26
+    if: inputs.which == 'newer'
+    runs-on: macos-26
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile the app
+        run: |
+          sw_vers -productVersion; swift --version
+          swift build 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]'
+      - name: Add a pretend Retina screen
+        run: |
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics .github/sharp.m -o "$RUNNER_TEMP/sharp"
+          ("$RUNNER_TEMP/sharp" > "$RUNNER_TEMP/sharp.log" 2>&1 &)
+          sleep 4
+          cat "$RUNNER_TEMP/sharp.log"
+      - name: Photograph the screens
+        run: scripts/snapshots.sh "$RUNNER_TEMP/shots"
+      - name: Keep the pictures on a side branch
+        run: |
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b "screens-26"
+          git config user.name "Vraj Patel"
+          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
+          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD

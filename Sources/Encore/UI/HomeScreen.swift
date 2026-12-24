@@ -17,11 +17,8 @@ struct HomeScreen: View {
                 HStack(spacing: 14) {
                     action(.video, "Save a video") { model.section = .video }
                     action(.audio, "Just the sound") { model.section = .audio }
+                    action(.clip, "Trim a video") { model.section = .trim }
                     action(.list, "Spotify playlist") { model.section = .spotify }
-                    action(.clip, "Clip or GIF") {
-                        model.desk.wantsClip = true
-                        model.section = .video
-                    }
                     action(.phone, "From your phone") { model.showPhone = true }
                 }
                 recent

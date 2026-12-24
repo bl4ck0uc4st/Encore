@@ -109,6 +109,32 @@ struct WindowTests {
         #expect(model.queue.items.first?.request.title == "A video")
     }
 
+    /// On the timeline, letters set the part. Return downloads it.
+    @Test func keysTrim() async throws {
+        defer { window.close() }
+        model.desk.show(.ready(media), text: "https://youtu.be/dQw4w9WgXcQ", quality: 1080)
+        model.section = .trim
+        try await settle()
+        #expect(model.trim.media?.title == "A video")
+        window.makeFirstResponder(nil)
+        model.trim.player.pretend(at: 20)
+        try press("i", code: 34)
+        model.trim.player.pretend(at: 50)
+        try press("o", code: 31)
+        #expect(await eventually(within: 3) { model.trim.plan.ranges == [ClipRange(start: 20, end: 50)] }, "\(model.trim.plan)")
+        model.trim.player.pretend(at: 30)
+        try press("s", code: 1)
+        #expect(await eventually(within: 3) { model.trim.plan.parts.count == 2 })
+        try press("\u{7f}", code: 51)
+        #expect(await eventually(within: 3) { model.trim.plan.ranges == [ClipRange(start: 20, end: 30)] }, "\(model.trim.plan)")
+        try press("\r", code: 36)
+        #expect(await eventually(within: 3) { model.queue.items.count == 1 })
+        #expect(model.queue.items.first?.request.isPart == true)
+        // Typed into the field, the same letters are only letters.
+        try await type("moss")
+        #expect(model.trim.plan.ranges == [ClipRange(start: 20, end: 30)])
+    }
+
     /// Nothing on any screen is too wide or too tall for the smallest window.
     @Test func everyScreenFitsTheSmallestWindow() async throws {
         defer { window.close() }
@@ -122,7 +148,7 @@ struct WindowTests {
             try await check("\(section)")
         }
         for state in [MediaDesk.State.empty, .ready(media), .failed(Problem(.offline)), .search(SearchPage(words: "x", kind: .videos)), .reading(.init(link: .playlist(id: "PL1")))] {
-            for section in [AppSection.video, .audio] {
+            for section in [AppSection.video, .audio, .trim] {
                 model.section = section
                 model.desk.show(state, text: "")
                 try await check("\(section), \(state)".prefix(60).description)

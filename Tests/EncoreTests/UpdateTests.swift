@@ -152,7 +152,10 @@ struct UpdaterTests {
 
     @Test func explainsWhyItCannotUpdate() async throws {
         #expect(Updater(app: URL(filePath: "/tmp/Encore")).obstacle != nil)
-        #expect(Updater(app: URL(filePath: "/private/var/folders/x/AppTranslocation/1/d/Encore.app")).obstacle?.contains("Applications") == true)
+        // From a disk image, the new version goes to Applications.
+        let passing = Updater(app: URL(filePath: "/private/var/folders/x/AppTranslocation/1/d/Encore.app"))
+        #expect(passing.isPassing && passing.obstacle == nil)
+        #expect(Places.home.path.hasSuffix("Applications/Encore.app"))
         #expect(Updater(app: URL(filePath: "/System/Applications/Encore.app")).obstacle != nil)
         let app = try await makeApp("1.1.0", in: home.appending(path: "Applications"))
         #expect(Updater(app: app).obstacle == nil)

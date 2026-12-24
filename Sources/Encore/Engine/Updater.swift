@@ -187,7 +187,7 @@ final class Updater: ObservableObject {
             }
             release = newest
             phase = .found
-            if isAutomatic, obstacle == nil { fetch() }
+            if isAutomatic, !isPassing, obstacle == nil { fetch() }
         } catch {
             phase = quietly ? before : .failed(Problem.wrap(error))
         }
@@ -195,11 +195,15 @@ final class Updater: ObservableObject {
 
     // MARK: Fetching
 
-    /// Why Encore can't replace itself where it is, if it can't.
+    /// True while Encore runs from the disk image it came on. The new version goes to Applications then.
+    var isPassing: Bool { Places.isPassing(app) }
+    private var home: URL { isPassing ? Places.home : app }
+
+    /// Why Encore can't put a new version in place, if it can't.
     var obstacle: String? {
-        let place = app.deletingLastPathComponent().path
         if app.pathExtension != "app" { return "This copy of Encore isn't an installed app." }
-        if Places.isPassing(app) { return "Drag Encore to your Applications folder and open it there first." }
+        if isPassing { return nil }
+        let place = app.deletingLastPathComponent().path
         guard FileManager.default.isWritableFile(atPath: place), FileManager.default.isWritableFile(atPath: app.path) else {
             return "This account isn't allowed to change \(FileManager.default.displayName(atPath: place)). Download the new version from GitHub instead."
         }
@@ -258,7 +262,7 @@ final class Updater: ObservableObject {
         do {
             try replace()
             isRestarting = true
-            Self.reopen(app)
+            Mover.reopen(home, ejecting: Mover.disk(of: app))
             NSApp.quitForSure()
         } catch {
             phase = .failed(Problem.wrap(error))
@@ -267,46 +271,19 @@ final class Updater: ObservableObject {
 
     /// Called while Encore quits: a version that's ready goes in now, so it's there next time.
     func installWhileQuitting() {
-        guard phase == .ready, isAutomatic, !isRestarting else { return }
+        guard phase == .ready, isAutomatic, !isRestarting, !isPassing else { return }
         try? replace()
     }
 
-    /// Swaps the app for the new one in a single step. The running program isn't disturbed by that.
+    /// Swaps the app for the new one.
     func replace() throws {
         if let obstacle { throw Problem(.folder, details: obstacle) }
-        let manager = FileManager.default, staged = Self.folder.appending(path: "Encore.app")
         do {
-            // The last step has to happen on the disk the app is on.
-            let nearby = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
-            defer { try? manager.removeItem(at: nearby) }
-            let fresh = nearby.appending(path: app.lastPathComponent)
-            try manager.copyItem(at: staged, to: fresh)
-            do {
-                _ = try manager.replaceItemAt(app, withItemAt: fresh, backupItemName: nil, options: .usingNewMetadataOnly)
-            } catch {
-                // Some disks can't swap two folders. Then the old one steps aside, and comes back if anything fails.
-                let old = nearby.appending(path: "Before.app")
-                try manager.moveItem(at: app, to: old)
-                do { try manager.moveItem(at: fresh, to: app) } catch {
-                    try? manager.moveItem(at: old, to: app)
-                    throw error
-                }
-            }
+            try Mover.put(Self.folder.appending(path: "Encore.app"), at: home)
         } catch {
             throw Problem(.folder, details: "macOS didn't let Encore replace itself. Allow it in System Settings under Privacy & Security, App Management, then try again. Or get the new version from GitHub and drag it to Applications.")
         }
-        // Finder and the Dock look at the date before they look at the icon.
-        try? manager.setAttributes([.modificationDate: Date()], ofItemAtPath: app.path)
-        LSRegisterURL(app as CFURL, true)
-        try? manager.removeItem(at: Self.folder)
-    }
-
-    private static func reopen(_ app: URL) {
-        let helper = Process()
-        helper.executableURL = URL(filePath: "/bin/sh")
-        helper.arguments = ["-c", "n=0; while /bin/kill -0 \"$1\" 2>/dev/null && [ $n -lt 300 ]; do /bin/sleep 0.2; n=$((n+1)); done; /usr/bin/open \"$2\"",
-                            "encore-reopen", String(ProcessInfo.processInfo.processIdentifier), app.path]
-        try? helper.run()
+        try? FileManager.default.removeItem(at: Self.folder)
     }
 
     // MARK: Checking

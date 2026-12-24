@@ -12,7 +12,7 @@ extension AppModel {
             if section == .spotify {
                 spotify.text = ""
                 section = .audio
-            } else if section != .audio {
+            } else if section != .audio, section != .trim {
                 section = .video
             }
             hidePlayer()
@@ -44,13 +44,13 @@ extension AppModel {
     /// The results belong to the section they were found in, so going back can change the section too.
     func goBack() {
         desk.back()
-        if case .search(let page) = desk.state { section = page.kind == .songs ? .audio : .video }
+        if section != .trim, case .search(let page) = desk.state { section = page.kind == .songs ? .audio : .video }
     }
 }
 
 extension SearchResult {
     /// The address yt-dlp gives this video, which is how the history recognises it.
-    var page: URL { Link.video(id: id, list: nil, music: false).url }
+    var page: URL { address ?? Link.video(id: id, list: nil, music: false).url }
 }
 
 extension UsualChoice {
@@ -58,7 +58,7 @@ extension UsualChoice {
     /// the closest below it.
     static func request(for result: SearchResult, asAudio: Bool) -> DownloadRequest {
         var media = MediaInfo(id: result.id, page: result.page, title: result.title, channel: result.channel, duration: result.duration,
-                              artwork: result.artwork, isYouTube: true)
+                              artwork: result.artwork, isYouTube: result.address == nil)
         media.album = result.album
         var request = request(for: media, asAudio: asAudio)
         if case .video(var options) = request.work {
