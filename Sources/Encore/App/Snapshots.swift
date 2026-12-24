@@ -56,6 +56,10 @@ private enum Display {
 private struct Studio {
     let output: URL
     let demo: Demo
+    /// ENCORE_SHOTS=trim,home takes only the pictures that begin like this.
+    private let wanted = ProcessInfo.processInfo.environment["ENCORE_SHOTS"]?.split(separator: ",").map(String.init)
+
+    private func isWanted(_ name: String) -> Bool { wanted?.contains { name.hasPrefix($0) } ?? true }
 
     func shootAll() async {
         let dark = NSAppearance(named: .darkAqua), light = NSAppearance(named: .aqua)
@@ -141,6 +145,7 @@ private struct Studio {
 
     /// The page on a phone, served by the real server and drawn by the engine an iPhone uses.
     private func shootPage(_ name: String, _ appearance: NSAppearance?) async {
+        guard isWanted(name) else { return }
         let model = demo.model(.downloads) { _ in }
         demo.fill(model.phone, from: model.queue)
         let desk = model.phone, ports = AsyncStream<UInt16>.makeStream()
@@ -182,6 +187,7 @@ private struct Studio {
     }
 
     private func photograph(_ window: NSWindow, _ name: String, _ appearance: NSAppearance?) async {
+        guard isWanted(name) else { return }
         window.appearance = appearance
         window.isReleasedWhenClosed = false
         // On a Retina screen if there is one, because its pictures are twice as sharp.

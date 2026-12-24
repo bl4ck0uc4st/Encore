@@ -86,6 +86,39 @@ jobs:
           git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
 
+  glance:
+    name: Photograph the new screens
+    if: contains(github.event.head_commit.message, '(glance)')
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Compile the app
+        run: swift build 2>&1 | grep -E 'error|Build|warning' | head -40
+      - name: Add a pretend Retina screen
+        run: |
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics .github/sharp.m -o "$RUNNER_TEMP/sharp"
+          ("$RUNNER_TEMP/sharp" > "$RUNNER_TEMP/sharp.log" 2>&1 &)
+          sleep 4
+          cat "$RUNNER_TEMP/sharp.log"
+      - name: Photograph
+        env:
+          ENCORE_SHOTS: trim,home,move,video,audio,settings-general,start
+        run: scripts/snapshots.sh "$RUNNER_TEMP/shots" 2>&1 | tail -40
+      - name: Keep the pictures on a side branch
+        run: |
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b "screens-glance"
+          git config user.name "Vraj Patel"
+          git config user.email "34685771+bl4ck0uc4st@users.noreply.github.com"
+          git add -A && git commit -q -m "Screens for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD
+
   tools-only:
     name: Command Line Tools only
     if: contains(github.event.head_commit.message, '(tools)')
