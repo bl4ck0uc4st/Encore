@@ -54,25 +54,34 @@ jobs:
         run: |
           newest=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
           echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
-      - name: Ways to make an icon
-        run: |
-          mkdir -p "$RUNNER_TEMP/after"; curl -sL -O https://github.com/bl4ck0uc4st/Encore/releases/latest/download/Encore.dmg
-          mkdir image; hdiutil attach Encore.dmg -nobrowse -readonly -mountpoint image > /dev/null; ditto image/Encore.app /Applications/Encore.app; hdiutil detach image > /dev/null
-          cat > icon.swift <<'CODE'
-          import AppKit
-          let app = URL(filePath: "/Applications/Encore.app"), desk = URL.desktopDirectory
-          let data = try app.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil)
-          try URL.writeBookmarkData(data, to: desk.appending(path: "Plain alias"))
-          try URL.writeBookmarkData(data, to: desk.appending(path: "Alias with icon"))
-          print("icon set:", NSWorkspace.shared.setIcon(NSWorkspace.shared.icon(forFile: app.path), forFile: desk.appending(path: "Alias with icon").path))
-          try FileManager.default.createSymbolicLink(at: desk.appending(path: "Link"), withDestinationURL: app)
-          CODE
-          swift icon.swift; ls -la@ "$HOME/Desktop" | head -20
-          open "$HOME/Desktop"; sleep 6; screencapture -x "$RUNNER_TEMP/after/icons.png"
-          osascript -e 'tell application "Finder" to close every window' || true; sleep 2; screencapture -x "$RUNNER_TEMP/after/icons-desktop.png"
-          rm -f "$HOME/Desktop/Plain alias" "$HOME/Desktop/Alias with icon" "$HOME/Desktop/Link"
       - name: Try everything
         run: scripts/tryout.sh "$RUNNER_TEMP/after"
+      - name: See what macOS asks
+        if: ${{ !cancelled() }}
+        run: |
+          A="$RUNNER_TEMP/after"; app=/Applications/Encore.app; ID=io.github.bl4ck0uc4st.Encore; mkdir -p "$A"
+          rm -rf $app; mkdir -p $app/Contents/MacOS $app/Contents/Resources
+          cp "$(swift build --show-bin-path)/Encore" $app/Contents/MacOS/; cp Resources/Info.plist $app/Contents/; cp Resources/AppIcon.icns $app/Contents/Resources/; cp -R Resources/Fonts Resources/Scene $app/Contents/Resources/
+          codesign --force --sign - --identifier $ID $app
+          tccutil reset SystemPolicyDesktopFolder $ID || true
+          open -n --env ENCORE_TEST_ICON=1 $app; sleep 9; screencapture -x "$A/permission.png"; echo "TRY before an answer: $(ls "$HOME/Desktop" | tr '\n' ' ')"
+          osascript <<'CODE' || true
+          tell application "System Events"
+            set seen to ""
+            repeat with p in (every process whose visible is true or name contains "Notification")
+              try
+                if exists button "Allow" of window 1 of p then
+                  set seen to seen & name of p & " "
+                  click button "Allow" of window 1 of p
+                end if
+              end try
+            end repeat
+            return seen
+          end tell
+          CODE
+          sleep 4; echo "TRY after it: $(ls "$HOME/Desktop" | tr '\n' ' ')"; screencapture -x "$A/permission-after.png"
+          log show --last 2m --predicate 'process == "Encore" AND eventMessage CONTAINS "icon on the Desktop"' --style compact | tail -3 | sed 's/^/TRY /' || true
+          pkill -x Encore || true; rm -rf $app
       - name: Keep the pictures on a side branch
         if: ${{ !cancelled() }}
         run: |
