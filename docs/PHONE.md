@@ -5,12 +5,12 @@ Find something on your phone, send it to your Mac, and watch it download.
 ## Set it up
 
 1. In Encore on your Mac, click **From your phone** in the sidebar and turn it on.
-2. Scan the code with your phone's camera and open the page.
+2. Put your phone on the same Wi-Fi as your Mac, scan the code with its camera and open the page.
 3. Keep the page on your Home Screen. You only scan once.
 
 Paste a YouTube or Spotify link there, choose Video or Audio, and tap Send. Encore saves it with your usual quality, format and folder. Playlists, albums and channels open in Encore's window instead, so you can pick what to save.
 
-Your Mac has to be awake, with Encore open and on the same Wi-Fi as your phone.
+Your Mac has to be awake, with Encore open and on the same Wi-Fi as your phone. A Mac on a cable to the same router is fine too. Away from home, connect the Mac to your phone's hotspot and scan the code again.
 
 ## Send from the iPhone's Share menu
 

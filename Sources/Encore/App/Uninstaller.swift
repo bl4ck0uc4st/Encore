@@ -19,7 +19,7 @@ enum Uninstaller {
         let app = Bundle.main.bundleURL
         let support = Places.support, tools = Places.tools, caches = Places.caches
         let files = history.flatMap(\.fileURLs)
-        DesktopIcon.shared.look()
+        await DesktopIcon.shared.look()
         let detail = DesktopIcon.shared.isOn ? "Moves to the Trash, together with its icon on the Desktop" : "Moves to the Trash"
         return await Task.detached {
             let toolBytes = Places.size(of: tools)

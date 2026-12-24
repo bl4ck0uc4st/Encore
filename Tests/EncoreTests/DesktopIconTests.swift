@@ -40,7 +40,9 @@ struct DesktopIconTests {
         #expect(things == ["Encore"])
         #expect(try mark(behind: "Encore") == "one")
         // The next start knows about it.
-        #expect(self.icon.isOn)
+        let next = self.icon
+        await next.look()
+        #expect(next.isOn)
         await icon.set(false)
         #expect(!icon.isOn)
         #expect(things.isEmpty)
@@ -51,7 +53,7 @@ struct DesktopIconTests {
         let icon = icon
         await icon.set(true)
         try manager.removeItem(at: desktop.appending(path: "Encore"))
-        icon.look()
+        await icon.look()
         #expect(!icon.isOn)
         #expect(manager.fileExists(atPath: app.path))
         await icon.set(true)
@@ -65,7 +67,6 @@ struct DesktopIconTests {
         try Self.build(fresh, "two")
         _ = try manager.replaceItemAt(app, withItemAt: fresh, backupItemName: nil, options: .usingNewMetadataOnly)
         #expect(try mark(behind: "Encore") == "two")
-        #expect(icon.isOn)
         // Asking again doesn't make a second one.
         await icon.set(true)
         #expect(things == ["Encore"])

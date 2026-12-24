@@ -188,8 +188,8 @@ private struct DesktopIconSetting: View {
                 Note("If you drag it to the Trash, only the icon goes. Encore stays in Applications until you uninstall it.")
             }
         }
-        .onAppear { icon.look() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in icon.look() }
+        .task { await icon.look() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await icon.look() } }
     }
 }
 

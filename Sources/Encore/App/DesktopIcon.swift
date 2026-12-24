@@ -19,7 +19,8 @@ final class DesktopIcon: ObservableObject {
         self.app = app
         self.desktop = desktop
         self.defaults = defaults
-        look()
+        // It was there last time. Whether it still is takes a moment to find out.
+        isOn = place != nil
     }
 
     /// Where Encore put it.
@@ -27,9 +28,12 @@ final class DesktopIcon: ObservableObject {
         defaults.string(forKey: Pref.desktopIcon).flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
     }
 
-    /// Someone may have thrown it away in the meantime. This only asks whether it's there, which needs no permission.
-    func look() {
-        if !isWorking { isOn = place.map(Self.isThere) ?? false }
+    /// Someone may have thrown it away in the meantime.
+    func look() async {
+        guard !isWorking else { return }
+        let place = place
+        let isThere = await Task.detached { place.map(DesktopIcon.isThere) ?? false }.value
+        if !isWorking { isOn = isThere }
     }
 
     func set(_ isWanted: Bool) async {
@@ -54,7 +58,7 @@ final class DesktopIcon: ObservableObject {
             problem = "macOS didn't let Encore use the Desktop. Allow it in System Settings under Privacy & Security, Files & Folders, then try again."
         }
         isWorking = false
-        look()
+        await look()
     }
 
     // MARK: The alias
@@ -72,15 +76,21 @@ final class DesktopIcon: ObservableObject {
     }
 
     nonisolated static func put(_ app: URL, on desktop: URL) throws -> URL {
+        // Looking inside is what makes macOS ask, and nothing goes on until there's an answer.
+        let taken = Set(try FileManager.default.contentsOfDirectory(atPath: desktop.path(percentEncoded: false)))
         // Something else called Encore may lie there already, such as a folder full of songs.
         let name = app.deletingPathExtension().lastPathComponent
-        let names = [name] + (2...50).map { "\(name) \($0)" }
-        guard let place = names.map({ desktop.appending(path: $0) }).first(where: { !isThere($0) || leads($0, to: app) }) else { throw CocoaError(.fileWriteFileExists) }
-        if !isThere(place) {
+        for free in [name] + (2...50).map({ "\(name) \($0)" }) {
+            let place = desktop.appending(path: free)
+            if taken.contains(free) {
+                if leads(place, to: app) { return place }
+                continue
+            }
             let alias = try app.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil)
             try URL.writeBookmarkData(alias, to: place)
+            return place
         }
-        return place
+        throw CocoaError(.fileWriteFileExists)
     }
 
     /// Removes it, unless it's been swapped for something that isn't an alias.
