@@ -194,7 +194,7 @@ struct ArgumentTests {
         #expect(EngineArguments.audio(.opus, skipSponsors: false, isYouTube: true) == ["-f", "ba[acodec=opus]/ba/b"])
         #expect(EngineArguments.audio(.mp3, skipSponsors: true, isYouTube: true) == ["-f", "ba/b", "--sponsorblock-remove", "default"])
         let part = EngineArguments.audio(.mp3, skipSponsors: true, isYouTube: false, clip: ClipRange(start: 1, end: 2))
-        #expect(part == ["-f", "ba/b", "--download-sections", "*1.000-2.000"])
+        #expect(part == ["-f", "ba[ext=m4a]/ba[acodec~='^(mp4a|aac)']", "--download-sections", "*1.000-2.000"])
     }
 
     @Test func asksAboutLinks() {

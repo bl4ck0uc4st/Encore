@@ -230,8 +230,9 @@ enum EngineArguments {
         case .opus: choice = "ba[acodec=opus]/ba/b"
         default: choice = "ba/b"
         }
+        // Only this kind of file can be cut at any place without making the sound anew.
+        if let clip { return ["-f", "ba[ext=m4a]/ba\(macSound)"] + section(clip, isYouTube: isYouTube) }
         var list = ["-f", choice]
-        if let clip { return list + section(clip, isYouTube: isYouTube) }
         if skipSponsors, isYouTube { list += ["--sponsorblock-remove", "default"] }
         return list
     }

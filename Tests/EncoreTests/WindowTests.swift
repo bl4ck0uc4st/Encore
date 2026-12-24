@@ -10,7 +10,13 @@ struct WindowTests {
     private let model: AppModel
     private let window: NSWindow
 
+    /// If anything ends the program while tests are running, this says what did.
+    private static let watch: Void = {
+        atexit { FileHandle.standardError.write(Data(("EXIT " + Thread.callStackSymbols.prefix(40).joined(separator: "\nEXIT ") + "\n").utf8)) }
+    }()
+
     init() async throws {
+        _ = Self.watch
         _ = Sandbox.folder
         NSApplication.shared.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)

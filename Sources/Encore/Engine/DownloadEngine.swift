@@ -189,11 +189,11 @@ struct DownloadEngine: Sendable {
         func selection(_ clip: ClipRange?) -> [String] {
             EngineArguments.audio(options.format, skipSponsors: options.skipSponsors, isYouTube: request.isYouTube, clip: clip)
         }
-        if let clip = options.clip, options.format != .ringtone, let whole = Self.details(for: request.page, in: staging)?.duration, whole > 1200, clip.length < whole / 2 {
+        if let clip = options.clip, ![.opus, .ogg].contains(options.format), let whole = Self.details(for: request.page, in: staging)?.duration, whole > 1200, clip.length < whole / 2 {
             let work = staging.appending(path: "work", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
             do {
-                return (try await fetch(request.page, selection: selection(clip), clip: clip, staging: work, report: report), nil)
+                return (try await fetch(request.page, selection: selection(clip), clip: clip, staging: work, report: report), options.format == .ringtone ? ClipRange(start: 0, end: clip.length) : nil)
             } catch let problem as Problem where problem.mayWorkPlainly || problem.kind == .converting {
                 // Some sites only give out the whole.
             }
@@ -386,7 +386,11 @@ struct DownloadEngine: Sendable {
             if Self.meansPartIsLost(text) { helper.stop() }
         })
         try Task.checkCancellation()
-        if exit.isSuccess, let path = progress.file, FileManager.default.fileExists(atPath: path) { return URL(filePath: path) }
+        if exit.isSuccess, let path = progress.file, FileManager.default.fileExists(atPath: path) {
+            let file = URL(filePath: path)
+            if let clip { try await check(file, holds: clip) }
+            return file
+        }
         // yt-dlp closes the file when a part is refused, but can still count the next one as added. On YouTube
         // the size gives that away. Elsewhere only the loose parts can be trusted.
         if !isYouTube, complaints.lines.contains(where: { Self.meansPartIsLost($0) && $0.contains("HTTP Error") }) {
@@ -396,6 +400,15 @@ struct DownloadEngine: Sendable {
         // yt-dlp only passes on that FFmpeg gave up, not that it ran out of space.
         if problem.kind == .converting, Places.room(near: staging) < 50_000_000 { throw Problem(.diskFull, details: problem.details) }
         throw problem
+    }
+
+    /// When a connection breaks off, FFmpeg can call half a part finished.
+    private func check(_ file: URL, holds clip: ClipRange) async throws {
+        guard let length = try await kit.facts(file).duration else { return }
+        // Sites round the length of a video, so the last part may end a second early.
+        guard length < clip.length - max(1.5, clip.length * 0.03) else { return }
+        try? FileManager.default.removeItem(at: file)
+        throw Problem(.refused, details: String(format: "Only %.1f of %.1f seconds arrived.", length, clip.length))
     }
 
     /// yt-dlp's last word about a part, after a few tries. Warnings about anything else start differently.
