@@ -10,7 +10,8 @@
   * { box-sizing: border-box; margin: 0; }
   body { font: 17px/1.5 "DM Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: var(--ink); background: var(--desk); }
   header { padding: 34px 24px 96px; color: #fff; background: linear-gradient(#2b1a58, #6d3a86 62%, #e4766f); }
-  header div, main { max-width: 760px; margin: 0 auto; }
+  header div { max-width: 712px; margin: 0 auto; }
+  main { max-width: 760px; margin: 0 auto; }
   header svg { height: 44px; display: block; }
   h1 { font-size: 40px; line-height: 1.1; letter-spacing: -1.4px; margin: 22px 0 6px; }
   main { margin-top: -62px; padding: 0 24px 60px; }
@@ -25,6 +26,7 @@
   li { counter-increment: step; display: flex; gap: 14px; padding: 9px 0; }
   li::before { content: counter(step); flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--soft); color: var(--main); font-weight: 700; font-size: 15px; display: grid; place-items: center; }
   kbd { font: inherit; font-size: 15px; font-weight: 700; border: 1px solid var(--line); border-radius: 7px; padding: 1px 7px; background: var(--desk); }
+  .keys { white-space: nowrap; }
   .note { color: var(--quiet); font-size: 15px; margin-top: 22px; }
   #hint { min-height: 24px; margin-top: 14px; font-weight: 700; color: var(--main); text-align: center; }
   @media (max-width: 620px) { .buttons { grid-template-columns: 1fr; } h1 { font-size: 32px; } }
@@ -51,7 +53,7 @@
     <p id="hint" role="status"></p>
     <h2>How to set them up</h2>
     <ol>
-      <li><span>Show the bar with your bookmarks. In Safari and Chrome press <kbd>Shift</kbd> <kbd>⌘</kbd> <kbd>B</kbd>.</span></li>
+      <li><span>Show the bar with your bookmarks. In Safari and Chrome press <span class="keys"><kbd>Shift</kbd> <kbd>⌘</kbd> <kbd>B</kbd>.</span></span></li>
       <li><span>Drag one of the buttons above, or both, up to that bar and let go.</span></li>
       <li><span>Open a video on YouTube and click the button. The first time, your browser asks if it may open Encore.</span></li>
     </ol>
