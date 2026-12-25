@@ -3,6 +3,8 @@
 Everything Encore does, in the order you're likely to need it. Short on time? The [README](../README.md) has the quick version.
 
 - [The first start](#the-first-start)
+  - [Disk image](#disk-image)
+  - [Homebrew](#homebrew)
 - [Home](#home)
 - [Four ways to give it a link](#four-ways-to-give-it-a-link)
 - [Search instead of a link](#search-instead-of-a-link)
@@ -23,9 +25,37 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 
 ## The first start
 
-Encore belongs into your Applications folder. If you open it straight from the disk image, it offers to move there with one click, and ejects the disk when it's done.
+Choose one installation method. Both need macOS 14 Sonoma or later. If you already have Encore in Applications, use **Encore → Check for Updates…**.
+
+### Disk image
+
+1. Open [Encore.dmg](https://github.com/bl4ck0uc4st/Encore/releases/latest/download/Encore.dmg) from your Downloads folder.
+2. Drag the Encore icon on the left onto the Applications folder on the right. Wait while Finder copies it.
+3. Eject the Encore disk in Finder. In Finder, press **⇧⌘A** to open Applications and double-click **Encore**.
+
+<p><img src="images/disk-image.png" width="660" alt="Drag Encore onto Applications, then open the copy in Applications."></p>
+
+**If macOS can't verify Encore**, dismiss the alert. The disk image uses local signing and hasn't been notarized by Apple. Confirm that it came from the [official release page](https://github.com/bl4ck0uc4st/Encore/releases/latest). If you trust the download, open **System Settings → Privacy & Security**. Under **Security**, find Encore, click **Open Anyway** and confirm. If the button is missing, try opening Encore from Applications again. If macOS reports malware or a damaged file, stop and delete the download. [Apple's instructions](https://support.apple.com/en-us/102445)
+
+If you open Encore straight from the disk image, it offers to move to Applications and ejects the disk when it's done.
 
 <p><img src="images/move.webp" width="430" alt="A window that asks whether to move Encore to Applications"></p>
+
+### Homebrew
+
+Install [Homebrew](https://brew.sh/) and Apple's Command Line Tools 16 or later. If the tools are missing, run `xcode-select --install` and finish Apple's installer first. Then paste this line into Terminal.
+
+```bash
+brew tap bl4ck0uc4st/encore https://github.com/bl4ck0uc4st/Encore.git && brew install --cask bl4ck0uc4st/encore/encore
+```
+
+The first command adds Encore's repository as a [Homebrew tap](https://docs.brew.sh/Taps). The second installs only the Encore cask. Homebrew checks the source archive's SHA-256, builds the app on your Mac and moves it into Applications. Open **Encore** there once the build finishes.
+
+- **Encore already exists** — Keep using your existing copy and its built-in updater. To switch to Homebrew, quit Encore and move only the old app to the Trash in Finder before installing.
+- **Updates** — Encore updates itself from GitHub. If you prefer to build each release locally, turn off automatic updates under **Settings → General**, then use `brew update && brew upgrade --cask --greedy bl4ck0uc4st/encore/encore`.
+- **Removal** — Quit Encore and run `brew uninstall --cask bl4ck0uc4st/encore/encore`. This leaves settings, history, tools and downloads on your Mac. To remove the tap as well, run `brew untap bl4ck0uc4st/encore`.
+
+### Set up downloads
 
 Encore needs three free programs: **yt-dlp** reads links and downloads, **FFmpeg** joins picture and sound, and **Deno** runs the checks YouTube asks for. Encore gets them from their makers on GitHub, compares each one with its published fingerprint, and keeps them in its own folder. That's about 130 MB, once. Nothing else on your Mac changes and you don't need a password.
 
@@ -255,6 +285,8 @@ Encore says what happened and what to do next. The usual ones:
 **Copy details** puts the technical part on your clipboard. Paste it into [an issue](https://github.com/bl4ck0uc4st/Encore/issues/new/choose) if you want help.
 
 ## Uninstall
+
+If you installed with Homebrew, use the [Homebrew removal steps](#homebrew) to keep its installation records in sync.
 
 <p><img src="images/uninstall.webp" width="430" alt="The uninstall window with everything it removes"></p>
 

@@ -36,6 +36,8 @@ if [[ "$DESIGNED" -eq 1 ]]; then
   [[ "$(xattr -px com.apple.FinderInfo "$VOLUME" | tr -d ' \n' | cut -c 17-20)" == "0400" ]] || fail "the volume icon isn't switched on"
   # Two pictures in one file: one for ordinary displays and one for Retina.
   [[ "$(tiffutil -info "$VOLUME/.background.tiff" 2>/dev/null | grep -c 'Image Width')" -eq 2 ]] || fail "the background isn't in two sizes"
+elif [[ ! -f "$VOLUME/.background.tiff" ]]; then
+  cmp -s "$ROOT/scripts/Install Encore.txt" "$VOLUME/Install Encore.txt" || fail "the plain disk image is missing its installation guide"
 fi
 "$ROOT/scripts/check_app.sh" "$VOLUME/Encore.app" ${APP_OPTIONS[@]+"${APP_OPTIONS[@]}"}
 echo "The disk image is fine."

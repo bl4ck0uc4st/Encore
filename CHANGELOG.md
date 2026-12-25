@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2
+
+- **Install with Homebrew.** Prefer Terminal? Homebrew can now build Encore on your Mac and put it in Applications. Encore still handles its own updates.
+- **Clearer first launch.** The disk image shows where to open Encore after copying it. The installation guide explains what to do if macOS asks about the developer.
+
+For macOS 14 or later on Apple silicon and Intel. [Download Encore.dmg](https://github.com/bl4ck0uc4st/Encore/releases/download/v1.2.2/Encore.dmg) or [see the installation guide](https://github.com/bl4ck0uc4st/Encore/blob/v1.2.2/README.md#install). If you already have Encore, you can keep using the built-in updater.
+
 ## 1.2.1
 
 - **Trim by a frame.** Option and the arrow keys use the selected video's frame rate when available. Small cuts at either end now survive export.

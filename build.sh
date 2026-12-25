@@ -5,6 +5,7 @@
 #   ./build.sh --universal  build for Apple silicon and Intel together
 #   ./build.sh --dmg        also make ./build/Encore.dmg
 #   ./build.sh --notarize   sign with Developer ID and submit the DMG to Apple
+#   ./build.sh --temporary  discard Swift build files after packaging
 set -euo pipefail
 
 APP_NAME="Encore"
@@ -13,6 +14,7 @@ INSTALL=0
 UNIVERSAL=0
 DMG=0
 NOTARIZE=0
+TEMPORARY=0
 
 for arg in "$@"; do
   case "$arg" in
@@ -20,8 +22,9 @@ for arg in "$@"; do
     --universal) UNIVERSAL=1 ;;
     --dmg) DMG=1 ;;
     --notarize) NOTARIZE=1; DMG=1 ;;
+    --temporary) TEMPORARY=1 ;;
     -h|--help)
-      sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -60,6 +63,7 @@ trap 'rm -rf "$STAGE"' EXIT
 PROGRAMS=()
 build_for() {
   local product copy
+  if [[ "$TEMPORARY" -eq 1 ]]; then set -- --scratch-path "$STAGE/swift" "$@"; fi
   swift build --package-path "$ROOT" -c release "$@"
   # Swift Build can use the same output path for both architectures.
   product="$(swift build --package-path "$ROOT" -c release "$@" --show-bin-path)/$APP_NAME"
@@ -99,6 +103,7 @@ else
   codesign --force --sign - --identifier io.github.bl4ck0uc4st.Encore "$APP" >/dev/null
 fi
 codesign --verify --strict "$APP"
+if [[ "$TEMPORARY" -eq 1 ]]; then "$ROOT/scripts/check_app.sh" "$APP"; fi
 
 IMAGE="$ROOT/build/$APP_NAME.dmg"
 if [[ "$DMG" -eq 1 ]]; then "$ROOT/scripts/make_dmg.sh" "$APP" "$IMAGE"; fi
@@ -136,7 +141,7 @@ if [[ "$INSTALL" -eq 1 ]]; then
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" >/dev/null 2>&1 || true
   open "$DEST"
   echo "==> Done. $APP_NAME is open."
-else
+elif [[ "$TEMPORARY" -eq 0 ]]; then
   echo "==> Built $APP"
   echo "    Open it with:  open \"$APP\""
   echo "    Or install it: ./build.sh --install"

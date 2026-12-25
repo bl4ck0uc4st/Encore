@@ -13,7 +13,7 @@ from pathlib import Path
 import dmgbuild
 from dmgbuild import core
 
-# The same places as in Design/disk_image.py.
+# The same places as in Design/make_art.py.
 WINDOW = (660, 420)
 ENCORE = (172, 226)
 APPLICATIONS = (488, 226)

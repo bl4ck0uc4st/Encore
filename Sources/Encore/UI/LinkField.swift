@@ -6,7 +6,7 @@ extension Notification.Name {
 
 enum AppInfo {
     /// Only programs that weren't put into an app have none, which is how the pictures are taken.
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.1" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.2" }
     static let repository = URL(string: "https://github.com/bl4ck0uc4st/Encore")!
 }
 

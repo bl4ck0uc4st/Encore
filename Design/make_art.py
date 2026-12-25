@@ -48,8 +48,9 @@ def embedded(file, kind):
     return f"data:{kind};base64," + base64.b64encode(Path(file).read_bytes()).decode()
 
 
-def font(weight="Bold"):
-    return f'@font-face{{font-family:"DM Sans";src:url("{embedded(RESOURCES / "Fonts" / f"DMSans-{weight}.ttf", "font/ttf")}")}}'
+def font(weight="Bold", css_weight=None):
+    style = f"font-weight:{css_weight};" if css_weight else ""
+    return f'@font-face{{font-family:"DM Sans";{style}src:url("{embedded(RESOURCES / "Fonts" / f"DMSans-{weight}.ttf", "font/ttf")}")}}'
 
 
 # MARK: The icon
@@ -114,8 +115,18 @@ def disk_window():
 <rect width="100%" height="100%" fill="url(#sky)"/>{glow}
 <path d="M-10 330C120 292 230 300 380 322S640 312 780 290V530H-10Z" fill="url(#a)"/>
 <path d="M-10 420C140 392 260 398 400 410S660 400 780 382V530H-10Z" fill="url(#b)"/>{trees}{arrow}</svg>"""
-    return f"""<style>{font()}</style><div style="position:relative;width:{CANVAS[0]}px;height:{CANVAS[1]}px">{art}
-<p style="position:absolute;left:0;top:34px;width:{WINDOW[0]}px;margin:0;text-align:center;font:700 31px/1.2 'DM Sans';letter-spacing:-.035em;color:#fff">Drag Encore to Applications</p></div>"""
+    # Finder supplies the two icons and their labels. Keep the middle of the window clear.
+    return f"""<style>{font("Bold", 700)}{font("Medium", 500)}</style>
+<div style="position:relative;width:{CANVAS[0]}px;height:{CANVAS[1]}px">{art}
+<div style="position:absolute;left:0;top:31px;width:{WINDOW[0]}px;text-align:center;color:#39152e;font-family:'DM Sans'">
+  <div style="font-size:31px;font-weight:700;line-height:1.2;letter-spacing:-.035em">Drag Encore to Applications</div>
+  <div style="margin-top:8px;font-size:16px;font-weight:500">When the copy finishes, open Encore from Applications.</div>
+</div>
+<div style="position:absolute;left:48px;top:329px;width:{WINDOW[0]-96}px;padding:12px 0;border-radius:17px;background:#401238e0;
+            box-shadow:inset 0 0 0 1px #ffffff38;text-align:center;color:white;font:500 14px/21px 'DM Sans'">
+  If macOS can’t verify Encore and you trust this copy, go to
+  <div style="font-weight:700;font-size:16px;line-height:25px">System Settings &nbsp;›&nbsp; Privacy &amp; Security &nbsp;›&nbsp; Open Anyway</div>
+</div></div>"""
 
 
 def main():

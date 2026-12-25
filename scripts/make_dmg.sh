@@ -60,6 +60,8 @@ plain() {
   mkdir -p "$WORK/files"
   ditto "$APP" "$WORK/files/$VOLUME.app"
   ln -s /Applications "$WORK/files/Applications"
+  # Plain Finder windows lack the instructions in the illustrated background.
+  cp "$ROOT/scripts/Install Encore.txt" "$WORK/files/"
   hdiutil create -quiet -volname "$VOLUME" -srcfolder "$WORK/files" -fs HFS+ -format ULFO "$WORK/$VOLUME.dmg"
 }
 

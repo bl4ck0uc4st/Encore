@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#install">Install</a>&nbsp;&nbsp;&nbsp;
+  <a href="#homebrew">Homebrew</a>&nbsp;&nbsp;&nbsp;
   <a href="#only-the-part-you-want">Trim</a>&nbsp;&nbsp;&nbsp;
   <a href="#your-first-download">First download</a>&nbsp;&nbsp;&nbsp;
   <a href="#every-format">Formats</a>&nbsp;&nbsp;&nbsp;
@@ -146,19 +147,30 @@ Type a few words instead of a link. **Video** looks on YouTube and **Audio** on 
 
 ## Install
 
-You need **macOS 14 Sonoma or later**, on Apple silicon or Intel.
+Encore runs on **macOS 14 Sonoma or later**, on Apple silicon and Intel. Already have Encore? Choose **Encore → Check for Updates…**.
 
-1. **[Download Encore.dmg](https://github.com/bl4ck0uc4st/Encore/releases/latest/download/Encore.dmg)**, open it and drag **Encore** onto **Applications**.
+### Disk image
 
-   <img src="docs/images/disk-image.png" width="560" alt="The disk image window with an arrow from Encore to Applications">
+1. **[Download Encore.dmg](https://github.com/bl4ck0uc4st/Encore/releases/latest/download/Encore.dmg)** and open it in Finder.
+2. **Drag Encore onto Applications** in the window below. Wait for the copy to finish.
+3. **Eject the Encore disk** in Finder, then open **Applications** and double-click **Encore**.
 
-2. **Open Encore.** If macOS says it can't verify the app, check that you downloaded it from the official release above. If you trust this copy, click **Done**, then **Open Anyway** next to Encore in **System Settings → Privacy & Security**.
-3. **Set up downloads when you're ready.** Paste a link, run a search, or click **Set up downloads**. Choose **Get the tools** for a one-time download of about 130 MB. Click **Continue in background** to keep exploring while they install.
+<p><img src="docs/images/disk-image.png" width="660" alt="Drag the Encore icon on the left to the Applications folder on the right, then open the installed copy."></p>
 
-Now you can eject the disk image and throw it away. If you opened Encore straight from it, that's fine too: Encore offers to move itself to Applications. There it stays until you uninstall it. If you'd like an **icon on the Desktop** too, there's a switch during setup and under **Settings → General**. Dragging that icon to the Trash only takes away the icon.
+**If macOS says it can't verify Encore**, dismiss the alert. This build hasn't been notarized by Apple. Check that your copy came from the [official release](https://github.com/bl4ck0uc4st/Encore/releases/latest). If you trust it, go to **System Settings → Privacy & Security**, find Encore under **Security**, click **Open Anyway** and confirm. If macOS reports malware or damage, stop and delete the download. [Apple's guide to opening apps](https://support.apple.com/en-us/102445)
+
+### Homebrew
+
+Prefer Terminal? [Homebrew](https://brew.sh/) can build Encore from source and put it in Applications. You'll need Apple's Command Line Tools 16 or later. Allow a few minutes for the first build.
+
+```bash
+brew tap bl4ck0uc4st/encore https://github.com/bl4ck0uc4st/Encore.git && brew install --cask bl4ck0uc4st/encore/encore
+```
+
+This adds Encore's repository to Homebrew and installs the [Encore cask](Casks/encore.rb). Open **Encore** from Applications. The app handles its own updates. [Installation help and removal](docs/USER_GUIDE.md#homebrew)
 
 <details>
-<summary><strong>Prefer to build it yourself?</strong> Then macOS doesn't ask.</summary>
+<summary><strong>Build from source without Homebrew</strong></summary>
 
 You need the Command Line Tools 16 or later. The full Xcode app isn't necessary.
 
@@ -167,16 +179,19 @@ xcode-select --install
 ```
 
 ```bash
-git clone https://github.com/bl4ck0uc4st/Encore.git
+git clone --branch main https://github.com/bl4ck0uc4st/Encore.git
 cd Encore
-./build.sh --install
+./build.sh
+open build
 ```
 
-That builds Encore, copies it to Applications and opens it. To make your own disk image, run `./build.sh --dmg`.
+Drag **Encore** from the build folder into **Applications**. To make your own disk image, run `./build.sh --dmg`.
 
 </details>
 
 ## Your first download
+
+**Set up downloads when you're ready.** Click **Set up downloads** or open a link. Choose **Get the tools** for a one-time download of about 130 MB. Click **Continue in background** to keep exploring while they install.
 
 1. Copy the address of a YouTube video.
 2. Click **Paste** at the top of Encore, or press <kbd>⌘</kbd> <kbd>V</kbd>. You can also drop a link anywhere in the window, or type words to search.

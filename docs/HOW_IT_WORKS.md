@@ -139,6 +139,13 @@ Tests can't press **Install and reopen** or hold a phone, so `scripts/tryout.sh`
 
 ### A new version
 
-1. Raise `CFBundleShortVersionString` in `Resources/Info.plist`.
+1. Raise `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`. Match the fallback in `AppInfo.version`.
 2. Add a section with that number to `CHANGELOG.md`, as a list like the ones there, with a sentence or two for each point. Everyone sees it in the update window.
-3. Push to `main`. The release workflow builds the app for both kinds of Mac, checks it, and publishes the disk image. From then on, every Encore out there finds it.
+3. Stage any new build inputs. Run `python3 scripts/homebrew_source.py --update` and include `Casks/encore.rb` in the release commit. Run the script without `--update` to check the version and digest.
+4. The release workflow on `main` tests and publishes the universal disk image, the source ZIP and their SHA-256 files. Once the assets are available, make sure the cask on the repository's default branch matches the release. Homebrew reads that branch when someone adds the tap.
+
+### How Homebrew installs Encore
+
+The repository doubles as a [Homebrew tap](https://docs.brew.sh/Taps). Using the explicit Git URL lets the tap live alongside Encore. The cask downloads `Encore-source.zip` for the pinned version. The ZIP uses fixed file dates, permissions and ordering to make its SHA-256 reproducible across machines. It includes the Swift package, its resources, tests, license and build scripts. The cask itself stays outside the archive.
+
+Homebrew runs `build.sh --temporary` in its staging folder. Swift builds for the current Mac, the script verifies the resulting bundle and discards its temporary build files, and Homebrew moves the app into the chosen Applications folder. The cask declares `auto_updates true` so Encore can keep using its own updater.
