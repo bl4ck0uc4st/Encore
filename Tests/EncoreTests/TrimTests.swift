@@ -366,6 +366,27 @@ struct TrimReadingTests {
         #expect(Wording.stretch(3729) == "1:02:09 hr")
     }
 
+    @Test func showsFrameBoundariesWithoutRoundingToTenths() {
+        #expect(Wording.cutTime(1.0 / 60) == "0:00.017")
+        #expect(Wording.cutTime(59.976) == "0:59.976")
+        #expect(Wording.cutTime(59.99999) == "1:00.0")
+        #expect(Wording.cutTime(3601.025) == "1:00:01.025")
+        #expect(Wording.seconds(from: "inf") == nil)
+        #expect(Wording.seconds(from: "1e308:59") == nil)
+    }
+
+    @Test func movingEitherRingtoneEdgeKeepsTheLimit() {
+        var range = ClipRange(start: 0, end: 30)
+        range.moveRingtoneEdge(starting: false, to: 150, duration: 180)
+        #expect(range == ClipRange(start: 110, end: 150))
+        range.moveRingtoneEdge(starting: true, to: -1, duration: 180)
+        #expect(range == ClipRange(start: 0, end: 40))
+        range.moveRingtoneEdge(starting: false, to: 190, duration: 180)
+        #expect(range == ClipRange(start: 140, end: 180))
+        range.moveRingtoneEdge(starting: true, to: 180, duration: 180)
+        #expect(range.length == 0.5)
+    }
+
     /// Downloads that were saved by an earlier Encore don't know about the new choices.
     @Test func readsOlderDownloads() throws {
         let old = #"{"container":"mp4","extras":true,"subtitles":false,"subtitleLanguage":"en","automaticSubtitles":true,"skipSponsors":false,"convertForApple":false,"gif":false,"shortSide":1080}"#
@@ -392,6 +413,82 @@ struct TrimDeskTests {
     private func video(_ request: DownloadRequest) throws -> VideoOptions {
         guard case .video(let options) = request.work else { throw Problem(.unknown) }
         return options
+    }
+
+    @Test(arguments: [24.0, 25, 30, 60, 120, 24000.0 / 1001])
+    func keepsOneFrameCuts(_ rate: Double) throws {
+        var info = media(60)
+        info.streams[0].fps = rate
+        let desk = TrimDesk()
+        desk.open(info)
+        desk.stepFrame(forward: true)
+        desk.startHere()
+        #expect(abs(desk.now - 1 / rate) < 0.000001)
+        #expect(!desk.plan.isWhole)
+        #expect(try video(desk.requests()[0]).clip == desk.plan.active.range)
+        desk.stepFrame(forward: false)
+        #expect(desk.now == 0)
+        desk.startOver()
+        desk.player.seek(to: 60)
+        desk.stepFrame(forward: false)
+        desk.endHere()
+        #expect(!desk.plan.isWhole)
+        #expect(abs(desk.lastFrame + 1 / rate - desk.now) < 0.000001)
+        #expect(try video(desk.requests()[0]).clip == desk.plan.active.range)
+    }
+
+    @Test func followsTheSelectedQualityForFrameSteps() {
+        var info = media()
+        info.streams[0].fps = 60
+        var low = MediaStream(id: "136")
+        (low.video, low.width, low.height, low.fps) = (.h264, 1280, 720, 25)
+        info.streams.append(low)
+        let desk = TrimDesk()
+        desk.open(info)
+        desk.quality = 720
+        desk.player.seek(to: 3.015)
+        desk.stepFrame(forward: true)
+        #expect(desk.now == 3.04)
+        desk.quality = 1080
+        desk.stepFrame(forward: false)
+        #expect(desk.now == 182.0 / 60)
+        desk.open(media(20))
+        #expect(desk.frameRate == 30)
+    }
+
+    @Test func doesNotCarryAGIFOrInvisibleCropToAnotherDownload() throws {
+        let desk = TrimDesk()
+        desk.open(media())
+        desk.shape = .tall
+        desk.saving = .sound
+        #expect(!desk.showsCrop)
+        #expect(desk.requests().first?.isPart == false)
+        desk.saving = .gif
+        #expect(desk.requests().isEmpty)
+        desk.open(media(120))
+        #expect(desk.saving == .video && desk.shape == .original)
+        #expect(try !video(desk.requests()[0]).gif)
+    }
+
+    @Test func keepsTheWholeRingtoneAndRejectsOverruns() throws {
+        let defaults = UserDefaults.standard, before = defaults.object(forKey: Pref.audioFormat)
+        defaults.set("ringtone", forKey: Pref.audioFormat)
+        defer { defaults.set(before, forKey: Pref.audioFormat) }
+        let desk = TrimDesk()
+        desk.open(media(37))
+        desk.saving = .sound
+        let request = try #require(desk.requests().first)
+        guard case .audio(let options) = request.work else { Issue.record("Expected a ringtone"); return }
+        #expect(options.clip == ClipRange(start: 0, end: 37))
+        desk.open(media(41))
+        desk.saving = .sound
+        desk.change { $0.choose(ClipRange(start: 0, end: 40.1)) }
+        #expect(desk.isTooLong(.ringtone) && desk.requests().isEmpty)
+        desk.saving = .gif
+        desk.change { $0.choose(ClipRange(start: 0, end: 30.1)) }
+        #expect(desk.isTooLong(.m4a) && desk.requests().isEmpty)
+        desk.change { $0.choose(ClipRange(start: 0, end: 30)) }
+        #expect(desk.requests().count == 1)
     }
 
     @Test func savesPartsAsFiles() throws {

@@ -4,6 +4,7 @@
 #   ./build.sh --install    build, copy to /Applications and open it
 #   ./build.sh --universal  build for Apple silicon and Intel together
 #   ./build.sh --dmg        also make ./build/Encore.dmg
+#   ./build.sh --notarize   sign with Developer ID and submit the DMG to Apple
 set -euo pipefail
 
 APP_NAME="Encore"
@@ -11,14 +12,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL=0
 UNIVERSAL=0
 DMG=0
+NOTARIZE=0
 
 for arg in "$@"; do
   case "$arg" in
     --install) INSTALL=1 ;;
     --universal) UNIVERSAL=1 ;;
     --dmg) DMG=1 ;;
+    --notarize) NOTARIZE=1; DMG=1 ;;
     -h|--help)
-      sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -38,11 +41,31 @@ if ! xcrun --find swift >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ "$NOTARIZE" -eq 1 ]]; then
+  if [[ "${ENCORE_SIGNING_IDENTITY:-}" != "Developer ID Application: "* || -z "${ENCORE_NOTARY_PROFILE:-}" ]]; then
+    echo "Set ENCORE_SIGNING_IDENTITY to a Developer ID Application identity and ENCORE_NOTARY_PROFILE to a notarytool keychain profile." >&2
+    exit 1
+  fi
+  if ! security find-identity -v -p codesigning | grep -F "\"$ENCORE_SIGNING_IDENTITY\"" >/dev/null; then
+    echo "The requested Developer ID Application identity is unavailable in the keychain." >&2
+    exit 1
+  fi
+  xcrun --find notarytool >/dev/null
+  xcrun --find stapler >/dev/null
+fi
+
 echo "==> Building $APP_NAME"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/encore-binaries.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
 PROGRAMS=()
 build_for() {
+  local product copy
   swift build --package-path "$ROOT" -c release "$@"
-  PROGRAMS+=("$(swift build --package-path "$ROOT" -c release "$@" --show-bin-path)/$APP_NAME")
+  # Swift Build can use the same output path for both architectures.
+  product="$(swift build --package-path "$ROOT" -c release "$@" --show-bin-path)/$APP_NAME"
+  copy="$STAGE/$APP_NAME-${#PROGRAMS[@]}"
+  cp "$product" "$copy"
+  PROGRAMS+=("$copy")
 }
 if [[ "$UNIVERSAL" -eq 1 ]]; then
   # One processor type at a time. Asking for both at once only works with the full Xcode app.
@@ -67,11 +90,32 @@ cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp -R "$ROOT/Resources/Fonts" "$ROOT/Resources/Scene" "$ROOT/Resources/Browser" "$APP/Contents/Resources/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE.txt"
 
-echo "==> Signing it for this Mac"
-codesign --force --sign - --identifier io.github.bl4ck0uc4st.Encore "$APP" >/dev/null
+if [[ "$NOTARIZE" -eq 1 ]]; then
+  echo "==> Signing with Developer ID"
+  codesign --force --sign "$ENCORE_SIGNING_IDENTITY" --options runtime --timestamp \
+    --entitlements "$ROOT/Resources/Encore.entitlements" "$APP"
+else
+  echo "==> Signing it for this Mac"
+  codesign --force --sign - --identifier io.github.bl4ck0uc4st.Encore "$APP" >/dev/null
+fi
 codesign --verify --strict "$APP"
 
-if [[ "$DMG" -eq 1 ]]; then "$ROOT/scripts/make_dmg.sh" "$APP" "$ROOT/build/$APP_NAME.dmg"; fi
+IMAGE="$ROOT/build/$APP_NAME.dmg"
+if [[ "$DMG" -eq 1 ]]; then "$ROOT/scripts/make_dmg.sh" "$APP" "$IMAGE"; fi
+if [[ "$NOTARIZE" -eq 1 ]]; then
+  echo "==> Signing the disk image and submitting it to Apple"
+  codesign --force --sign "$ENCORE_SIGNING_IDENTITY" --timestamp --identifier io.github.bl4ck0uc4st.Encore.dmg "$IMAGE"
+  codesign --verify --strict "$IMAGE"
+  result="$ROOT/build/notarization.plist"
+  xcrun notarytool submit "$IMAGE" --keychain-profile "$ENCORE_NOTARY_PROFILE" --wait --output-format plist > "$result"
+  if [[ "$(/usr/libexec/PlistBuddy -c 'Print :status' "$result")" != "Accepted" ]]; then
+    echo "Apple did not accept the submission. See $result for its ID." >&2
+    exit 1
+  fi
+  xcrun stapler staple "$IMAGE"
+  xcrun stapler validate "$IMAGE"
+  spctl --assess --type open --context context:primary-signature --verbose "$IMAGE"
+fi
 
 if [[ "$INSTALL" -eq 1 ]]; then
   if pgrep -x "$APP_NAME" >/dev/null 2>&1; then

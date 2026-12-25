@@ -65,7 +65,7 @@ final class TrimDesk: ObservableObject {
         player.close()
         pictures.close()
         media = nil
-        if saving == .sound { saving = .video }
+        saving = .video
         isJoined = false
         hasChosenJoining = false
         shape = .original
@@ -91,6 +91,32 @@ final class TrimDesk: ObservableObject {
     }
 
     var now: Double { player.clock.now }
+
+    /// Use the unrounded rate of the chosen size, including rates such as 24000/1001.
+    /// Some pages don't report a rate. Keep the old 30 Hz step for those.
+    var frameRate: Double {
+        guard let media else { return 30 }
+        let pictures = media.streams.filter { $0.hasPicture && ($0.fps ?? 0) > 0 && $0.fps?.isFinite == true }
+        let selected = pictures.filter { $0.shortSide == quality }
+        let rates = selected.isEmpty ? pictures : selected
+        return rates.filter { !$0.isHDR }.compactMap(\.fps).max() ?? rates.compactMap(\.fps).max() ?? 30
+    }
+
+    func stepFrame(forward: Bool) {
+        let rate = frameRate
+        let frame = now * rate
+        // A seek can be between frames. Go to the adjacent boundary in the direction pressed.
+        let next = forward ? floor(frame + 0.000001) + 1 : ceil(frame - 0.000001) - 1
+        player.seek(to: next / rate)
+    }
+
+    /// The end is exclusive. Preview the last included frame, even for 60 fps footage.
+    var lastFrame: Double {
+        let rate = frameRate
+        return max(plan.active.start, (ceil(plan.active.end * rate - 0.000001) - 1) / rate)
+    }
+
+    var showsCrop: Bool { saving != .sound && shape != .original }
 
     func startHere() {
         let now = now
@@ -189,19 +215,21 @@ final class TrimDesk: ObservableObject {
 
     func isTooLong(_ format: AudioFormat) -> Bool {
         guard let longest = longest(format) else { return false }
-        return isJoined ? plan.total > longest + 0.5 : plan.parts.contains { $0.length > longest + 0.5 }
+        return isJoined ? plan.total > longest + 0.000001 : plan.parts.contains { $0.length > longest + 0.000001 }
     }
 
     /// What will be downloaded, one request per file.
     func requests() -> [DownloadRequest] {
         guard let media else { return [] }
         let isSound = saving == .sound, folder = Pref.folder(forMusic: isSound), defaults = UserDefaults.standard
+        let format = soundFormat(defaults.string(forKey: Pref.audioFormat) ?? "")
+        guard !isTooLong(format) else { return [] }
         let title = isSound ? (media.song ?? media.title) : media.title, maker = isSound ? (media.artist ?? media.channel) : media.channel
 
         func work(_ clip: ClipRange?, _ parts: [ClipRange]?) -> DownloadRequest.Work {
             if isSound {
                 var options = AudioOptions()
-                options.format = soundFormat(defaults.string(forKey: Pref.audioFormat) ?? "")
+                options.format = format
                 options.bitrate = defaults.integer(forKey: Pref.bitrate)
                 options.extras = defaults.bool(forKey: Pref.extras)
                 options.clip = clip
@@ -226,8 +254,11 @@ final class TrimDesk: ObservableObject {
                             work: work, folder: folder, album: isSound ? media.album : nil)
         }
 
-        // Nothing was cut off, so this is an ordinary download.
-        if plan.isWhole, saving != .gif, shape == .original { return [request(title, plan.duration, work(nil, nil))] }
+        // A ringtone without a range defaults to 30 seconds in MediaKit. Keep the
+        // explicit range here, even when the entire 31–40 second source was selected.
+        if plan.isWhole, saving != .gif, !showsCrop, !(isSound && format == .ringtone) {
+            return [request(title, plan.duration, work(nil, nil))]
+        }
         if isJoined, plan.parts.count > 1 { return [request(title, plan.total, work(nil, plan.ranges))] }
         let named = plan.parts.filter { $0.name != nil }.count
         guard named == plan.parts.count, named > 3 else {

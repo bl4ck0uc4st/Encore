@@ -9,28 +9,26 @@ import Testing
 struct WindowTests {
     private let model: AppModel
     private let window: NSWindow
-
-    /// If anything ends the program while tests are running, this says what did.
-    private static let watch: Void = {
-        atexit { FileHandle.standardError.write(Data(("EXIT " + Thread.callStackSymbols.prefix(40).joined(separator: "\nEXIT ") + "\n").utf8)) }
-    }()
+    private static let launch: Void = NSApplication.shared.finishLaunching()
 
     init() async throws {
-        _ = Self.watch
         _ = Sandbox.folder
         NSApplication.shared.setActivationPolicy(.regular)
+        _ = Self.launch
         NSApp.activate(ignoringOtherApps: true)
         let tools = HelperTools()
         tools.pretend(.ready, rows: [:], versions: [:])
         model = AppModel(tools: tools, history: HistoryStore(items: []), pretending: [])
         window = AppDelegate.window(for: RootView().environmentObject(model))
         window.setContentSize(NSSize(width: 1240, height: 820))
+        window.center()
         window.makeKeyAndOrderFront(nil)
         try await settle()
-        // Return belongs to the window in front, and on a Mac without anyone it takes a click to be that.
+        // A SwiftPM test process may stay in the background even after activation.
         if !window.isKeyWindow {
-            let place = NSPoint(x: 110, y: 300)
-            drag(from: place, to: place)
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKey()
+            window.becomeKey()
             try await settle()
         }
     }
@@ -62,14 +60,15 @@ struct WindowTests {
                          context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
     }
 
-    /// Sends events the way macOS does, through the app's own queue.
-    private func send(_ make: @escaping @MainActor () -> [NSEvent?]) {
-        // Posting an event ends the run loop that's turning. That must be the one below, because without the
-        // outer one the whole test run would be over, and it would look like a success.
-        RunLoop.main.perform(inModes: [.default]) {
-            MainActor.assumeIsolated { for event in make() { if let event { NSApp.postEvent(event, atStart: false) } } }
+    /// Dispatch to the real app. Posting to the outer run loop can stop Swift's
+    /// command-line test runner before it reports results on macOS 27.
+    private func send(_ make: @MainActor () -> [NSEvent?]) {
+        for event in make().compactMap({ $0 }) {
+            switch event.type {
+            case .leftMouseDown, .leftMouseDragged, .leftMouseUp: window.sendEvent(event)
+            default: NSApp.sendEvent(event)
+            }
         }
-        while let event = NSApp.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.25), inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
     }
 
     private func press(_ characters: String, code: UInt16) { send { [.keyDown, .keyUp].map { key(characters, code: code, type: $0) } } }

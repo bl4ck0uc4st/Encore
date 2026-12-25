@@ -215,7 +215,7 @@ struct FilmTimeline: View {
             trim.player.seek(to: trim.plan.active.start, isExact: isLast)
         case .end(let id):
             trim.change { $0.setEnd(snap(lane.seconds(x - half), lane), of: id) }
-            trim.player.seek(to: max(0, trim.plan.active.end - 0.04), isExact: isLast)
+            trim.player.seek(to: trim.lastFrame, isExact: isLast)
         case .part(let id, let offset):
             trim.change { $0.move(id, to: lane.seconds(x) - offset) }
             trim.player.seek(to: trim.plan.active.start, isExact: isLast)

@@ -223,7 +223,8 @@ struct TrimPage: View {
         case kVK_LeftArrow, kVK_RightArrow:
             let way = Int(event.keyCode) == kVK_LeftArrow ? -1.0 : 1
             player.halt()
-            player.seek(to: trim.now + way * (held == .shift ? 5 : (held == .option ? 1.0 / 30 : 1)))
+            if held == .option { trim.stepFrame(forward: way > 0) }
+            else { player.seek(to: trim.now + way * (held == .shift ? 5 : 1)) }
             trim.span.follow(trim.now)
         case kVK_Delete, kVK_ForwardDelete:
             guard trim.plan.parts.count > 1 else { return false }
@@ -271,7 +272,7 @@ private struct TrimPreview: View {
                 ZStack {
                     TrimStill(trim: trim, clock: player.clock, pictures: trim.pictures, needsSharp: player.state == .unavailable)
                     if player.state == .ready { FilmSurface(player: player.player, fills: fits) }
-                    if trim.shape != .original { SliceFrame(trim: trim, ratio: ratio) }
+                    if trim.showsCrop { SliceFrame(trim: trim, ratio: ratio) }
                 }
                 .aspectRatio(fits ? shown : ratio, contentMode: .fit)
                 .clipped()
@@ -279,7 +280,7 @@ private struct TrimPreview: View {
             }
             if player.state == .opening || (player.isWaiting && player.isPlaying) {
                 ProgressView().controlSize(.regular).tint(.white).padding(14).background(Circle().fill(.black.opacity(0.45)))
-            } else if player.state == .ready, !player.isPlaying, trim.shape == .original {
+            } else if player.state == .ready, !player.isPlaying, !trim.showsCrop {
                 PlayShape().fill(.white).frame(width: 28, height: 28).offset(x: 2).frame(width: 64, height: 64)
                     .background(Circle().fill(Color(hex: 0x14051E, opacity: hovering ? 0.72 : 0.5)))
             }

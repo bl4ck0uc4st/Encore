@@ -31,7 +31,7 @@ Encore needs three free programs: **yt-dlp** reads links and downloads, **FFmpeg
 
 <p><img src="images/setup.webp" width="430" alt="The setup window with a line for each of the three tools"></p>
 
-You can close the window and paste a link while the tools are still coming. The download starts when they're there.
+Explore the app first, or click **Set up downloads** at the top. Opening a link or searching also brings up setup. Choose **Get the tools** and then **Continue in background**. Encore picks up your request when the tools are ready. **Not now** dismisses the request. If setup stops, **Retry setup** only fetches what's missing.
 
 If you like to start apps from the Desktop, turn on **Keep an icon on the Desktop** in the same window, or later under Settings, General. macOS asks once whether Encore may use the Desktop. When you drag that icon to the Trash, only the icon goes. Encore stays in Applications until you [uninstall](#uninstall) it.
 
@@ -39,13 +39,13 @@ If you like to start apps from the Desktop, turn on **Keep an icon on the Deskto
 
 <p><img src="images/home.webp" width="820" alt="The home page with the valley, five things to do and what was saved last"></p>
 
-Encore opens here. The big buttons take the link you copied or put the cursor in the search field, the five cards lead to what you want to do, and **Recent** shows what's on its way and what you saved last. Click a picture to play it.
+Encore opens here. Paste a link or type a search in the top bar. The five cards take you to the main features. **Recent** shows what's on its way and what you saved last. Click a picture to play it.
 
 The switch at the bottom of the sidebar changes between light and dark. If you'd rather let your Mac decide, choose that under Settings, General, **Appearance**.
 
 ## Four ways to give it a link
 
-- **Paste.** Copy a link, open Encore and click **Paste link**, or press <kbd>⌘</kbd> <kbd>V</kbd>.
+- **Paste.** Copy a link, open Encore and click **Paste** at the top, or press <kbd>⌘</kbd> <kbd>V</kbd>.
 - **Drop.** Drag a link from your browser anywhere onto the window.
 - **Take the offer.** When you switch to Encore with a link on your clipboard, it offers to use it. It never opens one by itself.
 - **Type.** <kbd>⌘</kbd> <kbd>L</kbd> puts the cursor in the field.
@@ -107,7 +107,7 @@ Paste a link here, or click **Trim** next to a video you've opened. The whole vi
 
 - **Drag the two ends** of the film. Near a chapter they click into place.
 - **Let it play** with <kbd>Space</kbd>, and press <kbd>I</kbd> where your part starts and <kbd>O</kbd> where it ends.
-- **Type the times** on the right, down to a tenth of a second.
+- **Type the times** on the right, down to the millisecond.
 - **Click a chapter**, or one of the three moments people replay most.
 - **Search the words.** When a video has subtitles, everything that's said is listed under **Words**. Click a line to go there. **Start** and **End** next to it set your part.
 - **Bring a moment along.** A link with a time in it, such as `&t=95s`, opens there, with the next 30 seconds picked.
@@ -120,7 +120,7 @@ Paste a link here, or click **Trim** next to a video you've opened. The whole vi
 | --- | --- |
 | **Video**, **Sound** or **GIF** | What your part becomes. Sound comes in every format of the Audio section, and a GIF is 30 seconds long at most |
 | **The three shapes** | As it is, upright with 1080 by 1920 for Shorts, Reels and TikTok, or square. Drag the bright frame in the preview to what matters |
-| **Exact** | Starts and ends on the very frame. Your part is written again for that, in high quality |
+| **Exact** | Re-encodes the selection for precise cuts. Frame stepping uses the selected video's reported frame rate, or 30 fps if unknown. Steps are approximate on variable-rate videos |
 | **Quick** | Keeps the original picture and is done in seconds. Some apps show a moment before the start |
 
 The part that's picked plays over and over, so you hear whether it starts in the right place. <kbd>L</kbd> turns that off and <kbd>M</kbd> mutes it.

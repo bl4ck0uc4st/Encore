@@ -195,7 +195,7 @@ final class PhoneServer: @unchecked Sendable {
     private func reply(_ response: PhoneResponse, _ visit: Visit) {
         visit.isAnswered = true
         guard visits[ObjectIdentifier(visit)] != nil else { return }
-        visit.connection.send(content: response.bytes, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [weak self] error in
+        visit.connection.send(content: response.bytes, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [weak self, visit] error in
             guard error == nil else { self?.end(visit); return }
             self?.linger(visit)
             self?.queue.asyncAfter(deadline: .now() + 2) { [weak self, weak visit] in

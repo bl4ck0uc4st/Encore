@@ -235,6 +235,32 @@ struct SearchDeskTests {
 
     private var page: SearchPage? { if case .search(let page) = model.desk.state { return page } else { return nil } }
 
+    @Test func abandoningSetupForgetsThePendingAction() {
+        model.tools.pretend(.missing, rows: [:], versions: [:])
+        var ran = 0
+        model.whenToolsAreReady { ran += 1 }
+        #expect(model.showSetup && ran == 0)
+        model.showSetup = false
+        model.tools.pretend(.installing, rows: [:], versions: [:])
+        model.setupFinished()
+        #expect(ran == 0)
+    }
+
+    @Test func backgroundSetupContinuesExactlyOnce() {
+        model.tools.pretend(.missing, rows: [:], versions: [:])
+        var ran = 0
+        model.whenToolsAreReady { ran += 1 }
+        model.tools.pretend(.installing, rows: [:], versions: [:])
+        model.setupFinished()
+        model.setupFinished()
+        #expect(!model.showSetup && ran == 1)
+    }
+
+    @Test func setupOnlyCountsTheMissingTools() {
+        model.tools.pretend(.missing, rows: [.ytdlp: .init(total: 56, isDone: true), .deno: .init(total: 40), .ffmpeg: .init(total: 33)], versions: [:])
+        #expect(model.tools.bytesToInstall == 73)
+    }
+
     @Test func searchesForWords() async throws {
         model.submit("  paper   boats ")
         #expect(page?.isLooking == true)

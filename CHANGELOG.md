@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1
+
+- **Trim by a frame.** Option and the arrow keys use the selected video's frame rate when available. Small cuts at either end now survive export.
+- **Ringtones up to 40 seconds.** Encore keeps the length you picked, including clips longer than 30 seconds.
+- **A lighter first launch.** Explore Encore straight away. Set up the download tools when you need them and let them finish in the background.
+- **Simpler Home.** Paste and search from the top of the window. The shortcut hint follows your settings.
+
+Needs macOS 14 or later, on Apple silicon or Intel.
+
 ## 1.2.0
 
 - **Trim.** Paste a link, see the whole video on a timeline, and download only the part you want, exact to the frame

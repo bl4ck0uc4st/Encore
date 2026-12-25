@@ -27,7 +27,6 @@ enum Pref {
     static let addToMusic = "addSongsToAppleMusic"
     static let lastSection = "lastSection"
     static let lastToolCheck = "lastToolCheck"
-    static let sawSetup = "sawSetup"
     static let phone = "sendFromPhone"
     static let phoneSecret = "phoneSecret"
     static let phonePort = "phonePort"

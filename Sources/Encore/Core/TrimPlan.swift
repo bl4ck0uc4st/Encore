@@ -39,7 +39,8 @@ struct TrimPlan: Equatable {
     var active: Part { parts.first { $0.id == activeID } ?? parts[0] }
     var ranges: [ClipRange] { parts.map(\.range) }
     var total: Double { parts.reduce(0) { $0 + $1.length } }
-    var isWhole: Bool { parts.count == 1 && parts[0].start < 0.05 && parts[0].end > duration - 0.05 }
+    // Ignore only floating-point noise. Even a single frame at either end is a real cut.
+    var isWhole: Bool { parts.count == 1 && parts[0].start < 0.000001 && parts[0].end > duration - 0.000001 }
 
     func part(at seconds: Double) -> Part? { parts.first { seconds >= $0.start && seconds <= $0.end } }
 

@@ -172,7 +172,8 @@ enum EngineArguments {
 
     /// Only this stretch. FFmpeg finds the place in the file by itself and fetches little else.
     private static func section(_ clip: ClipRange, isYouTube: Bool) -> [String] {
-        let list = ["--download-sections", String(format: "*%.3f-%.3f", clip.start, clip.end)]
+        // Rounding 1/30 s to 0.033 s can retain an extra frame in FFmpeg.
+        let list = ["--download-sections", String(format: "*%.6f-%.6f", clip.start, clip.end)]
         // YouTube slows down whoever asks for a file in one go. In pieces it comes at full speed.
         return isYouTube ? list + ["--downloader-args", "ffmpeg_i:-request_size 10485760 -initial_request_size 262144"] : list
     }

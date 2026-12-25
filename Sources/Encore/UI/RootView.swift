@@ -299,7 +299,7 @@ private struct StatusChip: View {
         case .installing:
             chip("Getting tools, \(Int(100 * Double(tools.received) / Double(tools.total)))%", busy: true) { model.showSetup = true }
         case .missing, .failed:
-            Button("Finish setting up") { model.showSetup = true }.buttonStyle(MainButton(isSmall: true))
+            Button(tools.phase == .missing ? "Set up downloads" : "Retry setup") { model.showSetup = true }.buttonStyle(MainButton(isSmall: true))
         case .checking, .ready:
             if tools.isUpdating {
                 chip("Updating tools", busy: true) {}

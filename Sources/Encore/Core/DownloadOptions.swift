@@ -93,6 +93,18 @@ struct ClipRange: Codable, Hashable {
     var start: Double
     var end: Double
     var length: Double { max(0, end - start) }
+
+    /// The same rules for typing, dragging and VoiceOver. Keep the handle that moved.
+    mutating func moveRingtoneEdge(starting: Bool, to value: Double, duration: Double) {
+        let minimum = min(0.5, duration)
+        if starting {
+            start = max(0, min(value, end - minimum))
+            end = min(end, start + AudioFormat.ringtoneLimit)
+        } else {
+            end = min(duration, max(value, start + minimum))
+            start = max(start, end - AudioFormat.ringtoneLimit)
+        }
+    }
 }
 
 struct VideoOptions: Codable, Hashable {

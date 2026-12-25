@@ -462,7 +462,7 @@ struct AudioPage: View {
     }
 
     private func bytes(_ format: AudioFormat) -> Double {
-        let length = format == .ringtone ? min(30, media.duration ?? 30) : media.duration ?? 240
+        let length = format == .ringtone ? desk.clip.length : media.duration ?? 240
         if format == .m4a, let real = media.soundBytes(codecPrefix: "mp4a") { return Double(real) }
         if format == .opus, let real = media.soundBytes(codecPrefix: "opus") { return Double(real) }
         return max(1, length * format.bytesPerSecond(mp3Bitrate: bitrate))
@@ -563,6 +563,11 @@ struct ClipCard: View {
     let media: MediaInfo
     @EnvironmentObject private var desk: MediaDesk
 
+    private func edge(starting: Bool, duration: Double) -> Binding<Double> {
+        Binding(get: { starting ? desk.clip.start : desk.clip.end },
+                set: { desk.clip.moveRingtoneEdge(starting: starting, to: $0, duration: duration) })
+    }
+
     var body: some View {
         if let duration = media.duration, duration > 3 {
             VStack(alignment: .leading, spacing: 13) {
@@ -570,13 +575,13 @@ struct ClipCard: View {
                     Emblem(symbol: "bell", tint: .violet, size: 32)
                     Text("Pick up to 40 seconds").font(.app(14.5, .bold)).tracking(-0.2)
                 }
-                RangeStrip(range: $desk.clip, limits: 0...duration, longest: AudioFormat.ringtoneLimit, picture: media.artwork).frame(height: 50)
+                RangeStrip(range: $desk.clip, limits: 0...duration, picture: media.artwork).frame(height: 50)
                 HStack {
-                    TimeField(label: "Start", value: $desk.clip.start, limits: 0...max(0, desk.clip.end - 0.5))
+                    TimeField(label: "Start", value: edge(starting: true, duration: duration), limits: 0...max(0, desk.clip.end - 0.5))
                     Spacer()
                     Text(Wording.clock(desk.clip.length)).font(.app(13, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet)
                     Spacer()
-                    TimeField(label: "End", value: $desk.clip.end, limits: min(duration, desk.clip.start + 0.5)...duration)
+                    TimeField(label: "End", value: edge(starting: false, duration: duration), limits: min(duration, desk.clip.start + 0.5)...duration)
                 }
             }
             .padding(15)
@@ -611,7 +616,7 @@ private struct TimeField: View {
     }
 
     private func commit() {
-        if let typed = Wording.seconds(from: text) { value = min(limits.upperBound, max(limits.lowerBound, typed)) }
+        if text != Wording.clock(value), let typed = Wording.seconds(from: text) { value = min(limits.upperBound, max(limits.lowerBound, typed)) }
         text = Wording.clock(value)
     }
 }
@@ -620,7 +625,6 @@ private struct TimeField: View {
 struct RangeStrip: View {
     @Binding var range: ClipRange
     let limits: ClosedRange<Double>
-    var longest: Double?
     let picture: URL?
 
     private let handle: CGFloat = 13
@@ -641,19 +645,17 @@ struct RangeStrip: View {
                     .allowsHitTesting(false)
                 grip("Clip start", range.start).offset(x: left)
                     .gesture(drag(track, length, half: handle / 2) { value in
-                        range.start = min(value, range.end - 0.5)
-                        if let longest, range.length > longest { range.end = range.start + longest }
+                        range.moveRingtoneEdge(starting: true, to: value, duration: limits.upperBound)
                     })
                     .accessibilityAdjustableAction { step in
-                        range.start = min(range.end - 0.5, max(limits.lowerBound, range.start + (step == .increment ? 1 : -1)))
+                        range.moveRingtoneEdge(starting: true, to: range.start + (step == .increment ? 1 : -1), duration: limits.upperBound)
                     }
                 grip("Clip end", range.end).offset(x: right + handle)
                     .gesture(drag(track, length, half: handle * 1.5) { value in
-                        range.end = max(value, range.start + 0.5)
-                        if let longest, range.length > longest { range.start = range.end - longest }
+                        range.moveRingtoneEdge(starting: false, to: value, duration: limits.upperBound)
                     })
                     .accessibilityAdjustableAction { step in
-                        range.end = max(range.start + 0.5, min(limits.upperBound, range.end + (step == .increment ? 1 : -1)))
+                        range.moveRingtoneEdge(starting: false, to: range.end + (step == .increment ? 1 : -1), duration: limits.upperBound)
                     }
             }
             .frame(width: space.size.width, height: space.size.height, alignment: .topLeading)

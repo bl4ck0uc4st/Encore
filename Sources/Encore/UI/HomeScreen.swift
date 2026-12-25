@@ -6,6 +6,7 @@ struct HomeScreen: View {
     @EnvironmentObject private var queue: DownloadQueue
     @EnvironmentObject private var history: HistoryStore
     @LocalState private var width: CGFloat = 960
+    @AppStorage(Pref.shortcut) private var shortcut = true
 
     private var columns: Int { min(6, max(3, Int(width / 215))) }
 
@@ -90,7 +91,8 @@ struct HomeScreen: View {
                     Emblem(symbol: "sparkles", tint: .rose)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Nothing saved yet").font(.app(15, .bold))
-                        Text("Copy a link in any app and press \(GlobalShortcut.label). Encore saves it without opening this window.").foregroundStyle(Theme.quiet)
+                        Text(shortcut ? "Copy a link in any app and press \(GlobalShortcut.label) to save it."
+                                      : "Paste a link above or drop it anywhere in this window.").foregroundStyle(Theme.quiet)
                     }
                     Spacer(minLength: 0)
                 }
@@ -131,35 +133,14 @@ private struct Hero: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(HomeScreen.greeting()).headline(42).lineLimit(1).accessibilityAddTraits(.isHeader)
-                Text("Paste a link and it's yours to keep.").font(.app(15.5, .medium)).opacity(isNight ? 0.88 : 0.82).padding(.top, 4).padding(.bottom, 21)
-                HStack(spacing: 11) {
-                    Button { model.openClipboard() } label: { Label("Paste link", systemImage: "doc.on.clipboard") }.buttonStyle(MainButton())
-                    Button { NotificationCenter.default.post(name: .focusLinkField, object: nil) } label: { Label("Search YouTube", systemImage: "magnifyingglass") }
-                        .buttonStyle(HeroButton(isNight: isNight))
-                }
+                Text("Save the whole video or just a clip.").font(.app(15.5, .medium)).opacity(isNight ? 0.88 : 0.82).padding(.top, 5)
                 if let offer = model.clipboardOffer { ClipboardChip(offer: offer).padding(.top, 14).foregroundStyle(Theme.text) }
             }
             .foregroundStyle(isNight ? .white : Color(hex: 0x2A1631))
             .padding(.leading, 46)
         }
-        .frame(height: 286)
+        .frame(height: 218)
         .rounded(22)
-    }
-
-    private struct HeroButton: ButtonStyle {
-        let isNight: Bool
-        func makeBody(configuration: Configuration) -> some View {
-            let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-            configuration.label
-                .labelStyle(TightLabel())
-                .font(.app(14, .bold))
-                .padding(.horizontal, 19)
-                .frame(height: 42)
-                .foregroundStyle(isNight ? .white : Color(hex: 0x43203F))
-                .background(shape.fill(.white.opacity(isNight ? 0.15 : 0.86)))
-                .opacity(configuration.isPressed ? 0.75 : 1)
-                .contentShape(shape)
-        }
     }
 }
 

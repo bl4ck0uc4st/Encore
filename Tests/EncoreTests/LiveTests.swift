@@ -309,6 +309,58 @@ struct LiveTests {
         #expect(pictures.width == 540 && pictures.height == 540 && isNear(pictures.length, 2, by: 0.3))
     }
 
+    /// Count the pictures rather than trusting a duration rounded to whole seconds.
+    @Test @MainActor func removesSingleFrames() async throws {
+        let site = try await Live.site(), folder = Sandbox.fresh("frames"), tools = try await Live.paths()
+        let before = UserDefaults.standard.bool(forKey: Pref.quickCut)
+        UserDefaults.standard.set(false, forKey: Pref.quickCut)
+        defer { UserDefaults.standard.set(before, forKey: Pref.quickCut) }
+        for fps in [24, 25, 30, 60] {
+            let file = "frames-\(fps).mp4"
+            try await MediaKit(tools: tools).run(["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=\(fps):duration=2",
+                                                 "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=2",
+                                                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", site.root.appending(path: file).path])
+            var media = MediaInfo(id: file, page: site.page(file), title: file, channel: "Test", duration: 2, isYouTube: false)
+            var stream = MediaStream(id: "1")
+            (stream.width, stream.height, stream.fps, stream.video) = (320, 180, Double(fps), .h264)
+            media.streams = [stream]
+            let desk = TrimDesk()
+            desk.open(media)
+            desk.stepFrame(forward: true)
+            desk.startHere()
+            desk.player.seek(to: 2)
+            desk.stepFrame(forward: false)
+            desk.endHere()
+            let request = try #require(desk.requests().first)
+            try #require(request.isPart)
+            let saved = try await save(request.work, from: media.page, title: file, to: folder)
+            let result = try await HelperProcess.capture(tools.ffprobe, ["-v", "error", "-count_frames", "-select_streams", "V:0",
+                "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", saved.file.path], environment: tools.environment)
+            let count = Int(result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+            Live.say("frames  \(fps) fps, \(count ?? -1) of \(fps * 2) frames after removing the first and last")
+            #expect(count == fps * 2 - 2, "\(fps) fps")
+        }
+    }
+
+    /// An uncut ringtone used to take the default 30 seconds even when the whole song fit.
+    @Test @MainActor func exportsTheWholeRingtone() async throws {
+        let site = try await Live.site(), folder = Sandbox.fresh("ringtone"), tools = try await Live.paths()
+        let file = "ringtone.m4a"
+        try await MediaKit(tools: tools).run(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=37",
+                                             "-c:a", "aac", site.root.appending(path: file).path])
+        let defaults = UserDefaults.standard, before = defaults.object(forKey: Pref.audioFormat)
+        defaults.set(AudioFormat.ringtone.rawValue, forKey: Pref.audioFormat)
+        defer { defaults.set(before, forKey: Pref.audioFormat) }
+        let desk = TrimDesk()
+        desk.open(MediaInfo(id: file, page: site.page(file), title: file, channel: "Test", duration: 37, isYouTube: false))
+        desk.saving = .sound
+        let request = try #require(desk.requests().first)
+        let saved = try await save(request.work, from: site.page(file), to: folder) { $0.duration = 37 }
+        let (facts, _) = try await describe("ringtone  whole 37 seconds", saved)
+        #expect(saved.file.pathExtension == "m4r")
+        #expect(isNear(facts.duration, 37, by: 0.05))
+    }
+
     @Test func trimsSound() async throws {
         let site = try await Live.site(), folder = Sandbox.fresh("sound parts")
         // A long one, so only the part is fetched.
@@ -615,11 +667,19 @@ struct LiveTests {
         convert.gif = true
         for (name, work, page) in [("a download", DownloadRequest.Work.video(options), video), ("a clip", .video(clip), site.page("film.html")), ("a GIF", .video(convert), site.page("film.html"))] {
             let item = try #require(enqueue(queue, work, from: page, title: "Cancelled", to: folder, isYouTube: page == video))
-            #expect(await eventually(within: 60) {
+            // GIF palette generation consumes the whole input before emitting the first
+            // frame. On a fast Mac the first progress report can already be the last.
+            try #require(await eventually(within: 60) {
+                if name == "a GIF", case .finishing("Making the GIF", _) = item.phase { return true }
                 if case .finishing(_, let share?) = item.phase { return share > 0.05 }
                 return name == "a download" && item.fraction > 0.1
-            })
-            let programs = await Live.running().count
+            }, "\(name) ended in \(item.status) before cancellation")
+            var programs = await Live.running().count
+            for _ in 0..<50 where programs == 0 && item.phase.isRunning {
+                try await Task.sleep(for: .milliseconds(10))
+                programs = await Live.running().count
+            }
+            try #require(programs > 0 && item.phase.isRunning)
             queue.cancel(item)
             #expect(queue.items.isEmpty)
             let stopped = await Live.quiet()
@@ -627,7 +687,8 @@ struct LiveTests {
             Live.say("queue  cancelled \(name): \(programs) programs gone after \(stopped.map(Live.seconds) ?? "more than 10 s"), left \(partial(item.id, savingTo: folder))")
             #expect(stopped != nil)
         }
-        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "Cancelled.mp4").path))
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        #expect(!names.contains { $0.hasPrefix("Cancelled") }, "\(names)")
         let left = try FileManager.default.contentsOfDirectory(atPath: Places.partial.path(percentEncoded: false))
         #expect(left.isEmpty, "\(left)")
     }

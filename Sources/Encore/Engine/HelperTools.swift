@@ -124,6 +124,18 @@ final class HelperTools: ObservableObject {
     var total: Int64 { max(1, rows.values.reduce(0) { $0 + $1.total }) }
 
     static var expectedBytes: Int64 { HelperCatalog.ffmpeg.bytes + HelperCatalog.deno.bytes + HelperCatalog.ytdlpBytes }
+    var bytesToInstall: Int64 {
+        rows.isEmpty ? Self.expectedBytes : rows.values.filter { !$0.isDone }.reduce(0) { $0 + $1.total }
+    }
+
+    private func prepareRows(_ record: [String: String]) {
+        let sizes: [HelperKind: Int64] = [.ytdlp: HelperCatalog.ytdlpBytes, .ffmpeg: HelperCatalog.ffmpeg.bytes, .deno: HelperCatalog.deno.bytes]
+        rows = sizes.reduce(into: [:]) { result, item in
+            let present = record[item.key.rawValue].map { Self.isComplete(item.key, folder: $0) } ?? false
+            // A tool that already works doesn't count toward the next download.
+            result[item.key] = Row(total: present ? 0 : item.value, isDone: present)
+        }
+    }
 
     /// Looks for tools from an earlier run.
     func check() {
@@ -137,6 +149,7 @@ final class HelperTools: ObservableObject {
             phase = .ready
         } else {
             paths = nil
+            prepareRows(record)
             phase = .missing
         }
     }
@@ -158,15 +171,8 @@ final class HelperTools: ObservableObject {
     func install(replacing: Bool = false) {
         guard installing == nil else { return }
         if replacing { paths = nil }
-        let record = replacing ? [:] : Self.record()
-        let present = Set(record.compactMap { item -> HelperKind? in
-            guard let kind = HelperKind(rawValue: item.key), Self.isComplete(kind, folder: item.value) else { return nil }
-            return kind
-        })
-        rows = [.ytdlp: Row(total: HelperCatalog.ytdlpBytes, isDone: present.contains(.ytdlp)),
-                .ffmpeg: Row(total: HelperCatalog.ffmpeg.bytes, isDone: present.contains(.ffmpeg)),
-                .deno: Row(total: HelperCatalog.deno.bytes, isDone: present.contains(.deno))]
-        for kind in present { rows[kind]?.received = rows[kind]?.total ?? 0 }
+        prepareRows(replacing ? [:] : Self.record())
+        let present = Set(rows.filter { $0.value.isDone }.keys)
         phase = .installing
         let nightly = UserDefaults.standard.bool(forKey: Pref.nightly)
         let task = Task { () throws -> ToolPaths in
@@ -195,7 +201,9 @@ final class HelperTools: ObservableObject {
             } catch {
                 let problem = Problem.wrap(error)
                 // A reinstall that didn't work out leaves the earlier tools in place.
-                paths = Self.locate(Self.record())
+                let record = Self.record()
+                paths = Self.locate(record)
+                prepareRows(record)
                 phase = problem.kind == .cancelled ? (paths == nil ? .missing : .ready) : .failed(problem)
             }
             installing = nil
@@ -363,18 +371,21 @@ final class HelperTools: ObservableObject {
             try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
         }
 
-        let home = Places.tools.appending(path: release.folder, directoryHint: .isDirectory)
-        try? manager.removeItem(at: home)
-        try manager.moveItem(at: unpacked, to: home)
-
+        // Test the staged copy first. A failed reinstall must leave working tools untouched.
         let environment = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory(), "TMPDIR": NSTemporaryDirectory(), "DENO_NO_UPDATE_CHECK": "1"]
         let flag = release.kind == .ffmpeg ? "-version" : "--version"
         for name in programs(release.kind) {
-            let test = try await HelperProcess.capture(home.appending(path: name), [flag], environment: environment)
+            let test = try await HelperProcess.capture(unpacked.appending(path: name), [flag], environment: environment)
             guard test.exit.isSuccess else {
-                try? manager.removeItem(at: home)
                 throw Problem(.toolMissing, details: "\(name) doesn't start on this Mac. \(test.errors.suffix(3).joined(separator: " "))")
             }
+        }
+        try Task.checkCancellation()
+        let home = Places.tools.appending(path: release.folder, directoryHint: .isDirectory)
+        if manager.fileExists(atPath: home.path) {
+            _ = try manager.replaceItemAt(home, withItemAt: unpacked, options: .usingNewMetadataOnly)
+        } else {
+            try manager.moveItem(at: unpacked, to: home)
         }
     }
 }

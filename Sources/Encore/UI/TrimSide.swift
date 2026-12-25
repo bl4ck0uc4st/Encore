@@ -94,7 +94,7 @@ private struct PlayControls: View {
             .help(player.isPlaying ? "Pause (Space)" : "Play (Space)")
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
             HStack(spacing: 0) {
-                Text(Wording.moment(clock.now)).font(.app(14.5, .bold))
+                Text(player.isPlaying ? Wording.moment(clock.now) : Wording.cutTime(clock.now)).font(.app(14.5, .bold))
                 Text(" / \(Wording.clock(trim.duration))").font(.app(13)).foregroundStyle(Theme.quiet)
             }
             .monospacedDigit()
@@ -267,7 +267,12 @@ private struct PartRow: View {
                 Image(systemName: "arrow.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.faint).accessibilityHidden(true)
                 MomentField(label: "End", value: part.end) { value in set { $0.setEnd(value, of: part.id) } }
                 Spacer(minLength: 2)
-                Text(Wording.stretch(part.length)).font(.app(12, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1).fixedSize()
+                // Hour-long timestamps need the extra space in a narrow sidebar.
+                ViewThatFits(in: .horizontal) {
+                    Text(Wording.stretch(part.length)).font(.app(12, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .layoutPriority(-1)
                 if number != nil {
                     Button { trim.change { $0.remove(part.id) } } label: {
                         Image(systemName: "xmark").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Theme.faint).frame(width: 18, height: 22).contentShape(Rectangle())
@@ -293,12 +298,12 @@ private struct PartRow: View {
         let before = part
         trim.change(work)
         let after = trim.plan.active
-        trim.player.seek(to: after.start != before.start ? after.start : after.end - 0.04)
+        trim.player.seek(to: after.start != before.start ? after.start : trim.lastFrame)
         withAnimation(.snappy(duration: 0.3)) { trim.span.reveal(after.range) }
     }
 }
 
-/// A time that can be typed, down to a tenth of a second.
+/// The cut time, editable to the millisecond.
 private struct MomentField: View {
     let label: String
     let value: Double
@@ -312,12 +317,12 @@ private struct MomentField: View {
             .font(.app(13, .semibold))
             .monospacedDigit()
             .multilineTextAlignment(.center)
-            .frame(width: value >= 3600 ? 78 : 66, height: 28)
+            .frame(width: value >= 3600 ? 88 : 73, height: 28)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.sunken))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(isFocused ? Theme.ring : .clear, lineWidth: 2))
             .focused($isFocused)
-            .onAppear { text = Wording.moment(value) }
-            .onChange(of: value) { if !isFocused { text = Wording.moment(value) } }
+            .onAppear { text = Wording.cutTime(value) }
+            .onChange(of: value) { if !isFocused { text = Wording.cutTime(value) } }
             .onChange(of: isFocused) { if !isFocused { commit() } }
             // Without the focus, the keys belong to the film again.
             .onSubmit { isFocused = false }
@@ -325,8 +330,10 @@ private struct MomentField: View {
     }
 
     private func commit() {
-        if let typed = Wording.seconds(from: text), abs(typed - value) > 0.04 { set(typed) }
-        text = Wording.moment(value)
+        // Focusing the field without editing it must not round a frame boundary.
+        guard text != Wording.cutTime(value) else { return }
+        if let typed = Wording.seconds(from: text) { set(typed) }
+        text = Wording.cutTime(value)
     }
 }
 

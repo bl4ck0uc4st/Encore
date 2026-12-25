@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// First launch: explains the three helper programs and fetches them once.
+/// Shown the first time someone needs the download tools.
 struct SetupSheet: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var tools: HelperTools
     @ObservedObject private var icon = DesktopIcon.shared
-
-    private var size: String { Wording.bytes(HelperTools.expectedBytes) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -14,7 +12,7 @@ struct SetupSheet: View {
                 EchoMark(height: 48)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).headline(25).fixedSize(horizontal: false, vertical: true)
-                    Text("About \(size), once, into Encore's own folder.").foregroundStyle(Theme.quiet)
+                    Text(subtitle).foregroundStyle(Theme.quiet)
                 }
             }
             VStack(spacing: 0) {
@@ -37,14 +35,14 @@ struct SetupSheet: View {
                 .font(.app(13.5, .medium))
                 .padding(.top, 16)
             } else {
-                Text("They're free, and they do the downloading. Nothing else on your Mac changes, and no password is needed.")
+                Text("Encore checks each download and keeps the tools in its own folder. You can keep using the app during setup.")
                     .font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
             }
 
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Keep an icon on the Desktop").font(.app(14, .semibold)).accessibilityHidden(true)
-                    Text(icon.problem ?? "Encore is in Applications either way.")
+                    Text(icon.problem ?? "Remove the shortcut at any time.")
                         .font(.app(12.5)).foregroundStyle(icon.problem == nil ? Theme.quiet : Theme.warning).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -57,18 +55,21 @@ struct SetupSheet: View {
 
             HStack(spacing: 10) {
                 if tools.phase == .installing {
-                    ProgressLine(fraction: Double(tools.received) / Double(tools.total)).frame(width: 130)
+                    ProgressLine(fraction: Double(tools.received) / Double(tools.total)).frame(width: 72)
                     Text("\(Wording.bytes(tools.received)) of \(Wording.bytes(tools.total))").font(.app(12.5)).monospacedDigit().foregroundStyle(Theme.quiet)
                 }
                 Spacer()
                 switch tools.phase {
                 case .installing:
                     Button("Cancel") { tools.cancelInstall() }.buttonStyle(LineButton())
+                    Button("Continue in background") { model.setupFinished() }.buttonStyle(MainButton(isSmall: true))
                 case .ready:
                     Button("Start using Encore") { model.setupFinished() }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
                 default:
-                    Button("Not now") { model.showSetup = false }.buttonStyle(LineButton())
-                    Button(isRetry ? "Try again" : "Get the tools") { tools.install() }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
+                    Button("Not now") { model.showSetup = false }.buttonStyle(LineButton()).keyboardShortcut(.cancelAction)
+                    Button(isRetry ? "Try again" : "Get the tools") {
+                        tools.install(replacing: isRetry && tools.isReady)
+                    }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
                 }
             }
             .frame(height: 42)
@@ -80,10 +81,17 @@ struct SetupSheet: View {
         .foregroundStyle(Theme.text)
         .font(.app(14))
         .interactiveDismissDisabled(tools.phase == .installing)
+        .onChange(of: tools.phase) { if tools.phase == .ready { model.setupFinished() } }
     }
 
     private var isRetry: Bool { if case .failed = tools.phase { return true } else { return false } }
-    private var title: String { tools.phase == .ready ? "Everything is ready" : "Encore needs three free tools" }
+    private var title: String { tools.phase == .ready ? "Everything is ready" : "Set up downloads" }
+    private var subtitle: String {
+        if tools.phase == .ready { return "All three tools are ready." }
+        if tools.phase == .installing { return "Downloading and checking the tools." }
+        if isRetry && tools.isReady { return "Your previous tools are still available." }
+        return "About \(Wording.bytes(tools.bytesToInstall)) from GitHub. No password needed."
+    }
 }
 
 private struct ToolRow: View {

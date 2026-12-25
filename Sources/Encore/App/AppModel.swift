@@ -51,7 +51,10 @@ final class AppModel: ObservableObject {
         }
     }
     @Published private(set) var toast: Toast?
-    @Published var showSetup = false
+    @Published var showSetup = false {
+        // Declining setup, including with Escape, also abandons the action that opened it.
+        didSet { if !showSetup { pendingAfterSetup = nil } }
+    }
     @Published var showUninstall = false
     @Published var showPhone = false
     @Published var showUpdate = false
@@ -104,9 +107,7 @@ final class AppModel: ObservableObject {
         tools.check()
         if Mover.shared.isNeeded {
             showMove = true
-        } else if !tools.isReady {
-            showSetup = true
-        } else {
+        } else if tools.isReady {
             tools.updateIfDue()
         }
         phone.startIfWanted()
@@ -181,7 +182,6 @@ final class AppModel: ObservableObject {
     /// For people who want to look around first.
     func stayInDiskImage() {
         showMove = false
-        if !tools.isReady { showSetup = true }
     }
 
     /// Stops everything gently, so the next Encore can carry on with it.
@@ -284,10 +284,11 @@ final class AppModel: ObservableObject {
     }
 
     func setupFinished() {
+        guard tools.isReady || tools.phase == .installing else { return }
+        // Readers and the queue wait for tools.ready() when setup continues in the background.
+        let action = pendingAfterSetup
         showSetup = false
-        UserDefaults.standard.set(true, forKey: Pref.sawSetup)
-        pendingAfterSetup?()
-        pendingAfterSetup = nil
+        action?()
     }
 
     // MARK: Clipboard

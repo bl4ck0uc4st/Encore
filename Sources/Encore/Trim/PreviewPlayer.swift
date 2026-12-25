@@ -257,7 +257,7 @@ final class PreviewPlayer: ObservableObject {
         isSeeking = true
         checkPatience()
         // The very last moment has no frame.
-        let time = CMTime(seconds: min(next.seconds, max(0, duration - 0.04)), preferredTimescale: 90_000)
+        let time = CMTime(seconds: min(next.seconds, max(0, duration - 1.0 / 90_000)), preferredTimescale: 90_000)
         let slack = next.isExact ? CMTime.zero : CMTime(value: 1, timescale: 4)
         player.seek(to: time, toleranceBefore: slack, toleranceAfter: slack) { [weak self] _ in
             DispatchQueue.main.async {

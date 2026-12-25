@@ -138,7 +138,9 @@ struct ArgumentTests {
             $0.skipSponsors = true
             $0.shortSide = 1072
         }
-        #expect(value(after: "--download-sections", in: list) == "*5.500-12.250")
+        #expect(value(after: "--download-sections", in: list) == "*5.500000-12.250000")
+        let frames = video { $0.clip = ClipRange(start: 1.0 / 30, end: 2 - 1.0 / 30) }
+        #expect(value(after: "--download-sections", in: frames) == "*0.033333-1.966667")
         #expect(list.contains("--force-keyframes-at-cuts"))
         #expect(value(after: "-S", in: list) == "res:1072,hdr:sdr,fps,vcodec:h264")
         #expect(list.contains { $0.hasPrefix("ffmpeg_o:-preset veryfast") })
@@ -154,7 +156,7 @@ struct ArgumentTests {
 
     @Test func copiesPartsQuickly() {
         let quick = video { $0.clip = ClipRange(start: 5, end: 12); $0.isQuick = true; $0.shortSide = 1080 }
-        #expect(value(after: "--download-sections", in: quick) == "*5.000-12.000")
+        #expect(value(after: "--download-sections", in: quick) == "*5.000000-12.000000")
         #expect(!quick.contains("--force-keyframes-at-cuts") && !quick.contains { $0.hasPrefix("ffmpeg_o:") })
         #expect(value(after: "-S", in: quick) == "res:1080,fps,vcodec:h264,acodec:aac")
         #expect(quick.contains("--no-embed-chapters"))
@@ -194,7 +196,7 @@ struct ArgumentTests {
         #expect(EngineArguments.audio(.opus, skipSponsors: false, isYouTube: true) == ["-f", "ba[acodec=opus]/ba/b"])
         #expect(EngineArguments.audio(.mp3, skipSponsors: true, isYouTube: true) == ["-f", "ba/b", "--sponsorblock-remove", "default"])
         let part = EngineArguments.audio(.mp3, skipSponsors: true, isYouTube: false, clip: ClipRange(start: 1, end: 2))
-        #expect(part == ["-f", "ba[ext=m4a]/ba[acodec~='^(mp4a|aac)']", "--download-sections", "*1.000-2.000"])
+        #expect(part == ["-f", "ba[ext=m4a]/ba[acodec~='^(mp4a|aac)']", "--download-sections", "*1.000000-2.000000"])
     }
 
     @Test func asksAboutLinks() {

@@ -2,7 +2,7 @@
   <img src="docs/images/hero.jpg" alt="Encore's home page at sunset: a field for a link, five things to do, and what was saved last">
 </p>
 
-<h3 align="center">Save YouTube videos in any quality, or only the part you want.<br>Keep just the sound, or turn a Spotify playlist into tagged songs.</h3>
+<h3 align="center">Pick a moment on a YouTube timeline. Save just that clip.<br>Or keep the whole video, extract the audio, or match a Spotify playlist.</h3>
 
 <p align="center">One native Mac app. Free, with no ads and no account.</p>
 
@@ -30,6 +30,29 @@
 
 ## What it does
 
+### Only the part you want
+
+<p><img src="docs/images/trim.webp" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved"></p>
+
+Paste a link, and **Trim** lays the whole video out on a timeline with its pictures, its chapters and the moments people replay most. Drag the two ends, or let it play and press <kbd>I</kbd> where your part starts and <kbd>O</kbd> where it ends. Encore downloads that part and leaves the rest where it is, so a minute out of a three-hour stream is a small download.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/trim-parts.webp" alt="Three parts of one video on the timeline, saved as one file">
+      <h3>Leave out the middle</h3>
+      Press <kbd>S</kbd> to split, take out what you don't need, and save the rest together or as separate files. Use <kbd>⌥</kbd> and the arrow keys to fine-tune the cut frame by frame.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/trim-words.webp" alt="A wide video with an upright frame on it, and everything that's said in it beside it">
+      <h3>From wide to upright</h3>
+      Find the moment by what's said in it. Then keep it as it is, or make it upright for Shorts, Reels and TikTok, square, a GIF, or just the sound.
+    </td>
+  </tr>
+</table>
+
+### Full videos, audio and playlists
+
 <table>
   <tr>
     <td width="50%" valign="top">
@@ -40,7 +63,7 @@
     <td width="50%" valign="top">
       <img src="docs/images/audio.webp" alt="The Audio screen with eight formats, from M4A to ringtone">
       <h3>Just the sound</h3>
-      M4A, MP3, Opus, FLAC, ALAC, WAV or OGG, with the cover and details filled in. A full album in one video becomes one song per chapter. Pick 30 seconds and it's a ringtone.
+      M4A, MP3, Opus, FLAC, ALAC, WAV or OGG, with the cover and details filled in. A full album in one video becomes one song per chapter. Pick up to 40 seconds for a ringtone.
     </td>
   </tr>
   <tr>
@@ -53,27 +76,6 @@
       <img src="docs/images/downloads.webp" alt="Five downloads at once, with progress, speed and time left">
       <h3>As fast as your connection</h3>
       Every file comes in several parts at a time, and several files come in at once. Pause, quit or lose the connection, and the rest is still there next time.
-    </td>
-  </tr>
-</table>
-
-### Only the part you want
-
-<p><img src="docs/images/trim.webp" alt="The Trim screen: a video, its pictures on a timeline below, and a frame around the part that will be saved"></p>
-
-Paste a link, and **Trim** lays the whole video out on a timeline with its pictures, its chapters and the moments people replay most. Drag the two ends, or let it play and press <kbd>I</kbd> where your part starts and <kbd>O</kbd> where it ends. Encore downloads that part and leaves the rest where it is, so a minute out of a three-hour stream is a small download.
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/images/trim-parts.webp" alt="Three parts of one video on the timeline, saved as one file">
-      <h3>Leave out the middle</h3>
-      Press <kbd>S</kbd> to split, take out what you don't need, and save the rest as one film or as a file each. Cut to the very frame, or in a few seconds without touching the picture.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/images/trim-words.webp" alt="A wide video with an upright frame on it, and everything that's said in it beside it">
-      <h3>From wide to upright</h3>
-      Find the moment by what's said in it. Then keep it as it is, or make it upright for Shorts, Reels and TikTok, square, a GIF, or just the sound.
     </td>
   </tr>
 </table>
@@ -150,11 +152,10 @@ You need **macOS 14 Sonoma or later**, on Apple silicon or Intel.
 
    <img src="docs/images/disk-image.png" width="560" alt="The disk image window with an arrow from Encore to Applications">
 
-2. **Open Encore once.** macOS says it couldn't check the app, because Encore isn't registered with Apple's paid developer program. Click **Done**.
-3. **Allow it.** Open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to Encore. You only do this once.
-4. **Get the tools.** On the first start, Encore downloads three free programs it works with, about 130 MB. No password needed.
+2. **Open Encore.** If macOS says it can't verify the app, check that you downloaded it from the official release above. If you trust this copy, click **Done**, then **Open Anyway** next to Encore in **System Settings → Privacy & Security**.
+3. **Set up downloads when you're ready.** Paste a link, run a search, or click **Set up downloads**. Choose **Get the tools** for a one-time download of about 130 MB. Click **Continue in background** to keep exploring while they install.
 
-Now you can eject the disk image and throw it away. If you opened Encore straight from it, that's fine too: Encore offers to move itself to Applications. There it stays until you uninstall it. If you'd like an **icon on the Desktop** too, there's a switch in the first window and under **Settings → General**. Dragging that icon to the Trash only takes away the icon.
+Now you can eject the disk image and throw it away. If you opened Encore straight from it, that's fine too: Encore offers to move itself to Applications. There it stays until you uninstall it. If you'd like an **icon on the Desktop** too, there's a switch during setup and under **Settings → General**. Dragging that icon to the Trash only takes away the icon.
 
 <details>
 <summary><strong>Prefer to build it yourself?</strong> Then macOS doesn't ask.</summary>
@@ -178,8 +179,8 @@ That builds Encore, copies it to Applications and opens it. To make your own dis
 ## Your first download
 
 1. Copy the address of a YouTube video.
-2. Open Encore and click **Paste link**, or press <kbd>⌘</kbd> <kbd>V</kbd>. You can also drop a link anywhere in the window, or type words to search.
-3. Pick a quality in **Video** or a format in **Audio**.
+2. Click **Paste** at the top of Encore, or press <kbd>⌘</kbd> <kbd>V</kbd>. You can also drop a link anywhere in the window, or type words to search.
+3. Pick a quality in **Video** or a format in **Audio**. For a clip, choose **Trim** and drag the two ends of the selection.
 4. Press <kbd>Return</kbd>. The file lands in **Movies / Encore** or **Music / Encore**, and you can change both folders.
 
 ## Every format

@@ -61,6 +61,8 @@ A clear winner counts as matched. When it's close, Encore asks you. A wrong song
 
 `HelperTools` installs yt-dlp, FFmpeg and Deno into `~/Library/Application Support/Encore/Tools`.
 
+- Setup begins on demand. Readers and queued downloads can wait for installation in the background.
+- Encore runs each new tool in a staging folder before replacing an existing copy. Retries count only missing tools toward the download size.
 - FFmpeg and Deno are pinned to one version, and their SHA-256 sums are in the source.
 - yt-dlp follows its newest release, because YouTube changes often. Its sum comes from the release's own list.
 - Encore looks for a newer yt-dlp once a day. When downloads fail in a way that a newer version often fixes, it looks right away and tries again.
@@ -112,7 +114,18 @@ swift test --disable-xctest
 
 The Command Line Tools are enough, with one catch: they come without the plug-ins for SwiftUI's `@State`, `@Observable` and `#Preview`. Encore uses its own `@LocalState` instead, so please don't bring those in. `swift test` needs the full Xcode app on some systems.
 
-The app is signed ad hoc, for this Mac only. That's why macOS asks once before it opens a downloaded copy.
+Local builds and the current GitHub release workflow use ad hoc signing. macOS can ask for confirmation before opening a downloaded copy.
+
+To prepare a notarized disk image on a release Mac, install a Developer ID Application certificate with its private key and save a keychain profile with `xcrun notarytool store-credentials`. Keep credentials out of the repository. See [Apple's distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
+
+```bash
+export ENCORE_SIGNING_IDENTITY='Developer ID Application: Your Name (TEAMID)'
+export ENCORE_NOTARY_PROFILE='Encore'
+./build.sh --universal --notarize
+scripts/check_dmg.sh build/Encore.dmg --universal --designed
+```
+
+The flag enables the hardened runtime, signs the app and disk image, submits the image to Apple, and checks the stapled ticket. Only distribute the image after the command succeeds. The automated release builds its own image, so update that workflow before using it to publish notarized releases.
 
 `scripts/test.sh` runs the tests and makes sure every one of them had its turn.
 

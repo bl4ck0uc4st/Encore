@@ -22,7 +22,7 @@ enum Snapshots {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         if let icon = NSImage(contentsOf: artwork.appending(path: "AppIcon-1024.png")) { app.applicationIconImage = icon }
-        Display.useLargestMode()
+        if ProcessInfo.processInfo.environment["CI"] == "true" { Display.useLargestMode() }
         Task { @MainActor in
             await Studio(output: output, demo: Demo(artwork: artwork)).shootAll()
             exit(0)

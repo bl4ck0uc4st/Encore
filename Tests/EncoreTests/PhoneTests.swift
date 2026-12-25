@@ -449,8 +449,15 @@ struct PhoneDeskTests {
     }
 }
 
-/// The real page from the real server, in the engine an iPhone uses. It only asks for news while someone
-/// can see it, so this needs a person at the screen: ENCORE_BROWSER=1 swift test --filter PhoneBrowserTests
+/// SwiftPM has no application event loop to deliver window occlusion changes.
+/// Keep the test page visible to WebKit for as long as its window is on screen.
+@MainActor
+private final class PhoneTestWindow: NSWindow {
+    override var occlusionState: NSWindow.OcclusionState { isVisible ? .visible : [] }
+}
+
+/// The real page from the real server, in the engine an iPhone uses.
+/// ENCORE_BROWSER=1 swift test --filter PhoneBrowserTests
 @MainActor
 @Suite(.timeLimit(.minutes(1)), .enabled(if: ProcessInfo.processInfo.environment["ENCORE_BROWSER"] != nil))
 struct PhoneBrowserTests {
@@ -467,7 +474,15 @@ struct PhoneBrowserTests {
         _ = await eventually { !news.values.isEmpty }
         guard case .listening(let port)? = news.values.first else { throw Problem(.offline, details: "\(news.values)") }
 
+        NSApplication.shared.setActivationPolicy(.regular)
         let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 390, height: 844))
+        // WebKit suspends the page's status poll while the document is hidden.
+        let window = PhoneTestWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.orderFrontRegardless()
+        window.contentView = view
+        defer { window.close() }
         view.load(URLRequest(url: try #require(URL(string: "http://127.0.0.1:\(port)/\(secret)/"))))
         func read(_ script: String) async -> String { (try? await view.evaluateJavaScript("String(\(script))")) as? String ?? "" }
         func wait(for wanted: String, _ script: String) async -> String {
@@ -484,6 +499,7 @@ struct PhoneBrowserTests {
         try await Task.sleep(for: .milliseconds(400))
         let title = await read("document.getElementById('title').textContent")
         #expect(title == "Send a link")
+        #expect(await read("document.visibilityState") == "visible")
         #expect(desk.isVisited)
 
         _ = await read("(document.getElementById('link').value = 'https://youtu.be/dQw4w9WgXcQ', document.querySelector('[value=audio]').click(), document.getElementById('form').requestSubmit(), 1)")

@@ -67,6 +67,13 @@ enum Wording {
         return (h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)) + ".\(tenths % 10)"
     }
 
+    /// Keep the familiar tenths for round times, but make adjacent frames distinguishable.
+    static func cutTime(_ seconds: Double) -> String {
+        let ms = Int((max(0, seconds) * 1000).rounded())
+        if ms % 100 == 0 { return moment(Double(ms) / 1000) }
+        return clock(Double(ms / 1000)) + String(format: ".%03d", ms % 1000)
+    }
+
     /// 28.4 sec, 2:05 min or 1:02:09 hr
     static func stretch(_ seconds: Double) -> String {
         switch seconds {
@@ -105,6 +112,7 @@ enum Wording {
         for part in parts {
             guard let value = Double(part.replacingOccurrences(of: ",", with: ".")), value >= 0 else { return nil }
             total = total * 60 + value
+            guard total.isFinite else { return nil }
         }
         return total
     }
