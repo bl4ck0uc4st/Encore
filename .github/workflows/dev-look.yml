@@ -120,7 +120,7 @@ jobs:
           cat "$RUNNER_TEMP/sharp.log"
       - name: Photograph
         env:
-          ENCORE_SHOTS: home,video,audio,trim,spotify,instagram,downloads,search,playlist,versions,problem,start,settings,phone,update,setup,uninstall,move
+          ENCORE_SHOTS: home,video,audio,trim=,trim-parts,trim-words,trim-small,trim-start,trim-upright,spotify,instagram,downloads,search,playlist,versions,problem,start,settings,phone-page,update,setup,uninstall,move
         run: scripts/snapshots.sh "$RUNNER_TEMP/shots" 2>&1 | tail -40
       - name: Keep the pictures on a side branch
         run: |

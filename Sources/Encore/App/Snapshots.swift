@@ -56,10 +56,11 @@ private enum Display {
 private struct Studio {
     let output: URL
     let demo: Demo
-    /// ENCORE_SHOTS=trim,home takes only the pictures that begin like this.
+    /// ENCORE_SHOTS=trim,home takes only the pictures that begin like this, and trim= only that one. Macs without a
+    /// graphics chip can't do all of them.
     private let wanted = ProcessInfo.processInfo.environment["ENCORE_SHOTS"]?.split(separator: ",").map(String.init)
 
-    private func isWanted(_ name: String) -> Bool { wanted?.contains { name.hasPrefix($0) } ?? true }
+    private func isWanted(_ name: String) -> Bool { wanted?.contains { $0.hasSuffix("=") ? $0.dropLast() == name : name.hasPrefix($0) } ?? true }
 
     func shootAll() async {
         let dark = NSAppearance(named: .darkAqua), light = NSAppearance(named: .aqua)
