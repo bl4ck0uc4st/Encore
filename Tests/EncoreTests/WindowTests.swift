@@ -246,6 +246,7 @@ struct WindowTests {
         model.instagram.show(.list(post), text: post.page.absoluteString)
         #expect(model.instagram.chosen == ["v1", "v2", "v3"])
         model.instagram.chosen = ["v2"]
+        model.instagram.postQuality = 240
         #expect(model.wayBack == nil)
         model.instagram.open(post.entries[1], of: post)
         try await settle()
@@ -256,6 +257,8 @@ struct WindowTests {
         try await settle()
         #expect(model.instagram.list == post)
         #expect(model.instagram.chosen == ["v2"])
+        #expect(model.instagram.postQuality == 240)
+        #expect(model.instagram.canRefreshInstagram)
         #expect(model.section == .instagram)
     }
 

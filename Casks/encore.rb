@@ -1,6 +1,6 @@
 cask "encore" do
-  version "1.3.0"
-  sha256 "4e32b2ffa21ab49d8226ee10972dece1162c79d83c2697882ad337f6dfcd6780"
+  version "1.3.1"
+  sha256 "33e4a9f378a4463de945823d2510208631dc0717195a9e59ac352d248f837d52"
 
   url "https://github.com/bl4ck0uc4st/Encore/releases/download/v#{version}/Encore-source.zip"
   name "Encore"

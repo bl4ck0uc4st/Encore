@@ -21,6 +21,41 @@ struct InstagramScreen: View {
     }
 }
 
+enum InstagramChoices {
+    /// The first compatible row is the highest quality that skips conversion.
+    static func badge(for row: VideoQuality, in rows: [VideoQuality]) -> String? {
+        guard rows.count > 1, let best = rows.first else { return nil }
+        if row.id == best.id { return "Best picture" }
+        if !best.hasMacCodec, row.id == rows.first(where: \.hasMacCodec)?.id { return "Saves faster" }
+        return nil
+    }
+
+    /// Zero means the best available. A saved low resolution should never become zero.
+    static func qualityLimit(_ preferred: Int) -> Int {
+        guard preferred != 0 else { return 0 }
+        return VideoQuality.usual.first { $0.0 > 0 && $0.0 <= preferred }?.0 ?? 144
+    }
+
+    /// Only count sizes we can estimate. A partial estimate says how many of the picks it covers.
+    static func size(of picked: [PlaylistEntry], upTo quality: Int, audio: AudioFormat?, bitrate: Int) -> String? {
+        guard !picked.isEmpty else { return nil }
+        let sizes = picked.compactMap { entry -> Int64? in
+            guard let media = entry.media else { return nil }
+            if let audio {
+                if audio == .m4a, let bytes = media.soundBytes(codecPrefix: "mp4a") { return bytes }
+                if audio == .opus, let bytes = media.soundBytes(codecPrefix: "opus") { return bytes }
+                guard let duration = media.duration, duration > 0 else { return nil }
+                return Int64(exactly: (duration * audio.bytesPerSecond(mp3Bitrate: bitrate)).rounded())
+            }
+            guard let row = media.quality(upTo: quality) else { return nil }
+            return media.savedBytes(of: row)
+        }.filter { $0 > 0 }
+        guard !sizes.isEmpty else { return "Size unknown" }
+        let estimate = "About " + Wording.bytes(sizes.reduce(0, +))
+        return sizes.count == picked.count ? estimate : "\(estimate) for \(sizes.count) of \(picked.count)"
+    }
+}
+
 // MARK: - Layout
 
 /// Reels are upright, so the picture gets the height of the window, and everything to read and press goes beside it.
@@ -192,16 +227,22 @@ private struct ReelPage: View {
             VStack(spacing: 1) {
                 ForEach(rows) { row in
                     ChoiceRow(name: row.name, note: note(for: row, isLast: rows.count > 1 && row.id == rows.last?.id), size: media.savedBytes(of: row).map(Wording.bytes) ?? "Size unknown",
-                              isSelected: desk.quality == row.shortSide, badge: rows.count > 1 && row.id == rows.first?.id ? "Best picture" : nil) { desk.quality = row.shortSide }
+                              isSelected: desk.quality == row.shortSide, badge: InstagramChoices.badge(for: row, in: rows)) { desk.quality = row.shortSide }
                 }
                 if rows.isEmpty { ChoiceRow(name: "Video", note: "The only version there is", size: "", isSelected: true) {} }
             }
-            Text(media.needsConversion(desk.quality) ? "Encore converts this size so it plays everywhere. That takes a little longer." : "An MP4 that plays everywhere.")
+            Text(videoNote)
                 .font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 13).padding(.top, 10).padding(.bottom, 5)
         }
         .padding(10)
         .cardStyle(18, lifted: true)
+    }
+
+    private var videoNote: String {
+        guard let quality = desk.quality else { return "Saves as an MP4." }
+        if media.needsConversion(quality) { return "Encore converts this size so it plays everywhere. That takes a little longer." }
+        return "Saves as MP4 without converting the picture."
     }
 
     private func note(for row: VideoQuality, isLast: Bool) -> String {
@@ -287,14 +328,9 @@ private struct PostPage: View {
     @AppStorage(Pref.quality) private var usual = 1080
     @AppStorage(Pref.audioFormat) private var formatName = AudioFormat.m4a.rawValue
     @AppStorage(Pref.bitrate) private var bitrate = 320
-    /// Picked for this post only.
-    @LocalState private var lines: Int? = nil
-
-    private static let sizes: [(Int, String)] = [(0, "Best there is"), (1080, "1080p"), (720, "720p"), (480, "480p"), (360, "360p")]
-
     private var usable: [PlaylistEntry] { post.entries.filter { !desk.wantsSound || $0.media?.isSilent == false } }
     private var picked: [PlaylistEntry] { usable.filter { desk.chosen.contains($0.id) } }
-    private var quality: Int { lines ?? (Self.sizes.contains { $0.0 == usual } ? usual : 0) }
+    private var quality: Int { desk.postQuality ?? InstagramChoices.qualityLimit(usual) }
     private var format: AudioFormat { .forSongs(formatName) }
 
     var body: some View {
@@ -331,9 +367,12 @@ private struct PostPage: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(post.title).headline(28).lineLimit(2).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 14) {
-                    Text("\(post.channel), \(Wording.count(post.entries.count, "video"))").foregroundStyle(Theme.quiet).lineLimit(1)
-                    let isAll = picked.count == usable.count
-                    Button(isAll ? "Pick none" : "Pick all") { desk.chosen = isAll ? [] : Set(usable.map(\.id)) }.buttonStyle(WordButton())
+                    Text(post.channel).foregroundStyle(Theme.quiet).lineLimit(1)
+                    if !usable.isEmpty {
+                        Text("\(picked.count) of \(usable.count) picked").foregroundStyle(Theme.quiet).fixedSize()
+                        let isAll = picked.count == usable.count
+                        Button(isAll ? "Pick none" : "Pick all") { desk.chosen = isAll ? [] : Set(usable.map(\.id)) }.buttonStyle(WordButton())
+                    }
                 }
             }
             Spacer(minLength: 12)
@@ -345,19 +384,28 @@ private struct PostPage: View {
     private var shape: CGFloat { post.entries.first?.media.map { ReelRoom.shape(of: $0, isSound: false) } ?? 0.8 }
 
     private var bar: some View {
-        ActionBar(summary: "\(picked.count) of \(usable.count) picked") {
+        let size = InstagramChoices.size(of: picked, upTo: quality, audio: desk.wantsSound ? format : nil, bitrate: bitrate)
+        return ActionBar(summary: size ?? (usable.isEmpty ? "No sound in this post" : "Nothing picked")) {
             FolderButton(isMusic: desk.wantsSound)
             if desk.wantsSound {
                 ChoiceMenu(options: AudioFormat.songFormats.map { ($0.rawValue, $0.label) }, selection: Binding(get: { format.rawValue }, set: { formatName = $0 }), label: "Format")
                 if format == .mp3 { ChoiceMenu(options: AudioFormat.bitrates.map { ($0, "\($0) kbit/s") }, selection: $bitrate, label: "MP3 quality") }
             } else {
-                ChoiceMenu(options: Self.sizes, selection: Binding(get: { quality }, set: { lines = $0 }), label: "Quality")
+                ChoiceMenu(options: VideoQuality.usual, selection: Binding(get: { quality }, set: { desk.postQuality = $0 }), label: "Quality limit")
+                    .help("Up to this quality for each video, or its smallest size if none fit.")
             }
         } action: {
-            Button(action: download) { Label("Download \(Wording.count(picked.count, desk.wantsSound ? "sound" : "video"))", systemImage: "arrow.down.to.line") }
-                .buttonStyle(MainButton())
-                .disabled(picked.isEmpty)
-                .keyboardShortcut(.defaultAction)
+            let title = "Download \(Wording.count(picked.count, desk.wantsSound ? "sound" : "video"))"
+            Button(action: download) {
+                ViewThatFits(in: .horizontal) {
+                    Label(title, systemImage: "arrow.down.to.line")
+                    Text("Download")
+                }
+            }
+            .buttonStyle(MainButton())
+            .accessibilityLabel(title)
+            .disabled(picked.isEmpty)
+            .keyboardShortcut(.defaultAction)
         }
     }
 
@@ -392,31 +440,32 @@ private struct PostTile: View {
     let isUsable: Bool
     let toggle: () -> Void
     let open: () -> Void
-    @LocalState private var hovering = false
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        Button(action: toggle) {
-            Color.clear
-                .aspectRatio(shape, contentMode: .fit)
-                .overlay { Artwork([entry.artwork], symbol: "movieclapper") }
-                .overlay { if !isOn { Theme.desk.opacity(0.6) } }
-                .overlay(alignment: .bottomTrailing) {
-                    if !isUsable { PictureTag("No sound").padding(9) } else if let duration = entry.duration { PictureTag(seconds: duration).padding(9) }
-                }
-                .clipShape(edge)
-                .overlay { edge.strokeBorder(isOn ? Theme.main : Theme.line, lineWidth: isOn ? 2.5 : 1) }
-                .overlay(alignment: .topLeading) { Tick(isOn: isOn).scaleEffect(1.25).padding(13) }
-                .contentShape(edge)
+        ZStack(alignment: .topTrailing) {
+            Button(action: toggle) {
+                Color.clear
+                    .aspectRatio(shape, contentMode: .fit)
+                    .overlay { Artwork([entry.artwork], symbol: "movieclapper") }
+                    .overlay { if !isOn { Theme.desk.opacity(0.6) } }
+                    .overlay(alignment: .bottomTrailing) {
+                        if !isUsable { PictureTag("No sound").padding(9) } else if let duration = entry.duration { PictureTag(seconds: duration).padding(9) }
+                    }
+                    .clipShape(edge)
+                    .overlay { edge.strokeBorder(isOn ? Theme.main : Theme.line, lineWidth: isOn ? 2.5 : 1) }
+                    .overlay(alignment: .topLeading) { Tick(isOn: isOn).scaleEffect(1.25).padding(13) }
+                    .contentShape(edge)
+            }
+            .buttonStyle(.plain)
+            .disabled(!isUsable)
+            .accessibilityLabel([name, entry.duration.map(Wording.spoken) ?? "", isUsable ? "" : "No sound"].filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+            Button("Open", action: open)
+                .buttonStyle(LineButton(isSmall: true))
+                .accessibilityLabel("Open \(name)")
+                .help("See the available sizes or trim this video")
+                .padding(9)
         }
-        .buttonStyle(.plain)
-        .disabled(!isUsable)
-        .overlay(alignment: .topTrailing) { if hovering { Button("Open", action: open).buttonStyle(LineButton(isSmall: true)).padding(8) } }
-        .onHover { hovering = $0 }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([name, entry.duration.map(Wording.spoken) ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { if isUsable { toggle() } }
-        .accessibilityAction(named: "Open") { open() }
     }
 }

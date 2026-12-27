@@ -189,16 +189,17 @@ Live versions, covers, karaoke and sped-up versions are only picked when the son
 
 Paste a link to a reel, or to a post with videos. In the Instagram app, tap **Share** and then **Copy link**. Then choose whether you want the **Video** or **Only the sound**.
 
-- **Video** lists every size Instagram has, the best picture first. Instagram keeps the largest one in a newer format that many apps don't open, so Encore converts it to an MP4 that plays everywhere. That takes a little longer, and the size you see before is an estimate. The others are often ready to use and are saved as they are.
+- **Video** lists every size Instagram has. **Best picture** is the highest resolution. If it needs conversion, **Saves faster** marks the largest size Encore can save without converting it.
 - **Only the sound** comes in every format of the [Audio](#audio) section, with the first words of the caption as its title, the account as the artist, and the cover. **M4A** is the sound as Instagram stores it. For a ringtone, drag the two handles to the part you like.
-- **Trim** below the picture puts the reel [on the timeline](#trim), for a shorter part, a square one or a GIF.
+- **Trim** below the picture puts the reel [on the timeline](#trim), for a shorter part, a square one or a GIF. Silent videos have no audio export.
+- **Refresh** next to the link, or <kbd>⌘</kbd> <kbd>R</kbd>, asks Instagram for fresh links and timing. If Encore couldn't read the length, click **Refresh link** to try again. Edits stay with the same video.
 - **Copy the caption** puts its whole text on your clipboard.
 
 <p><img src="images/instagram-post.webp" width="820" alt="A post with four videos, three of them ticked"></p>
 
-**A post with several videos** shows them side by side. Tick the ones you want and choose one quality for all of them. They land in a folder with the post's name, numbered in order. Point at a video and click **Open** to see its sizes or trim it. Pictures in the post are left out.
+**A post with several videos** shows them side by side. Tick the ones you want and pick a quality limit. The estimate beside Download changes with your choices and tells you if it covers only some of the videos. Click **Open** to inspect one or trim it. Going back keeps your picks and quality limit. When you save several, Encore numbers them in order in a folder with the caption and post ID. Photos are left out.
 
-**When Instagram wants a sign-in.** Public posts usually work without one. For all others Instagram doesn't say why, so Encore tells you that **Instagram won't show this one**: it's only for people who are signed in, it's private, or it's gone. If the post opens in your browser, click **Use my sign-in from a browser** and pick that browser. Encore remembers it, and you can change it under Settings, Downloads.
+**When Instagram wants a sign-in.** Public posts usually work without one. A post may be private, require a sign-in or have been removed. If it opens in your browser, click **Use my sign-in from a browser** and pick that browser. **Sign-in settings** takes you to Settings → Downloads. Changing browsers clears the previous Instagram results. Refresh the link to load it again.
 
 Stories and whole profiles don't work. Open the reel or the post itself and copy its link.
 

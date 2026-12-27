@@ -226,8 +226,17 @@ struct ChoiceRow: View {
             HStack(spacing: 12) {
                 Dot(isOn: isSelected)
                 Text(name).font(.app(14.5, .bold)).tracking(-0.2).frame(width: nameWidth, alignment: .leading)
-                Text(note).font(.app(13)).foregroundStyle(Theme.quiet).lineLimit(1)
-                if let badge { Badge(text: badge, tint: .green) }
+                if let badge {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            Text(note).font(.app(13)).foregroundStyle(Theme.quiet).lineLimit(1)
+                            Badge(text: badge, tint: .green)
+                        }
+                        Badge(text: badge, tint: .green)
+                    }
+                } else {
+                    Text(note).font(.app(13)).foregroundStyle(Theme.quiet).lineLimit(1)
+                }
                 Spacer(minLength: 8)
                 Text(size).font(.app(13.5, .semibold)).monospacedDigit().foregroundStyle(isSelected ? Theme.softInk : Theme.quiet).fixedSize()
             }

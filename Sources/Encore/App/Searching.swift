@@ -8,6 +8,8 @@ extension AppModel {
         case .nothing: break
         case .link: open(text: text)
         case .words(let words):
+            // Restore the post link before switching away from Instagram.
+            if current === instagram { instagram.forgetTyping() }
             // Spotify has no open search. The same songs are on YouTube Music, and Audio looks there.
             if section == .spotify {
                 spotify.text = ""
@@ -16,7 +18,6 @@ extension AppModel {
                 section = .video
             }
             // Instagram can't be searched without an account, so words always go to YouTube.
-            if current !== desk { current.forgetTyping() }
             if section == .trim { source = desk }
             hidePlayer()
             desk.search(words, section == .audio ? .songs : .videos)

@@ -261,6 +261,9 @@ private struct DownloadRow: View {
         ProgressRow(artwork: [item.artwork], symbol: item.request.isVideo ? "movieclapper" : "music.note", title: item.request.title, detail: detail, status: problem?.message ?? status,
                     fraction: item.fraction, isResting: !item.phase.isRunning, isProblem: problem != nil) {
             if let problem {
+                if problem.wantsSignIn {
+                    Button("Sign-in settings") { SettingsWindow.shared.show(.downloads) }.buttonStyle(LineButton(isSmall: true))
+                }
                 if problem.canRetry { Button("Try again") { queue.retry(item) }.buttonStyle(LineButton(isSmall: true)) }
                 if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton(isSmall: true)) }
             } else if item.phase == .paused {

@@ -314,7 +314,7 @@ struct InstagramDownloadTests {
         let all = UsualChoice.requests(for: post, asAudio: false)
         #expect(all.count == 3)
         #expect(all.map(\.position) == [1, 2, 3])
-        #expect(all.allSatisfy { $0.folder.lastPathComponent == "Three evenings - by the sea" && $0.numbersFile && !$0.isYouTube && $0.site == .instagram })
+        #expect(all.allSatisfy { $0.folder.lastPathComponent == "Three evenings - by the sea [CabcdEFG456]" && $0.numbersFile && !$0.isYouTube && $0.site == .instagram })
         #expect(Set(all.compactMap(\.group?.id)).count == 1)
         guard case .video(let options) = all[0].work else { Issue.record("not a video"); return }
         #expect(options.convertForApple && options.container == .mp4)

@@ -55,7 +55,8 @@ A part that comes out shorter than it should counts as failed, not as finished.
 - In a post with several videos, each one is known by its place, as in `?img_index=3`. A download that's repeated the next day still finds the right one.
 - Links from the Share button don't say which post they mean, so Encore follows them first.
 - Hidden, private and deleted posts all get the same empty answer. That's why one message has to cover all three.
-- Answers are kept for some hours, because Instagram soon stops talking to whoever asks a lot. The sign-in from a browser is a separate choice for Instagram, so YouTube's never goes there.
+- Encore reuses an Instagram answer for up to three hours in memory. One answer covers a whole post. Refreshing replaces it for every item, and changing the Instagram browser clears the answers and invalidates pending reads. YouTube has its own browser setting.
+- For a download, Encore gives yt-dlp a temporary copy of the requested video's metadata. It discards that copy after use and ignores any copy left over from a previous run. The phone and shortcut check the requested position before queueing a video.
 
 ## Matching songs
 

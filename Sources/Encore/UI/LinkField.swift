@@ -6,7 +6,7 @@ extension Notification.Name {
 
 enum AppInfo {
     /// Only programs that weren't put into an app have none, which is how the pictures are taken.
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.0" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.1" }
     static let repository = URL(string: "https://github.com/bl4ck0uc4st/Encore")!
 }
 
@@ -140,9 +140,11 @@ struct DropZone: View {
     private func recovery(_ problem: Problem) -> some View {
         if problem.wantsSignIn, let retry {
             VStack(spacing: 16) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { browserActions(problem, retry) }.fixedSize()
+                    VStack(spacing: 10) { browserActions(problem, retry) }
+                }
                 HStack(spacing: 10) {
-                    SignInMenu(retry: retry)
-                    if problem.kind == .cookies { DiskAccessButton() }
                     Button("Try again", action: retry).buttonStyle(LineButton())
                     if let back { Button("Back", action: back).buttonStyle(LineButton()) }
                     if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton()) }
@@ -154,13 +156,24 @@ struct DropZone: View {
         }
     }
 
+    @ViewBuilder
+    private func browserActions(_ problem: Problem, _ retry: @escaping () -> Void) -> some View {
+        if !BrowserCookies.installed.isEmpty { SignInMenu(retry: retry) }
+        Button("Sign-in settings") { SettingsWindow.shared.show(.downloads) }.buttonStyle(LineButton())
+        if problem.kind == .cookies, Pref.engineSettings().instagramCookies == .safari { DiskAccessButton() }
+    }
+
     private func buttons(_ problem: Problem) -> some View {
         HStack(spacing: 10) {
-            if problem.canRetry, let retry { Button("Try again", action: retry).buttonStyle(MainButton()) }
+            if problem.canRetry, let retry {
+                Button(problem.offersRefresh ? "Refresh link" : "Try again", action: retry).buttonStyle(MainButton())
+            }
             if let back { Button("Back to the results", action: back).buttonStyle(LineButton()) }
             if [.age, .signIn, .members, .cookies].contains(problem.kind) { Button("Open Settings") { SettingsWindow.shared.show(.downloads) }.buttonStyle(LineButton()) }
             if problem.kind == .cookies { DiskAccessButton() }
-            if problem.kind == .toolMissing { Button("Open Settings") { SettingsWindow.shared.show(.tools) }.buttonStyle(LineButton()) }
+            if problem.kind == .toolMissing || problem.kind == .siteChanged {
+                Button("Open Tools") { SettingsWindow.shared.show(.tools) }.buttonStyle(LineButton())
+            }
             if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton()) }
         }
     }
@@ -179,6 +192,7 @@ private struct DiskAccessButton: View {
 /// Lets Encore show Instagram the sign-in from a browser, and tries again at once.
 struct SignInMenu: View {
     let retry: () -> Void
+    @EnvironmentObject private var model: AppModel
     @AppStorage(Pref.instagramCookies) private var choice = BrowserCookies.off.rawValue
 
     static let note = "Encore reads the sign-in on this Mac and shows it to nobody but Instagram. macOS may ask for your password first. For Safari, allow Encore Full Disk Access in System Settings."
@@ -187,10 +201,17 @@ struct SignInMenu: View {
         Menu {
             ForEach(BrowserCookies.installed) { browser in
                 Button {
-                    choice = browser.rawValue
+                    model.setInstagramBrowser(browser)
                     retry()
                 } label: {
                     if browser.rawValue == choice { Label(browser.label, systemImage: "checkmark") } else { Text(browser.label) }
+                }
+            }
+            if choice != BrowserCookies.off.rawValue {
+                Divider()
+                Button("Try without signing in") {
+                    model.setInstagramBrowser(.off)
+                    retry()
                 }
             }
         } label: {

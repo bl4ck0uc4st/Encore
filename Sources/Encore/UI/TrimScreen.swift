@@ -24,7 +24,7 @@ struct TrimScreen: View {
             if (media.duration ?? 0) >= 1 {
                 TrimPage(media: media).environmentObject(model.trim)
             } else {
-                start(Problem(.noLength))
+                start(Problem(.noLength, site: media.site))
             }
         }
     }
@@ -186,11 +186,12 @@ struct TrimPage: View {
                 FolderButton(isMusic: trim.saving == .sound)
             } action: {
                 Button { model.download(trim.requests()) } label: { Label(buttonTitle, systemImage: "arrow.down.to.line") }
-                    .buttonStyle(MainButton()).keyboardShortcut(.defaultAction).disabled(trim.isTooLong(format))
+                    .buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
+                    .disabled(!trim.saveChoices.contains(trim.saving) || trim.isTooLong(format))
             }
         }
         .background { KeyListener(hear: press) }
-        .task(id: media.id) { trim.open(media, at: desk.takeMoment()) }
+        .task(id: media) { trim.open(media, at: desk.takeMoment()) }
         .onDisappear { trim.player.halt() }
     }
 

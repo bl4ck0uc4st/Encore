@@ -40,6 +40,8 @@ final class MediaDesk: ObservableObject {
 
     // Choices for what's open. They start from the saved defaults each time.
     @Published var quality: Int?
+    /// A carousel's limit survives looking at one video and returning to the grid.
+    @Published var postQuality: Int?
     @Published var version: MediaStream?
     /// The part that becomes a ringtone.
     @Published var clip = ClipRange(start: 0, end: 30)
@@ -49,6 +51,14 @@ final class MediaDesk: ObservableObject {
 
     private let tools: HelperTools
     private var task: Task<Void, Never>?
+    /// Keep only the identifiers across retries, never an old caption or expiring stream URL.
+    private struct RefreshSelection {
+        let videoID: String?
+        let page: URL?
+        let post: URL?
+        let chosen: Set<String>
+    }
+    private var refreshing: RefreshSelection?
     /// Tests put their own answers here.
     var find: @MainActor (_ words: String, _ kind: SearchKind) async throws -> [SearchResult]
 
@@ -73,9 +83,19 @@ final class MediaDesk: ObservableObject {
 
     func open(_ link: Link, at moment: (start: Double, end: Double?)? = nil, forSound: Bool = false) {
         page = nil
+        postQuality = nil
         wantsSound = forSound
         start(link)
         self.moment = moment
+    }
+
+    /// The phone has already read this post. Present its videos without asking Instagram again.
+    func open(_ list: PlaylistInfo, forSound: Bool) {
+        reset()
+        link = Link(page: list.page)
+        text = list.page.absoluteString
+        wantsSound = forSound
+        settle(.playlist(list))
     }
 
     /// Takes one video out of a post, to see everything it comes in.
@@ -97,8 +117,13 @@ final class MediaDesk: ObservableObject {
         return moment
     }
 
-    private func start(_ link: Link, from result: SearchResult? = nil) {
+    private func start(_ link: Link, from result: SearchResult? = nil, refresh: Bool = false) {
         task?.cancel()
+        if !refresh {
+            refreshing = nil
+        } else if media != nil || list != nil {
+            refreshing = RefreshSelection(videoID: media?.id, page: media?.page, post: (post ?? list)?.page, chosen: chosen)
+        }
         self.link = link
         post = nil
         moment = nil
@@ -107,12 +132,19 @@ final class MediaDesk: ObservableObject {
         if preview.artwork == nil, case .video(let id, _, _) = link { preview.artwork = YouTubeArtwork.standard(id) }
         state = .reading(preview)
         task = Task { [weak self] in
-            await self?.read(link)
+            await self?.read(link, refresh: refresh)
         }
     }
 
     func reset() {
         task?.cancel()
+        refreshing = nil
+        moment = nil
+        chosen = []
+        picked = nil
+        version = nil
+        quality = nil
+        postQuality = nil
         text = ""
         link = nil
         page = nil
@@ -120,9 +152,23 @@ final class MediaDesk: ObservableObject {
         state = .empty
     }
 
+    /// Dispose of the previous browser's answers, including the carousel behind an open reel.
+    func instagramSignInChanged() {
+        guard let last = link else { return }
+        reset()
+        link = last
+        text = last.url.absoluteString
+        state = .failed(Problem(.signInChanged, site: .instagram))
+    }
+
+    var canRefreshInstagram: Bool {
+        guard let link, link.isInstagram, text == link.url.absoluteString else { return false }
+        return media != nil || list != nil
+    }
+
     func retry() {
         if let link {
-            start(link, from: page?.results.first { $0.link == link })
+            start(link, from: page?.results.first { $0.link == link }, refresh: link.isInstagram)
         } else if case .search(let now) = state {
             search(now.words, now.kind)
         }
@@ -131,6 +177,10 @@ final class MediaDesk: ObservableObject {
     func show(_ state: State, text: String, quality: Int? = nil) {
         self.state = state
         self.text = text
+        if let sample = LinkParser.first(in: text), sample.isInstagram {
+            link = sample
+            self.text = sample.url.absoluteString
+        }
         self.quality = quality
         if case .list(let list) = state { chosen = Set(list.entries.filter(\.isAvailable).map(\.id)) }
         if case .search(let page) = state { settle(page) }
@@ -191,6 +241,7 @@ final class MediaDesk: ObservableObject {
     /// One step back: from a video to the results it was picked from, and from those to the start.
     func back() {
         task?.cancel()
+        refreshing = nil
         if let whole = post {
             link = Link(page: whole.page)
             text = whole.page.absoluteString
@@ -213,13 +264,16 @@ final class MediaDesk: ObservableObject {
 
     // MARK: Reading
 
-    private func read(_ link: Link) async {
+    private func read(_ link: Link, refresh: Bool) async {
+        let previous = refreshing
         async let quick: Void = lookQuickly(link)
         async let slow: Void = noteWhenSlow(after: 8)
         do {
             let reader = Reader(tools: try await tools.ready(), settings: Pref.engineSettings())
+            // Refresh the parent too, so Back never restores stale media URLs or selections.
+            let target = previous?.post.map { Link(page: $0) } ?? link
             let result = try await withThrowingTaskGroup(of: ProbeResult.self) { group in
-                group.addTask { try await reader.read(link) }
+                group.addTask { try await reader.read(target, refresh: refresh) }
                 group.addTask {
                     try await Task.sleep(for: .seconds(90))
                     throw Problem(.noAnswer, details: "No answer after 90 seconds.")
@@ -229,11 +283,34 @@ final class MediaDesk: ObservableObject {
                 return first
             }
             guard !Task.isCancelled else { return }
-            settle(result)
+            refreshing = nil
+            let priorQuality = quality, priorClip = clip
+            if let previous, let parent = previous.post {
+                // Even when only one video survives, don't silently open it in place of a different one.
+                let list: PlaylistInfo
+                switch result {
+                case .playlist(let post): list = post
+                case .media(let one): list = PlaylistInfo(instagramVideos: [one], page: parent)
+                }
+                chosen = previous.chosen.intersection(list.entries.filter(\.isAvailable).map(\.id))
+                if let entry = list.entries.first(where: { $0.id == previous.videoID }) {
+                    open(entry, of: list)
+                } else {
+                    self.link = Link(page: list.page)
+                    text = list.page.absoluteString
+                    state = .list(list)
+                }
+            } else {
+                settle(result)
+            }
+            if let previous, let media, media.id == previous.videoID, media.page == previous.page {
+                if let priorQuality, media.qualities.contains(where: { $0.shortSide == priorQuality }) { quality = priorQuality }
+                if priorClip.end <= (media.duration ?? 0) { clip = priorClip }
+            }
         } catch {
             let problem = Problem.wrap(error)
             guard !Task.isCancelled, problem.kind != .cancelled else { return }
-            state = .failed(problem)
+            state = .failed(problem.on(link.site))
         }
         _ = await (quick, slow)
     }

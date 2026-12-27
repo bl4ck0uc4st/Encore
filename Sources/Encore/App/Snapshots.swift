@@ -127,6 +127,10 @@ private struct Studio {
             $0.instagram.show(.list(demo.evenings), text: "instagram.com/p/CtinKettle02")
             $0.instagram.chosen.remove("evening2")
         })
+        await shoot("instagram-small-post", dark, demo.model(.instagram) {
+            $0.instagram.show(.list(demo.evenings), text: "instagram.com/p/CtinKettle02")
+            $0.instagram.wantsSound = true
+        }, size: NSSize(width: 960, height: 660))
         await shoot("instagram-start", light, demo.model(.instagram) { _ in })
         await shoot("instagram-reading", light, demo.model(.instagram) {
             $0.instagram.show(.reading(.init(link: .instagram(InstagramPost(kind: .reel, id: "DtinKettle01")))), text: "instagram.com/reel/DtinKettle01")

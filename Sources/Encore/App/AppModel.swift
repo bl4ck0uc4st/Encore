@@ -50,8 +50,9 @@ final class AppModel: ObservableObject {
             if oldValue == .trim, section != .trim { trim.player.halt() }
             guard section == .trim else { return }
             // Whatever is open on the last screen comes along, so it needn't be read again.
-            if oldValue == .instagram, instagram.media != nil { source = instagram }
-            if oldValue == .video || oldValue == .audio, desk.media != nil { source = desk }
+            // Follow the visible list or pending read, too. Its result belongs on this timeline.
+            if oldValue == .instagram { source = instagram }
+            if oldValue == .video || oldValue == .audio { source = desk }
             if let media = source.media { trim.open(media, at: source.takeMoment()) }
         }
     }
@@ -240,6 +241,15 @@ final class AppModel: ObservableObject {
     /// The desk behind the screen that's showing.
     var current: MediaDesk { section == .instagram ? instagram : (section == .trim ? source : desk) }
 
+    /// Both sign-in controls use this path. Changing browser must also forget what was on screen.
+    func setInstagramBrowser(_ browser: BrowserCookies) {
+        guard browser != Pref.engineSettings().instagramCookies else { return }
+        UserDefaults.standard.set(browser.rawValue, forKey: Pref.instagramCookies)
+        PageStore.invalidateInstagram()
+        instagram.instagramSignInChanged()
+        if trim.media?.site == .instagram { trim.close() }
+    }
+
     /// Handles pasted, dropped and sent links. Nothing downloads until the person says so.
     @discardableResult
     func open(text: String, interrupting: Bool = true, toTrim: Bool = false) -> Bool {
@@ -283,7 +293,7 @@ final class AppModel: ObservableObject {
     /// Puts the video that's open on the cutting table.
     func openTrim(forSound: Bool = false) {
         section = .trim
-        if source.media?.hasPicture == true { trim.saving = forSound ? .sound : .video }
+        if let media = source.media, media.hasPicture { trim.saving = forSound && !media.isSilent ? .sound : .video }
     }
 
     func openClipboard() {

@@ -102,7 +102,7 @@ enum LinkParser {
 
     /// Finds every supported address in pasted or dropped text. Spotify copies a selection of
     /// songs as one address per line, so a long list is normal.
-    static func all(in text: String) -> [Link] {
+    static func all(in text: String, forDownload: Bool = false) -> [Link] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.utf8.count < 400_000 else { return [] }
         let separators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "<>\"|"))
@@ -110,13 +110,13 @@ enum LinkParser {
         var seen = Set<Link>()
         var links: [Link] = []
         for token in tokens {
-            guard let link = parse(token, alone: tokens.count == 1), seen.insert(link).inserted else { continue }
+            guard let link = parse(token, alone: tokens.count == 1, forDownload: forDownload), seen.insert(link).inserted else { continue }
             links.append(link)
         }
         return links
     }
 
-    private static func parse(_ token: String, alone: Bool) -> Link? {
+    private static func parse(_ token: String, alone: Bool, forDownload: Bool) -> Link? {
         var text = token.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!'()[]{}\u{2018}\u{2019}\u{201C}\u{201D}"))
         if text.lowercased().hasPrefix("spotify:") { return spotifyURI(text) }
         let lower = text.lowercased()
@@ -133,7 +133,7 @@ enum LinkParser {
         if isYouTube(host) { return youTube(parts, host: host) }
         if host == "open.spotify.com" || host == "play.spotify.com" { return spotify(path: parts.path) }
         if ["spotify.link", "www.spotify.link", "spoti.fi", "spotify.app.link"].contains(host) { return .spotifyShort(url) }
-        if isInstagram(host) { return instagram(url) }
+        if isInstagram(host) { return instagram(url, forDownload: forDownload) }
         return .other(url)
     }
 
@@ -219,9 +219,10 @@ enum LinkParser {
 
     static func isInstagram(_ host: String) -> Bool { ["instagram.com", "instagr.am"].contains { host == $0 || host.hasSuffix("." + $0) } }
 
-    private static func instagram(_ url: URL) -> Link {
+    private static func instagram(_ url: URL, forDownload: Bool) -> Link {
         if var post = InstagramPost(url) {
-            if post.item == 1 { post.item = nil }
+            // The normal picker starts at the whole post. A shortcut must respect even index 1.
+            if post.item == 1, !forDownload { post.item = nil }
             return .instagram(post)
         }
         let path = url.path().split(separator: "/")
@@ -263,8 +264,12 @@ extension InstagramPost {
         // /reels/audio/… is the page of a song, not a reel.
         guard path.count > 1, let kind = kinds[path[0].lowercased()], path[1] != "audio",
               path[1].range(of: #"^[A-Za-z0-9_-]{5,64}$"#, options: .regularExpression) != nil else { return nil }
-        let number = parts.queryItems?.first { $0.name == "img_index" }?.value.flatMap(Int.init)
-        self.init(kind: kind, id: path[1], item: number.flatMap { (1...99).contains($0) ? $0 : nil })
+        var item: Int?
+        if kind == .post, let index = parts.queryItems?.first(where: { $0.name == "img_index" }) {
+            guard let value = index.value.flatMap(Int.init), (1...99).contains(value) else { return nil }
+            item = value
+        }
+        self.init(kind: kind, id: path[1], item: item)
     }
 
     /// Finds the post a share link leads to, from where the browser ended up and what it was shown there.
@@ -278,6 +283,5 @@ extension InstagramPost {
         }
         guard let post = addresses.compactMap({ $0 }).compactMap({ InstagramPost($0) }).first else { return nil }
         self = post
-        if item == 1 { item = nil }
     }
 }

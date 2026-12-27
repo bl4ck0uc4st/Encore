@@ -352,7 +352,7 @@ final class PhoneDesk: ObservableObject {
     // MARK: Taking links
 
     func take(_ text: String, asAudio: Bool?) -> (isFine: Bool, message: String) {
-        let links = LinkParser.all(in: text)
+        let links = LinkParser.all(in: text, forDownload: true)
         guard !links.isEmpty else {
             return (false, text.isEmpty ? "Paste a link first." : "That doesn't look like a link. Copy the address from YouTube, Instagram or Spotify and try again.")
         }
@@ -418,11 +418,16 @@ final class PhoneDesk: ObservableObject {
             } else {
                 peek(link, item)
                 let reader = Reader(tools: try await model.tools.ready(), settings: Pref.engineSettings())
-                switch try await Self.patiently({ try await reader.read(link) }) {
+                let result = try await Self.patiently { try await reader.readForDownload(link) }
+                guard !link.isInstagram || reader.settings.instagramCookies == Pref.engineSettings().instagramCookies else {
+                    throw Problem(.signInChanged, site: .instagram)
+                }
+                switch result {
                 case .media(let media):
                     let asAudio = item.asAudio ?? UsualChoice.wantsAudio(link)
                     guard !asAudio || !media.isSilent else { throw Problem(.silent) }
                     hand(UsualChoice.request(for: media, asAudio: asAudio), item)
+                case .playlist(let post) where link.isInstagram: openOnMac(link, item, post: post)
                 case .playlist: openOnMac(link, item)
                 }
             }
@@ -499,7 +504,7 @@ final class PhoneDesk: ObservableObject {
         }
     }
 
-    private func openOnMac(_ link: Link, _ item: Item) {
+    private func openOnMac(_ link: Link, _ item: Item, post: PlaylistInfo? = nil) {
         guard let model, items.contains(where: { $0.id == item.id }) else { return }
         change(item.id) { found in
             found.title = link.shortName
@@ -509,7 +514,12 @@ final class PhoneDesk: ObservableObject {
         model.showPhone = false
         AppDelegate.shared?.showMain()
         // Someone may be watching a film on the stage. The list waits behind it.
-        model.open(text: link.url.absoluteString, interrupting: false)
+        if let post {
+            model.section = .instagram
+            model.instagram.open(post, forSound: item.asAudio ?? UsualChoice.wantsAudio(link))
+        } else {
+            model.open(text: link.url.absoluteString, interrupting: false)
+        }
         model.show(Toast(text: "From your phone: \(link.shortName)", symbol: "iphone"))
     }
 }

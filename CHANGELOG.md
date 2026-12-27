@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1
+
+- **Pick the right video.** A shortcut or phone link to a photo or a missing item no longer saves other videos from the post. The phone's Video or Audio choice carries over to the Mac.
+- **See what you'll save.** Look for Best picture or Saves faster. A post shows the estimated size of your picks, keeps your quality limit and has an Open button on each video. Posts with matching captions get separate folders.
+- **Refresh a reel.** Press Command R to reload Instagram's links and timing. Encore keeps your picks and your edits when the same videos are still there. Silent videos can be previewed and trimmed without offering an empty audio file.
+- **Switch sign-ins.** Changing the browser for Instagram clears the previous sign-in's cached answers. If a post won't open, you can get to sign-in settings directly.
+
+For macOS 14 or later on Apple silicon and Intel. [Download Encore.dmg](https://github.com/bl4ck0uc4st/Encore/releases/download/v1.3.1/Encore.dmg) or [see the installation guide](https://github.com/bl4ck0uc4st/Encore/blob/v1.3.1/README.md#install). If you already have Encore, you can keep using the built-in updater.
+
 ## 1.3.0
 
 - **Reels from Instagram.** Paste a link to a reel and save the video in full 1080p, or only its sound.

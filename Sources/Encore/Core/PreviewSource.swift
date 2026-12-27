@@ -37,8 +37,14 @@ enum PreviewSource: Hashable {
             found.append(.film(place, agent: agent(list)))
         }
 
-        // Plain files often come without codecs. Only those that say they have no sound are left out.
-        let whole = formats.filter { isPlain($0) && ["mp4", "m4v", "mov"].contains($0["ext"].string ?? "") && $0["vcodec"].string != "none" && $0["acodec"].string != "none" }
+        // A silent post can still have a complete MP4. If there is a separate audio track,
+        // leave the picture-only streams for pairing below.
+        let silent = formats.allSatisfy { $0["acodec"].string == "none" }
+        let whole = formats.filter { format in
+            guard isPlain(format), ["mp4", "m4v", "mov"].contains(format["ext"].string ?? ""), format["vcodec"].string != "none" else { return false }
+            if format["acodec"].string != "none" { return true }
+            return silent && !(format["format_id"].string ?? "").hasPrefix("dash") && VideoCodec(ytdlp: format["vcodec"].string)?.playsEverywhereOnMac == true
+        }
         if let film = smaller(whole), let place = address(film) { found.append(.film(place, agent: agent(film))) }
 
         func track(_ format: JSON, _ codec: String) -> Track? {

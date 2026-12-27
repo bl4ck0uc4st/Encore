@@ -522,7 +522,9 @@ private struct SaveChoices: View {
         }
     }
 
-    private var kinds: [(TrimDesk.Saving, String)] { media.hasPicture ? [(.video, "Video"), (.sound, "Sound"), (.gif, "GIF")] : [(.sound, "Sound")] }
+    private var kinds: [(TrimDesk.Saving, String)] {
+        trim.saveChoices.map { ($0, $0 == .gif ? "GIF" : $0.rawValue.capitalized) }
+    }
     private var shapes: [(FrameShape, String, String)] {
         let isUpright = (media.ratio ?? 1.6) < 0.7
         // One that was filmed upright is ready for a phone as it is.

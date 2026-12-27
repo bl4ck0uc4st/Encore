@@ -30,9 +30,12 @@ enum UsualChoice {
         let videos = post.entries.filter { picked?.contains($0.id) ?? true }.compactMap(\.media).filter { !asAudio || !$0.isSilent }
         guard videos.count > 1 else { return videos.map { request(for: $0, asAudio: asAudio, upTo: lines) } }
         let group = GroupInfo(id: UUID(), name: post.title, artwork: videos[0].artwork, isSpotify: false, count: videos.count)
+        // Many posts share a caption. Reserve room for the shortcode even when the title is long.
+        let suffix = InstagramPost(post.page).map { " [\($0.id)]" } ?? ""
+        let folderName = FileNaming.clean(post.title, limit: 180 - suffix.utf8.count) + suffix
         return videos.enumerated().map { index, media in
             var one = request(for: media, asAudio: asAudio, upTo: lines)
-            one.folder = one.folder.appending(path: FileNaming.clean(post.title), directoryHint: .isDirectory)
+            one.folder = one.folder.appending(path: folderName, directoryHint: .isDirectory)
             one.group = group
             one.position = index + 1
             one.numbersFile = true

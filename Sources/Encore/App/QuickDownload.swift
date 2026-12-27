@@ -9,7 +9,7 @@ final class QuickDownload {
     private let card = QuickCard()
 
     func start(_ text: String, model: AppModel) {
-        guard let link = LinkParser.first(in: text) else {
+        guard let link = LinkParser.all(in: text, forDownload: true).first else {
             card.show(title: "No link copied", detail: "Copy a link from YouTube, Instagram or Spotify, then press \(GlobalShortcut.label).", symbol: "link", isWorking: false)
             return
         }
@@ -48,7 +48,12 @@ final class QuickDownload {
         }
 
         let media: MediaInfo
-        switch try await Reader(tools: try await model.tools.ready(), settings: Pref.engineSettings()).read(link) {
+        let reader = Reader(tools: try await model.tools.ready(), settings: Pref.engineSettings())
+        let result = try await reader.readForDownload(link)
+        guard !link.isInstagram || reader.settings.instagramCookies == Pref.engineSettings().instagramCookies else {
+            throw Problem(.signInChanged, site: .instagram)
+        }
+        switch result {
         case .media(let info): media = info
         case .playlist(let post) where link.isInstagram:
             let items = UsualChoice.requests(for: post, asAudio: false)

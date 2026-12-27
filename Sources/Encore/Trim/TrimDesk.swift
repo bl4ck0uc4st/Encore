@@ -40,7 +40,10 @@ final class TrimDesk: ObservableObject {
 
     /// Lays a video on the table. The same one keeps its parts, so a look at another screen costs nothing.
     func open(_ media: MediaInfo, at moment: (start: Double, end: Double?)? = nil) {
-        guard media.id != self.media?.id || media.page != self.media?.page || moment != nil else { return }
+        if let previous = self.media, media.id == previous.id, media.page == previous.page, moment == nil {
+            if media != previous { refresh(media, replacing: previous) }
+            return
+        }
         close()
         self.media = media
         let length = max(TrimPlan.shortest, media.duration ?? 0)
@@ -56,6 +59,47 @@ final class TrimDesk: ObservableObject {
         highlights = Highlights.find(in: media.heat)
         pictures.open(media)
         player.open(media.previews, duration: length, at: plan.active.start)
+        follow()
+    }
+
+    /// A second look can supply the missing length or fresh addresses for a preview that expired.
+    private func refresh(_ media: MediaInfo, replacing previous: MediaInfo) {
+        self.media = media
+        let length = max(TrimPlan.shortest, media.duration ?? duration)
+        let changedLength = length != duration
+        if changedLength {
+            var corrected = TrimPlan(duration: length)
+            if !plan.isWhole {
+                // Keep the original times, clipping only the parts that cross the new end.
+                corrected.replace(with: plan.parts.map { ($0.range, $0.name) })
+                if let active = corrected.parts.first(where: { $0.start == plan.active.start }) ?? corrected.parts.last {
+                    corrected.select(active.id)
+                }
+            }
+            plan = corrected
+            if plan.parts.count < 2 { isJoined = false }
+            var window = TimelineSpan(duration: length)
+            if !span.isWhole {
+                window.zoom(length / span.length, around: 0)
+                window.pan(span.start)
+            }
+            span = window
+        }
+        if !media.qualities.contains(where: { $0.shortSide == quality }) {
+            quality = media.quality(upTo: quality ?? UserDefaults.standard.integer(forKey: Pref.quality))?.shortSide
+        }
+        if !saveChoices.contains(saving) { saving = saveChoices.first ?? .video }
+        highlights = Highlights.find(in: media.heat)
+        if previous.words != media.words {
+            listening?.cancel()
+            listening = nil
+            words = .none
+            if side == .words { listen() }
+        }
+        if (side == .chapters && media.chapters.count < 2) || (side == .words && media.words == nil) { side = .parts }
+        let reloadPreview = changedLength || media.previews != previous.previews
+        if reloadPreview || media.storyboards != previous.storyboards { pictures.open(media) }
+        if reloadPreview { player.open(media.previews, duration: length, at: min(now, length)) }
         follow()
     }
 
@@ -198,6 +242,12 @@ final class TrimDesk: ObservableObject {
 
     // MARK: Saving
 
+    var saveChoices: [Saving] {
+        guard let media else { return [] }
+        if !media.hasPicture { return media.isSilent ? [] : [.sound] }
+        return media.isSilent ? [.video, .gif] : Saving.allCases
+    }
+
     /// Several parts in one file are a song, not a ringtone.
     func soundFormat(_ name: String) -> AudioFormat {
         let format = AudioFormat(rawValue: name) ?? .m4a
@@ -220,7 +270,7 @@ final class TrimDesk: ObservableObject {
 
     /// What will be downloaded, one request per file.
     func requests() -> [DownloadRequest] {
-        guard let media else { return [] }
+        guard let media, saveChoices.contains(saving) else { return [] }
         let isSound = saving == .sound, folder = Pref.folder(forMusic: isSound), defaults = UserDefaults.standard
         let format = soundFormat(defaults.string(forKey: Pref.audioFormat) ?? "")
         guard !isTooLong(format) else { return [] }

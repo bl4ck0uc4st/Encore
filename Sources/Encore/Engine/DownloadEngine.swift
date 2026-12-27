@@ -6,6 +6,7 @@ struct DownloadEngine: Sendable {
 
     let tools: ToolPaths
     let settings: EngineSettings
+    private let instagramSession = PageStore.instagram.session
     private var kit: MediaKit { MediaKit(tools: tools) }
 
     init(tools: ToolPaths, settings: EngineSettings) {
@@ -40,7 +41,7 @@ struct DownloadEngine: Sendable {
             file = try await film(of: parts, request, options, staging, report)
         } else {
             if options.clip != nil { report(.stage(Self.cutting, fraction: nil)) }
-            let exact = Self.details(for: request.page, in: staging)?.stream(for: options)
+            let exact = details(for: request.page, in: staging)?.stream(for: options)
             let selection = EngineArguments.video(options, isYouTube: request.isYouTube, exact: exact)
             file = try await fetchVideo(request.page, selection: selection, clip: options.clip, staging: staging, report: report)
         }
@@ -139,10 +140,12 @@ struct DownloadEngine: Sendable {
 
     private static let cutting = "Cutting your clip"
 
-    /// What was read about this page before. It stays with the download, so a paused one carries on
-    /// with the same version even days later.
-    private static func details(for page: URL, in staging: URL) -> MediaInfo? {
-        guard let data = try? Data(contentsOf: savedPage(for: page, in: staging)), let json = try? JSON(data: data) else { return nil }
+    /// Instagram sign-ins can change while a download is paused. Only trust the current session.
+    private func details(for page: URL, in staging: URL) -> MediaInfo? {
+        if Site(of: page) == .instagram {
+            return PageStore.instagram.video(at: page, browser: settings.instagramCookies).flatMap { MediaInfo(json: $0, asked: page) }
+        }
+        guard let file = savedPage(for: page, in: staging), let data = try? Data(contentsOf: file), let json = try? JSON(data: data) else { return nil }
         return MediaInfo(json: json, asked: page)
     }
 
@@ -189,7 +192,7 @@ struct DownloadEngine: Sendable {
         func selection(_ clip: ClipRange?) -> [String] {
             EngineArguments.audio(options.format, skipSponsors: options.skipSponsors, isYouTube: request.isYouTube, clip: clip)
         }
-        if let clip = options.clip, ![.opus, .ogg].contains(options.format), let whole = Self.details(for: request.page, in: staging)?.duration, whole > 1200, clip.length < whole / 2 {
+        if let clip = options.clip, ![.opus, .ogg].contains(options.format), let whole = details(for: request.page, in: staging)?.duration, whole > 1200, clip.length < whole / 2 {
             let work = staging.appending(path: "work", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
             do {
@@ -275,8 +278,8 @@ struct DownloadEngine: Sendable {
         let manager = FileManager.default
         let plain = staging.appending(path: Self.plainFile)
         if !manager.fileExists(atPath: plain.path) {
-            let saved = Self.savedPage(for: page, in: staging)
-            if PageStore.isFresh(saved) {
+            if let saved = savedPage(for: page, in: staging), PageStore.isFresh(saved) {
+                defer { if Site(of: page) == .instagram { try? manager.removeItem(at: saved) } }
                 do { return try await once(info: saved, fast: true) } catch let problem as Problem where problem.mayWorkPlainly {}
                 PageStore.expire(saved)
             }
@@ -294,8 +297,17 @@ struct DownloadEngine: Sendable {
         }
     }
 
-    private static func savedPage(for page: URL, in staging: URL) -> URL {
-        let saved = staging.appending(path: pageFile)
+    /// yt-dlp needs a file. For Instagram, write a temporary copy from the current post only.
+    func savedPage(for page: URL, in staging: URL) -> URL? {
+        let saved = staging.appending(path: Self.pageFile)
+        if Site(of: page) == .instagram {
+            // Do not open page.json left by a pause, crash or older Encore version.
+            try? FileManager.default.removeItem(at: saved)
+            guard let video = PageStore.instagram.video(at: page, browser: settings.instagramCookies),
+                  let object = video.raw, let data = try? JSONSerialization.data(withJSONObject: object),
+                  (try? data.write(to: saved, options: .atomic)) != nil else { return nil }
+            return saved
+        }
         if !FileManager.default.fileExists(atPath: saved.path) { PageStore.copy(for: page, to: saved) }
         return saved
     }
@@ -364,6 +376,9 @@ struct DownloadEngine: Sendable {
 
     private func fetchOnce(_ page: URL, info: URL?, selection: [String], clip: ClipRange?, staging: URL, fast: Bool,
                            report: @escaping Report) async throws -> URL {
+        if Site(of: page) == .instagram, instagramSession != PageStore.instagram.session {
+            throw Problem(.signInChanged, site: .instagram)
+        }
         let progress = Progress()
         let complaints = LineLog(limit: 200)
         let arguments = EngineArguments.download(page, info: info, selection: selection, staging: staging, tools: tools, settings: settings, fast: fast)

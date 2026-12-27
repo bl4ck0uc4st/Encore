@@ -248,6 +248,7 @@ private struct UpdateSettings: View {
 }
 
 private struct DownloadSettings: View {
+    @EnvironmentObject private var model: AppModel
     @AppStorage(Pref.quality) private var quality = 1080
     @AppStorage(Pref.audioFormat) private var audioFormat = AudioFormat.m4a.rawValue
     @AppStorage(Pref.bitrate) private var bitrate = 320
@@ -291,8 +292,8 @@ private struct DownloadSettings: View {
                 Picker("For YouTube and other sites", selection: $cookies) {
                     ForEach(BrowserCookies.allCases) { Text($0.label).tag($0.rawValue) }
                 }
-                Picker("For Instagram", selection: $instagramCookies) {
-                    ForEach(BrowserCookies.allCases) { Text($0.label).tag($0.rawValue) }
+                Picker("For Instagram", selection: Binding(get: { BrowserCookies(rawValue: instagramCookies) ?? .off }, set: model.setInstagramBrowser)) {
+                    ForEach(BrowserCookies.allCases) { Text($0.label).tag($0) }
                 }
                 Note("Encore can use the sign-in from your browser for videos that need an account, such as age-restricted ones and some reels. YouTube and Instagram may limit accounts that download a lot, so leave this off when you don't need it. Safari also needs Full Disk Access for Encore in System Settings.")
             }

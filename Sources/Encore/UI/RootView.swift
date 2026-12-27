@@ -288,6 +288,15 @@ struct TopBar: View {
                 model.submit(typed)
             }
             .frame(maxWidth: 600)
+            if holdsMedia, desk.canRefreshInstagram {
+                Button(action: desk.retry) {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .semibold))
+                }
+                .buttonStyle(LineButton())
+                .keyboardShortcut("r", modifiers: .command)
+                .accessibilityLabel("Refresh Instagram link")
+                .help("Refresh Instagram link (Command R)")
+            }
             Button { model.openClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
                 .buttonStyle(LineButton())
                 .help("Open the copied link (Command Shift V)")

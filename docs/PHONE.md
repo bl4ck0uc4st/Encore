@@ -8,7 +8,7 @@ Find something on your phone, send it to your Mac, and watch it download.
 2. Put your phone on the same Wi-Fi as your Mac, scan the code with its camera and open the page.
 3. Keep the page on your Home Screen. You only scan once.
 
-Paste a link from YouTube, Instagram or Spotify there, choose Video or Audio, and tap Send. Encore saves it with your usual quality, format and folder. Playlists, albums, channels and posts with several videos open in Encore's window instead, so you can pick what to save.
+Paste a link from YouTube, Instagram or Spotify there, choose Video or Audio, and tap Send. Encore saves it with your usual quality, format and folder. Playlists, albums, channels and posts with several videos open in Encore's window so you can pick what to save. An Instagram post opens with your Video or Audio choice. A link to a specific photo or a missing item won't start a download. Send the whole post to pick a video from it.
 
 Your Mac has to be awake, with Encore open and on the same Wi-Fi as your phone. A Mac on a cable to the same router is fine too. Away from home, connect the Mac to your phone's hotspot and scan the code again.
 

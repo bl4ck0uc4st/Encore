@@ -6,7 +6,7 @@ struct Problem: Error, Hashable, Codable {
         case offline, noAnswer, privateVideo, removed, region, age, signIn, members, live, upcoming, slowDown, refused, siteChanged
         case toolMissing, versionGone, protected, unsupported, diskFull, folder, converting, noMatch, spotify, cookies
         case nothingFound, search, noLength
-        case notAPost, noVideo, silent
+        case notAPost, noVideo, notVideoItem, silent, signInChanged
         case cancelled, unknown
     }
 
@@ -60,6 +60,8 @@ struct Problem: Error, Hashable, Codable {
         case .noLength: return "This video doesn't say how long it is, so there's no timeline for it. You can still save all of it under Video."
         case .notAPost: return "This link leads to a profile, a story or another page. Encore takes reels and posts with videos. Open one on Instagram and copy its link."
         case .noVideo: return "There's no video in this post, only pictures."
+        case .notVideoItem: return "That item is a photo or is unavailable. Open the post in Encore to pick a video."
+        case .signInChanged: return "Your Instagram sign-in changed. Refresh this link to load it with your current settings."
         case .silent: return "This video has no sound."
         case .cancelled: return "Stopped."
         case .unknown: return "Something went wrong with this download."
@@ -69,6 +71,8 @@ struct Problem: Error, Hashable, Codable {
     /// Instagram says little about why it keeps something back, so the words have to cover every reason.
     private var onInstagram: String? {
         switch kind {
+        case .noLength: return "Encore couldn't read the length of this video. Refresh the link to try again, or save the whole video under Instagram."
+        case .signIn: return "Check that you can open this post in your browser, then choose that browser for Instagram."
         case .age: return "Instagram only shows this one to people who are signed in, or it's gone. If it opens in your browser, turn on your sign-in for Instagram in Settings."
         case .privateVideo: return "Your account can't see this one, or it's gone. Check that it opens in your browser, then try again."
         case .slowDown: return "Instagram wants a pause. Wait a while, or turn on your sign-in for Instagram in Settings."
@@ -87,7 +91,9 @@ struct Problem: Error, Hashable, Codable {
     }
 
     /// A sign-in from the browser would probably get past this.
-    var wantsSignIn: Bool { site == .instagram && [.age, .privateVideo, .slowDown, .cookies].contains(kind) }
+    var wantsSignIn: Bool { site == .instagram && [.age, .privateVideo, .slowDown, .cookies, .signIn].contains(kind) }
+
+    var offersRefresh: Bool { site == .instagram && [.noLength, .refused, .versionGone, .siteChanged, .signInChanged].contains(kind) }
 
     /// Worth one more go without the parallel parts or the saved page data.
     var mayWorkPlainly: Bool { [.refused, .versionGone, .unknown, .siteChanged].contains(kind) }
@@ -96,12 +102,14 @@ struct Problem: Error, Hashable, Codable {
     /// Newer download tools often fix these.
     var mayNeedUpdate: Bool { kind == .siteChanged || kind == .refused }
     var canRetry: Bool {
-        if site == .instagram, kind == .privateVideo { return true }
-        return ![.privateVideo, .removed, .region, .protected, .unsupported, .nothingFound, .noLength, .notAPost, .noVideo, .silent].contains(kind)
+        if site == .instagram, kind == .privateVideo || kind == .noLength { return true }
+        return ![.privateVideo, .removed, .region, .protected, .unsupported, .nothingFound, .noLength, .notAPost, .noVideo, .notVideoItem, .silent].contains(kind)
     }
 
     /// The big words above the message.
     var headline: String {
+        if site == .instagram, kind == .noLength { return "The timeline needs a duration" }
+        if kind == .signInChanged { return "Instagram sign-in changed" }
         if site == .instagram, kind == .age || kind == .privateVideo { return "Instagram won't show this one" }
         return kind == .nothingFound ? "Nothing found" : "That didn't work"
     }

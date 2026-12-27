@@ -4,8 +4,9 @@ import Foundation
 struct Reader: Sendable {
     let tools: ToolPaths
     let settings: EngineSettings
+    let instagramSession = PageStore.instagram.session
 
-    func read(_ link: Link, wholePlaylist: Bool = false) async throws -> ProbeResult {
+    func read(_ link: Link, wholePlaylist: Bool = false, refresh: Bool = false) async throws -> ProbeResult {
         switch link {
         case .channel(let page):
             return try await channel(page)
@@ -14,9 +15,10 @@ struct Reader: Sendable {
         case .video(_, let list?, _) where wholePlaylist:
             return try await ask(Link.playlist(id: list).url, isList: true)
         case .instagram(let post):
-            return try await InstagramReader(tools: tools, settings: settings).read(post)
+            return try await InstagramReader(tools: tools, settings: settings).read(post, refresh: refresh, session: instagramSession)
         case .instagramShare(let address):
-            return try await InstagramReader(tools: tools, settings: settings).read(InstagramReader.follow(address))
+            let post = try await InstagramReader.follow(address)
+            return try await InstagramReader(tools: tools, settings: settings).read(post, refresh: refresh, session: instagramSession)
         case .other(let page) where Site(of: page) == .instagram:
             throw Problem(.notAPost, details: page.absoluteString, site: .instagram)
         default:
@@ -73,11 +75,33 @@ struct Reader: Sendable {
     }
 }
 
+extension Reader {
+    /// Without a picker, a link to one item must never become an instruction to save a whole post.
+    func readForDownload(_ link: Link) async throws -> ProbeResult {
+        let target: Link
+        if case .instagramShare(let url) = link {
+            target = .instagram(try await InstagramReader.follow(url))
+        } else {
+            target = link
+        }
+        let result = try await read(target)
+        if case .instagram(let post) = target, post.item != nil {
+            guard case .media(let video) = result, InstagramPost(video.page) == post else {
+                throw Problem(.notVideoItem, site: .instagram)
+            }
+        }
+        return result
+    }
+}
+
 /// Saved answers from yt-dlp. The media addresses inside stop working after some hours. What a saved
 /// answer says about sizes and codecs stays true for longer.
 enum PageStore {
-    private static let lifetime = 3.0 * 3600
+    static let lifetime = 3.0 * 3600
     private static let keeping = 24.0 * 3600
+    static let instagram = InstagramCache()
+
+    static func invalidateInstagram() { instagram.invalidate() }
 
     private static func file(for page: URL) -> URL {
         let name = Data(page.absoluteString.utf8).base64EncodedString()
@@ -86,19 +110,16 @@ enum PageStore {
     }
 
     static func save(_ text: String, for page: URL) {
+        guard Site(of: page) != .instagram else { return }
         try? FileManager.default.createDirectory(at: Places.pages, withIntermediateDirectories: true)
         try? text.write(to: file(for: page), atomically: true, encoding: .utf8)
         tidy()
     }
 
-    /// What was read about a page not long ago.
-    static func fresh(_ page: URL) -> String? {
-        let place = file(for: page)
-        return isFresh(place) ? try? String(contentsOf: place, encoding: .utf8) : nil
-    }
-
     /// Copies the saved answer for a page into a download's own folder, so tidying up can't take it away.
     static func copy(for page: URL, to place: URL) {
+        // Older versions saved Instagram pages without recording which browser was used.
+        guard Site(of: page) != .instagram else { return }
         let source = file(for: page)
         guard let date = saved(source), (try? FileManager.default.copyItem(at: source, to: place)) != nil else { return }
         try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: place.path)

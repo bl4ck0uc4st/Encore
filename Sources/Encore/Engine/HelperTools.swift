@@ -154,11 +154,12 @@ final class HelperTools: ObservableObject {
         }
     }
 
-    /// For previews and screenshots.
-    func pretend(_ phase: Phase, rows: [HelperKind: Row], versions: [HelperKind: String]) {
+    /// For previews and isolated tests.
+    func pretend(_ phase: Phase, rows: [HelperKind: Row], versions: [HelperKind: String], paths: ToolPaths? = nil) {
         self.phase = phase
         self.rows = rows
         self.versions = versions
+        self.paths = paths
     }
 
     /// The tools, waiting for a running installation if there is one.
