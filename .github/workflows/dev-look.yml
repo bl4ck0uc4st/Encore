@@ -25,6 +25,5 @@ jobs:
           chmod +x "$RUNNER_TEMP/yt-dlp"
           "$RUNNER_TEMP/yt-dlp" --version
           "$RUNNER_TEMP/yt-dlp" --list-impersonate-targets | head -5
-          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1
+          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1; pip install -q curl_cffi
           python3 .github/dev/ask_instagram.py "$RUNNER_TEMP/yt-dlp"
-          for a in https://www.instagram.com/share/reel/BADkHk4nZp https://www.instagram.com/share/p/BADkHk4nZp https://instagr.am/p/BQ0eAlwhDrw/ https://www.instagram.com/tv/BQ0eAlwhDrw/; do echo "== $a"; curl -sS -o /dev/null -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15" -w "%{http_code} -> %{redirect_url}\n" "$a"; curl -sSL -o /dev/null -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15" -w "followed: %{http_code} %{url_effective}\n" "$a"; done
