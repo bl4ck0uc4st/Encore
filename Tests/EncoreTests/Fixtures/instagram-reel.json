@@ -1,0 +1,238 @@
+{
+ "id": "DabcdEFG123",
+ "title": "Video by harbour.light",
+ "description": "Floating home before dark 🎈 #balloon #evening\n⁣\nWe left at six and landed next to a very surprised sheep.\n\nMusic by Mara Quill",
+ "channel": "harbour.light",
+ "uploader": "Harbour Light",
+ "uploader_id": "1234567890",
+ "timestamp": 1798600000,
+ "like_count": 4128,
+ "comment_count": 56,
+ "extractor": "Instagram",
+ "extractor_key": "Instagram",
+ "webpage_url": "https://www.instagram.com/reel/DabcdEFG123/",
+ "original_url": "https://www.instagram.com/reel/DabcdEFG123/",
+ "thumbnail": "https://cdn.example.com/reel-1080.jpg",
+ "thumbnails": [
+  {
+   "url": "https://cdn.example.com/reel-360.jpg",
+   "width": 360,
+   "height": 640,
+   "id": "0"
+  },
+  {
+   "url": "https://cdn.example.com/reel-720.jpg",
+   "width": 720,
+   "height": 1280,
+   "id": "1"
+  },
+  {
+   "url": "https://cdn.example.com/reel-1080.jpg",
+   "width": 1080,
+   "height": 1920,
+   "id": "2"
+  }
+ ],
+ "comments": [
+  {
+   "text": "Lovely"
+  }
+ ],
+ "formats": [
+  {
+   "format_id": "dash-11a",
+   "url": "https://cdn.example.com/reel-sound.mp4",
+   "ext": "m4a",
+   "protocol": "https",
+   "vcodec": "none",
+   "acodec": "mp4a.40.5",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "tbr": 64.0,
+   "vbr": 0,
+   "abr": 64.0,
+   "filesize": null,
+   "filesize_approx": null,
+   "format_note": "DASH audio",
+   "dynamic_range": null,
+   "container": "m4a_dash",
+   "video_ext": "none",
+   "audio_ext": "m4a",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+    "Referer": "https://www.instagram.com/"
+   }
+  },
+  {
+   "format_id": "1",
+   "url": "https://cdn.example.com/reel.mp4",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": null,
+   "acodec": null,
+   "width": null,
+   "height": null,
+   "fps": null,
+   "tbr": null,
+   "abr": null,
+   "filesize": null,
+   "filesize_approx": null,
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+    "Referer": "https://www.instagram.com/"
+   }
+  },
+  {
+   "format_id": "2",
+   "url": "https://cdn.example.com/reel.mp4",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": null,
+   "acodec": null,
+   "width": null,
+   "height": null,
+   "fps": null,
+   "tbr": null,
+   "abr": null,
+   "filesize": null,
+   "filesize_approx": null,
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+    "Referer": "https://www.instagram.com/"
+   }
+  },
+  {
+   "format_id": "3",
+   "url": "https://cdn.example.com/reel.mp4",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": null,
+   "acodec": null,
+   "width": null,
+   "height": null,
+   "fps": null,
+   "tbr": null,
+   "abr": null,
+   "filesize": null,
+   "filesize_approx": null,
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+    "Referer": "https://www.instagram.com/"
+   }
+  },
+  {
+   "format_id": "dash-21v",
+   "url": "https://cdn.example.com/reel-540.mp4",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "vp09.00.30.08.00.01.01.01.00",
+   "acodec": "none",
+   "width": 540,
+   "height": 960,
+   "fps": null,
+   "tbr": 182.0,
+   "vbr": 182.0,
+   "abr": 0,
+   "filesize": null,
+   "filesize_approx": null,
+   "format_note": "DASH video",
+   "dynamic_range": "SDR",
+   "container": "mp4_dash",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+    "Referer": "https://www.instagram.com/"
+   }
+  },
+  {
+   "format_id": "dash-22v",
+   "url": "https://cdn.example.com/reel-720a.mp4",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "vp09.00.31.08.00.01.01.01.00",
+   "acodec": "none",
+   "width": 720,
+   "height": 1280,
+   "fps": null,
+   "tbr": 522.0,
+   "vbr": 522.0,
+   "abr": 0,
+   "filesize": null,
+   "filesize_approx": null,
+   "format_note": "DASH video",
+   "dynamic_range": "SDR",
+   "container": "mp4_dash",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+    "Referer": "https://www.instagram.com/"
+   }
+  },
+  {
+   "format_id": "dash-23v",
+   "url": "https://cdn.example.com/reel-720b.mp4",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "vp09.00.31.08.00.01.01.01.00",
+   "acodec": "none",
+   "width": 720,
+   "height": 1280,
+   "fps": null,
+   "tbr": 1307.0,
+   "vbr": 1307.0,
+   "abr": 0,
+   "filesize": null,
+   "filesize_approx": null,
+   "format_note": "DASH video",
+   "dynamic_range": "SDR",
+   "container": "mp4_dash",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+    "Referer": "https://www.instagram.com/"
+   }
+  },
+  {
+   "format_id": "dash-24v",
+   "url": "https://cdn.example.com/reel-1080.mp4",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "vp09.00.40.08.00.01.01.01.00",
+   "acodec": "none",
+   "width": 1080,
+   "height": 1920,
+   "fps": null,
+   "tbr": 1800.0,
+   "vbr": 1800.0,
+   "abr": 0,
+   "filesize": null,
+   "filesize_approx": null,
+   "format_note": "DASH video",
+   "dynamic_range": "SDR",
+   "container": "mp4_dash",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+    "Referer": "https://www.instagram.com/"
+   }
+  }
+ ],
+ "ext": "mp4",
+ "format_id": "1",
+ "url": "https://cdn.example.com/reel.mp4",
+ "_type": "video"
+}

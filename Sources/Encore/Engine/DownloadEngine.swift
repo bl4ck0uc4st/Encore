@@ -64,7 +64,7 @@ struct DownloadEngine: Sendable {
                 let step = "Converting for QuickTime"
                 report(.stage(step, fraction: 0))
                 let output = staging.appending(path: "finished.mp4")
-                try await kit.convertForApple(file, to: output, facts: facts) { report(.stage(step, fraction: $0)) }
+                try await kit.convertForApple(file, to: output, facts: facts, forSharing: request.site == .instagram) { report(.stage(step, fraction: $0)) }
                 file = output
             }
         }

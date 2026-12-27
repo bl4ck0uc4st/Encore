@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// The video, playlist or search that's open now, shared by the Video and Audio screens.
+/// The video, playlist or search that's open now. Video and Audio share one, and Instagram has another.
 @MainActor
 final class MediaDesk: ObservableObject {
     struct Preview: Equatable {
@@ -30,6 +30,8 @@ final class MediaDesk: ObservableObject {
     @Published private(set) var page: SearchPage?
     /// The result the arrow keys are on.
     @Published var picked: SearchResult.ID?
+    /// The post on Instagram that the open video was picked from.
+    @Published private(set) var post: PlaylistInfo?
 
     /// The moment the link was copied at, for the timeline.
     private var moment: (start: Double, end: Double?)?
@@ -42,6 +44,8 @@ final class MediaDesk: ObservableObject {
     /// The part that becomes a ringtone.
     @Published var clip = ClipRange(start: 0, end: 30)
     @Published var splitChapters = false
+    /// On Instagram the same screen saves the video or only its sound.
+    @Published var wantsSound = false
 
     private let tools: HelperTools
     private var task: Task<Void, Never>?
@@ -57,17 +61,35 @@ final class MediaDesk: ObservableObject {
     var list: PlaylistInfo? { if case .list(let info) = state { return info } else { return nil } }
     var isReading: Bool { if case .reading = state { return true } else { return false } }
 
-    /// The playlist a video was opened from, offered as a second step.
+    /// The playlist a video was opened from, or the whole post it's part of, offered as a second step.
     var surroundingList: Link? {
-        guard case .video(_, let list?, _) = link, media != nil else { return nil }
-        return .playlist(id: list)
+        guard let media else { return nil }
+        switch link {
+        case .video(_, let list?, _): return .playlist(id: list)
+        case .instagram(let part) where part.item != nil && media.siblings > 1: return .instagram(part.whole)
+        default: return nil
+        }
     }
 
-    func open(_ link: Link, at moment: (start: Double, end: Double?)? = nil) {
+    func open(_ link: Link, at moment: (start: Double, end: Double?)? = nil, forSound: Bool = false) {
         page = nil
+        wantsSound = forSound
         start(link)
         self.moment = moment
     }
+
+    /// Takes one video out of a post, to see everything it comes in.
+    func open(_ entry: PlaylistEntry, of post: PlaylistInfo) {
+        guard let media = entry.media else { return }
+        task?.cancel()
+        link = Link(page: entry.page)
+        text = entry.page.absoluteString
+        self.post = post
+        settle(.media(media))
+    }
+
+    /// Words that were looked for somewhere else don't belong in the field here.
+    func forgetTyping() { text = link?.url.absoluteString ?? "" }
 
     /// Counts once. After that the person decides where the part begins.
     func takeMoment() -> (start: Double, end: Double?)? {
@@ -78,6 +100,7 @@ final class MediaDesk: ObservableObject {
     private func start(_ link: Link, from result: SearchResult? = nil) {
         task?.cancel()
         self.link = link
+        post = nil
         moment = nil
         text = link.url.absoluteString
         var preview = Preview(link: link, title: result?.title, channel: result?.channel, artwork: result?.artwork)
@@ -93,6 +116,7 @@ final class MediaDesk: ObservableObject {
         text = ""
         link = nil
         page = nil
+        post = nil
         state = .empty
     }
 
@@ -152,6 +176,7 @@ final class MediaDesk: ObservableObject {
     }
 
     func open(_ result: SearchResult) {
+        if case .list(let list) = state, let entry = list.entries.first(where: { $0.id == result.id }), entry.media != nil { return open(entry, of: list) }
         picked = result.id
         // The way back from a video that was picked from a playlist.
         if case .list(let list) = state { page = SearchPage(picking: list) }
@@ -166,6 +191,12 @@ final class MediaDesk: ObservableObject {
     /// One step back: from a video to the results it was picked from, and from those to the start.
     func back() {
         task?.cancel()
+        if let whole = post {
+            link = Link(page: whole.page)
+            text = whole.page.absoluteString
+            post = nil
+            return withAnimation(.snappy(duration: 0.45)) { state = .list(whole) }
+        }
         withAnimation(.snappy(duration: 0.45)) {
             if let page, state != .search(page) {
                 text = page.words

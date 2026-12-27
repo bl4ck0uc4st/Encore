@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Where Encore opens: a greeting, the five things people come for, and what was saved lately.
+/// Where Encore opens: a greeting, the six things people come for, and what was saved lately.
 struct HomeScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var queue: DownloadQueue
@@ -9,16 +9,19 @@ struct HomeScreen: View {
     @AppStorage(Pref.shortcut) private var shortcut = true
 
     private var columns: Int { min(6, max(3, Int(width / 215))) }
+    /// Six cards next to each other need this much. In a smaller window they take two rows, each half as high.
+    private var isNarrow: Bool { width < 780 }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Hero()
                 SectionHead("What do you need?").padding(.top, 22).padding(.bottom, 12)
-                HStack(spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: isNarrow ? 3 : 6), spacing: 14) {
                     action(.video, "Save a video") { model.section = .video }
                     action(.audio, "Just the sound") { model.section = .audio }
                     action(.clip, "Trim a video") { model.section = .trim }
+                    action(.reel, "Instagram reel") { model.section = .instagram }
                     action(.list, "Spotify playlist") { model.section = .spotify }
                     action(.phone, "From your phone") { model.showPhone = true }
                 }
@@ -41,22 +44,33 @@ struct HomeScreen: View {
     }
 
     private func action(_ sketch: Sketch, _ title: String, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) {
-            VStack(spacing: 5) {
-                SketchView(sketch: sketch)
-                Text(title).font(.app(14.5, .bold)).tracking(-0.3).lineLimit(1).minimumScaleFactor(0.8)
+        let name = Text(title).font(.app(14.5, .bold)).tracking(-0.3).lineLimit(1).minimumScaleFactor(0.8)
+        return Button(action: go) {
+            if isNarrow {
+                HStack(spacing: 8) {
+                    SketchView(sketch: sketch, width: 68)
+                    name
+                    Spacer(minLength: 0)
+                }
+            } else {
+                VStack(spacing: 5) {
+                    SketchView(sketch: sketch)
+                    name
+                }
             }
         }
-        .buttonStyle(ActionCard(tint: sketch.tint))
+        .buttonStyle(ActionCard(tint: sketch.tint, height: isNarrow ? 70 : 118))
     }
 
     private struct ActionCard: ButtonStyle {
         let tint: Tint
-        func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, tint: tint) }
+        let height: CGFloat
+        func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, tint: tint, height: height) }
 
         private struct Face: View {
             let configuration: Configuration
             let tint: Tint
+            let height: CGFloat
             @LocalState private var hovering = false
             @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -66,7 +80,7 @@ struct HomeScreen: View {
                     .foregroundStyle(tint.ink)
                     .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 118)
+                    .frame(height: height)
                     .background(shape.fill(tint.wash))
                     .overlay(shape.strokeBorder(tint.ink.opacity(hovering ? 0.35 : 0), lineWidth: 1.5))
                     .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)

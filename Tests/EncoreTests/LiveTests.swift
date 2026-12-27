@@ -64,7 +64,7 @@ struct LiveTests {
         let script = try await Live.timed { try await HelperProcess.capture(paths.deno, ["eval", "let n = 0; for (let i = 0; i < 3e7; i++) n = (n * 31 + i) % 1000003; console.log(n)"], environment: paths.environment) }
         Live.say("start-up  Deno ran a script in \(Live.seconds(script.seconds)): \(script.value.output) \(script.value.errors)")
         #expect(script.value.exit.isSuccess && Int(script.value.output) != nil)
-        let arguments = EngineArguments.common(paths, EngineSettings(), fast: true) + ["-v", "--", site.page("nothing.mp4").absoluteString]
+        let arguments = EngineArguments.common(paths, .off, fast: true) + ["-v", "--", site.page("nothing.mp4").absoluteString]
         let about = try await HelperProcess.capture(paths.ytdlp, arguments, environment: paths.environment)
         for line in about.errors where line.hasPrefix("[debug] ") && !line.contains("Command-line") { Live.say("yt-dlp  \(line.dropFirst(8).prefix(260))") }
         #expect(about.errors.contains { $0.contains("JS runtimes") && $0.contains("deno") })
@@ -86,9 +86,11 @@ struct LiveTests {
 
     /// Carries out one download the way the queue does, and checks that the working folder is gone afterwards.
     private func save(_ work: DownloadRequest.Work, from page: URL, title: String = "Film", to folder: URL, settings: EngineSettings = EngineSettings(),
-                      plainly: Bool = false, adjust: (inout DownloadRequest) -> Void = { _ in }) async throws -> Saved {
-        let tools = try await Live.paths(), site = try await Live.site()
-        var draft = DownloadRequest(page: page, title: title, subtitle: "Mara Quill", artwork: site.page("cover.jpg"), duration: Films.length, isYouTube: false, work: work, folder: folder)
+                      picture: URL? = nil, plainly: Bool = false, adjust: (inout DownloadRequest) -> Void = { _ in }) async throws -> Saved {
+        let tools = try await Live.paths()
+        let cover: URL
+        if let picture { cover = picture } else { cover = try await Live.site().page("cover.jpg") }
+        var draft = DownloadRequest(page: page, title: title, subtitle: "Mara Quill", artwork: cover, duration: Films.length, isYouTube: false, work: work, folder: folder)
         draft.album = "Garden Tapes"
         adjust(&draft)
         let request = draft, manager = FileManager.default
@@ -802,6 +804,101 @@ struct LiveTests {
                 }
             }
         }
+    }
+
+    /// Posts by NASA and by Instagram itself. Instagram answers build machines, at least for now.
+    @Test @MainActor func savesFromInstagram() async throws {
+        let tools = try await Live.paths(), folder = Sandbox.fresh("instagram")
+        func read(_ text: String) async throws -> ProbeResult? {
+            let link = try #require(LinkParser.first(in: text))
+            do {
+                let answer = try await Live.timed { try await Reader(tools: tools, settings: EngineSettings()).read(link) }
+                switch answer.value {
+                case .media(let info):
+                    Live.say("instagram  read \"\(info.title)\" by \(info.channel) in \(Live.seconds(answer.seconds)): \(Live.seconds(info.duration ?? 0)) long, silent \(info.isSilent), "
+                        + "\(info.qualities.map { "\($0.name) \($0.codecs.map(\.label)) \(Wording.bytes($0.bytes ?? 0))" })")
+                case .playlist(let post):
+                    Live.say("instagram  read \"\(post.title)\" by \(post.channel) in \(Live.seconds(answer.seconds)): \(post.entries.map { "\($0.page.lastPathComponent) \($0.page.query() ?? "") \(Live.seconds($0.duration ?? 0))" })")
+                }
+                return answer.value
+            } catch {
+                let problem = Problem.wrap(error)
+                Live.say("instagram  \(text) not tested, it answered \(problem.kind.rawValue): \(problem.details.prefix(300))")
+                return nil
+            }
+        }
+        func save(_ info: MediaInfo, _ name: String, _ work: DownloadRequest.Work) async throws -> (saved: Saved, facts: MediaKit.Facts, seen: Live.Seen) {
+            let saved = try await self.save(work, from: info.page, title: info.title, to: folder, picture: info.artwork) {
+                $0.duration = info.duration
+                $0.subtitle = info.artist ?? info.channel
+            }
+            let (facts, seen) = try await describe("instagram  \(name)", saved)
+            Live.say("instagram  \(name) steps: \(saved.steps), \(saved.file.lastPathComponent)")
+            #expect(seen.isPlayable, "\(name) doesn't play")
+            return (saved, facts, seen)
+        }
+
+        // The largest picture comes as VP9, the finished film as H.264 with 720 lines.
+        if case .media(let info)? = try await read("https://www.instagram.com/reel/DhV5dIqT0eC/?igsh=abc") {
+            #expect((info.duration ?? 0) > 5 && !info.isSilent && info.caption?.isEmpty == false)
+            for row in info.qualities where [1080, 720].contains(row.shortSide) {
+                var options = VideoOptions()
+                options.shortSide = row.shortSide
+                let (saved, facts, seen) = try await save(info, row.name, .video(info.suited(options)))
+                Live.say("instagram  \(row.name) was \(Wording.bytes(row.bytes ?? 0)) there, \(Wording.bytes(info.savedBytes(of: row) ?? 0)) was announced, and it takes \(Wording.bytes(Places.size(of: saved.file)))")
+                #expect(facts.pictureCodec == "h264" && facts.soundCodec == "aac")
+                #expect(min(facts.width ?? 0, facts.height ?? 0) == row.shortSide)
+                #expect(isNear(facts.duration, info.duration ?? 0, by: 0.5))
+                #expect(seen.title == info.title && seen.cover != nil)
+            }
+            for format in [AudioFormat.m4a, .mp3, .ringtone] {
+                let (saved, facts, seen) = try await save(info, format.label, .audio(AudioOptions(format: format)))
+                #expect(facts.pictureCodec == nil && saved.file.pathExtension == format.fileExtension)
+                if format != .ringtone { #expect(isNear(facts.duration, info.duration ?? 0, by: 0.6) && seen.title == info.title && seen.artist == info.artist) }
+            }
+            var part = VideoOptions()
+            (part.shortSide, part.clip, part.isQuick) = (1080, ClipRange(start: 3, end: 6), true)
+            let (_, facts, _) = try await save(info, "a part", .video(info.suited(part)))
+            #expect(facts.pictureCodec == "h264" && isNear(facts.duration, 3, by: 0.15))
+
+            // The timeline has a preview and pictures.
+            let player = PreviewPlayer(), pictures = TimelinePictures()
+            player.open(info.previews, duration: info.duration ?? 1, at: 0)
+            pictures.open(info)
+            let isReady = await eventually(within: 25) { player.state == .ready }, hasPictures = await eventually(within: 25) { !pictures.isEmpty }
+            Live.say("instagram  preview \(player.state), pictures \(hasPictures)")
+            #expect(isReady && hasPictures)
+            player.close()
+            pictures.close()
+
+            // Asked again, the answer is here already.
+            let again = try await Live.timed { try await read("https://www.instagram.com/reel/DhV5dIqT0eC/") }
+            #expect(again.seconds < 0.5)
+        }
+        if case .media(let info)? = try await read("https://www.instagram.com/reels/Chunk8-jurw/") {
+            #expect(info.isSilent)
+            var options = VideoOptions()
+            options.shortSide = 720
+            let (_, facts, _) = try await save(info, "without sound", .video(info.suited(options)))
+            #expect(facts.soundCodec == nil && facts.width == 720)
+        }
+        if case .playlist(let post)? = try await read("https://www.instagram.com/p/BQ0eAlwhDrw/?img_index=1") {
+            #expect(post.entries.count == 3 && post.entries.allSatisfy { ($0.duration ?? 0) > 0 })
+            let requests = UsualChoice.requests(for: post, asAudio: false)
+            #expect(Set(requests.map(\.page)).count == 3)
+            // Read again from its own address, each video is still the right one. That's what happens when an answer is too old.
+            for (index, entry) in post.entries.enumerated() {
+                guard let media = entry.media, index == 1 else { continue }
+                var options = VideoOptions()
+                options.shortSide = 640
+                let quick = try await save(media, "video \(index + 1)", .video(media.suited(options)))
+                #expect(isNear(quick.facts.duration, media.duration ?? 0, by: 0.3))
+                let old = try await self.save(.video(media.suited(options)), from: media.page, title: "Read again", to: folder, picture: media.artwork, plainly: true)
+                let facts = try await describe("instagram  video \(index + 1), read again", old).facts
+                #expect(isNear(facts.duration, media.duration ?? 0, by: 0.3), "another video of the post arrived")
+            }
+        }
+        _ = try await read("https://www.instagram.com/reel/AAAAAAAAAAA/")
     }
 
     @Test func findsWellKnownSongs() async throws {

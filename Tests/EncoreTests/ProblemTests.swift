@@ -41,6 +41,11 @@ struct ProblemTests {
         ("ERROR: [Errno 1] Operation not permitted: '/Users/me/Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies'", .cookies),
         ("ERROR: could not find brave cookies database in \"/Users/me/Library/Application Support/BraveSoftware/Brave-Browser\"", .cookies),
         ("ERROR: [instagram] x: Requested content is not available, rate-limit reached or login required. Use --cookies", .age),
+        ("ERROR: [Instagram] x: Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in. If it is not, then use --cookies-from-browser", .age),
+        ("ERROR: [Instagram] x: The webpage request was redirected to the login page. You have exceeded the rate-limit for accessing posts anonymously. Use --cookies-from-browser", .slowDown),
+        ("ERROR: [Instagram] x: This content is only available for registered users who follow this account. Use --cookies-from-browser", .age),
+        ("ERROR: [Instagram] x: Restricted Video: You must be 18 years old or over to see this video. Use --cookies-from-browser", .age),
+        ("WARNING: [Instagram] x: There is no video in this post", .noVideo),
         ("ERROR: something nobody has seen before", .unknown),
     ])
     func recognises(_ line: String, _ kind: Problem.Kind) {
@@ -110,9 +115,28 @@ struct ProblemTests {
 
     @Test(arguments: Problem.Kind.allCases)
     func speaksPlainly(_ kind: Problem.Kind) {
-        let message = Problem(kind).message
-        #expect(message.hasSuffix("."))
-        #expect(!message.contains("\u{2014}"))
-        #expect(message.first?.isUppercase == true)
+        for site in [Site.youTube, .instagram, .other] {
+            let message = Problem(kind, site: site).message
+            #expect(message.hasSuffix("."))
+            #expect(!message.contains("\u{2014}"))
+            #expect(message.first?.isUppercase == true)
+        }
+    }
+
+    @Test func namesTheRightSite() {
+        #expect(Problem(.refused).message.hasPrefix("YouTube refused"))
+        #expect(Problem(.refused).on(.instagram).message.hasPrefix("Instagram refused"))
+        #expect(Problem(.refused).on(.other).message.hasPrefix("The site refused"))
+        // The first one to know is right.
+        #expect(Problem(.refused, site: .instagram).on(.other).site == .instagram)
+        #expect(Problem(.age).on(.instagram).message.contains("Instagram"))
+        #expect(Problem(.age).on(.instagram).wantsSignIn && !Problem(.age).wantsSignIn)
+        #expect(Problem(.privateVideo).on(.instagram).canRetry && !Problem(.privateVideo).canRetry)
+    }
+
+    /// Unfinished downloads from before Instagram was known still open.
+    @Test func readsOlderNotes() throws {
+        let old = try JSONDecoder().decode(Problem.self, from: Data(#"{"kind":"refused","details":"x"}"#.utf8))
+        #expect(old == Problem(.refused, details: "x"))
     }
 }

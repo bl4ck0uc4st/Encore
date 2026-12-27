@@ -230,7 +230,7 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
   <form id="form" novalidate>
     <div class="field">
       <label class="sr" for="link">Link</label>
-      <input id="link" name="link" type="text" inputmode="url" enterkeyhint="send" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="YouTube or Spotify link">
+      <input id="link" name="link" type="text" inputmode="url" enterkeyhint="send" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="YouTube, Instagram, Spotify">
       <button type="button" id="paste">Paste</button>
     </div>
     <div class="row">

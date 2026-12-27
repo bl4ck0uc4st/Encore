@@ -46,11 +46,11 @@ enum AudioFormat: String, Codable, Hashable, CaseIterable, Identifiable {
     }
 
     /// For the small cards, next to the size.
-    var shortNote: String {
+    func shortNote(on site: Site) -> String {
         switch self {
-        case .m4a: return "Straight from YouTube"
+        case .m4a: return site == .other ? "Straight from the site" : "Straight from \(site.name)"
         case .mp3: return "Plays on anything"
-        case .opus: return "Original too, for browsers"
+        case .opus: return site == .youTube ? "Original too, for browsers" : "For browsers"
         case .flac: return "For hi-fi players"
         case .alac: return "For Apple Music"
         case .wav: return "For editing"

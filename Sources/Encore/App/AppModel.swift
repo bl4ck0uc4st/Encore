@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum AppSection: String, Hashable, CaseIterable {
-    case home, video, audio, trim, spotify, downloads
+    case home, video, audio, trim, spotify, instagram, downloads
 
     var title: String { rawValue.capitalized }
 
@@ -13,6 +13,7 @@ enum AppSection: String, Hashable, CaseIterable {
         case .audio: return "waveform"
         case .trim: return "scissors"
         case .spotify: return "music.note.list"
+        case .instagram: return "play.square.stack"
         case .downloads: return "arrow.down.to.line"
         }
     }
@@ -23,6 +24,7 @@ enum AppSection: String, Hashable, CaseIterable {
         case .audio: return .amber
         case .trim: return .violet
         case .spotify: return .green
+        case .instagram: return .orchid
         }
     }
 }
@@ -46,10 +48,15 @@ final class AppModel: ObservableObject {
         didSet {
             if section == .video || section == .audio { desk.turn(to: section == .audio ? .songs : .videos) }
             if oldValue == .trim, section != .trim { trim.player.halt() }
-            // The same video is open everywhere, so it needn't be read again.
-            if section == .trim, let media = desk.media { trim.open(media, at: desk.takeMoment()) }
+            guard section == .trim else { return }
+            // Whatever is open on the last screen comes along, so it needn't be read again.
+            if oldValue == .instagram, instagram.media != nil { source = instagram }
+            if oldValue == .video || oldValue == .audio, desk.media != nil { source = desk }
+            if let media = source.media { trim.open(media, at: source.takeMoment()) }
         }
     }
+    /// Whose video is on the cutting table: the one from Video and Audio, or the one from Instagram.
+    @Published var source: MediaDesk
     @Published private(set) var toast: Toast?
     @Published var showSetup = false {
         // Declining setup, including with Escape, also abandons the action that opened it.
@@ -72,6 +79,8 @@ final class AppModel: ObservableObject {
     let history: HistoryStore
     let queue: DownloadQueue
     let desk: MediaDesk
+    /// Reels have a desk of their own, so a video from YouTube stays open while someone looks at one.
+    let instagram: MediaDesk
     let spotify: SpotifyDesk
     let trim = TrimDesk()
     let phone = PhoneDesk()
@@ -88,14 +97,18 @@ final class AppModel: ObservableObject {
         self.history = history
         queue = DownloadQueue(tools: tools, history: history, pretending: items)
         desk = MediaDesk(tools: tools)
+        instagram = MediaDesk(tools: tools)
+        source = desk
         spotify = SpotifyDesk(tools: tools)
         section = .home
         queue.onFinish = { [weak self] item in self?.finished(item) }
         queue.onIdle = { [weak self] saved, failed in self?.idle(saved: saved, failed: failed) }
         phone.attach(self)
-        desk.onReady = { [weak self] media in
-            guard let self, self.section == .trim else { return }
-            self.trim.open(media, at: self.desk.takeMoment())
+        for place in [desk, instagram] {
+            place.onReady = { [weak self, weak place] media in
+                guard let self, let place, self.section == .trim, self.source === place else { return }
+                self.trim.open(media, at: place.takeMoment())
+            }
         }
         // Two sounds at once help nobody.
         trim.player.onPlay = { [weak self] in self?.stage?.rest() }
@@ -224,6 +237,9 @@ final class AppModel: ObservableObject {
 
     // MARK: Opening links
 
+    /// The desk behind the screen that's showing.
+    var current: MediaDesk { section == .instagram ? instagram : (section == .trim ? source : desk) }
+
     /// Handles pasted, dropped and sent links. Nothing downloads until the person says so.
     @discardableResult
     func open(text: String, interrupting: Bool = true, toTrim: Bool = false) -> Bool {
@@ -239,9 +255,20 @@ final class AppModel: ObservableObject {
             if first.isSpotify {
                 section = .spotify
                 spotify.open(songs)
+            } else if first.isInstagram {
+                // Whoever comes from Audio wants the sound.
+                let wantsSound = section == .audio
+                if toTrim || section == .trim {
+                    section = .trim
+                    source = instagram
+                } else {
+                    section = .instagram
+                }
+                instagram.open(first, at: LinkParser.moment(in: text), forSound: wantsSound)
             } else {
                 if toTrim || section == .trim {
                     section = .trim
+                    source = desk
                 } else if case .video(_, _, true) = first {
                     section = .audio
                 } else if section != .video && section != .audio {
@@ -256,7 +283,7 @@ final class AppModel: ObservableObject {
     /// Puts the video that's open on the cutting table.
     func openTrim(forSound: Bool = false) {
         section = .trim
-        if desk.media?.hasPicture == true { trim.saving = forSound ? .sound : .video }
+        if source.media?.hasPicture == true { trim.saving = forSound ? .sound : .video }
     }
 
     func openClipboard() {
@@ -301,7 +328,7 @@ final class AppModel: ObservableObject {
         ClipboardOffer.look(at: board) { [weak self] offer in
             guard let self, offer != self.clipboardOffer else { return }
             // Don't offer what's open already.
-            if case .link(let link)? = offer, link == self.desk.link { return }
+            if case .link(let link)? = offer, link == self.desk.link || link == self.instagram.link { return }
             withAnimation(.snappy(duration: 0.3)) { self.clipboardOffer = offer }
         }
     }

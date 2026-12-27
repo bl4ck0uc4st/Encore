@@ -113,6 +113,24 @@ private struct Studio {
         await shoot("audio", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) })
         await shoot("spotify", light, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
         await shoot("spotify-dark", dark, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
+        func reel(_ model: AppModel, wantsSound: Bool = false) {
+            model.instagram.show(.ready(demo.balloon), text: "instagram.com/reel/DtinKettle01", quality: 1080)
+            model.instagram.wantsSound = wantsSound
+        }
+        await shoot("instagram", light, demo.model(.instagram) { reel($0) })
+        await shoot("instagram-dark", dark, demo.model(.instagram) { reel($0) })
+        await shoot("instagram-sound", dark, demo.model(.instagram) { reel($0, wantsSound: true) })
+        await shoot("instagram-post", light, demo.model(.instagram) {
+            $0.instagram.show(.list(demo.evenings), text: "instagram.com/p/CtinKettle02")
+            $0.instagram.chosen.remove("evening2")
+        })
+        await shoot("instagram-start", light, demo.model(.instagram) { _ in })
+        await shoot("instagram-reading", light, demo.model(.instagram) {
+            $0.instagram.show(.reading(.init(link: .instagram(InstagramPost(kind: .reel, id: "DtinKettle01")))), text: "instagram.com/reel/DtinKettle01")
+        })
+        await shoot("instagram-hidden", light, demo.model(.instagram) { $0.instagram.show(.failed(Problem(.age, details: "ERROR: [Instagram]", site: .instagram)), text: "instagram.com/reel/hidden") })
+        await shoot("instagram-small", light, demo.model(.instagram) { reel($0) }, size: NSSize(width: 960, height: 660))
+        await shoot("instagram-small-sound", light, demo.model(.instagram) { reel($0, wantsSound: true) }, size: NSSize(width: 960, height: 660))
         await shoot("downloads", light, demo.model(.downloads) { _ in })
         UserDefaults.standard.set(true, forKey: Pref.downloadsAsList)
         await shoot("downloads-list", dark, demo.model(.downloads) { _ in })
@@ -123,6 +141,10 @@ private struct Studio {
         await shoot("film", dark, demo.model(.home) { $0.pretend(playing: demo.cinema, open: true) })
         await shoot("player-small", dark, demo.model(.home) { $0.pretend(playing: demo.single(.show), open: true) }, size: NSSize(width: 960, height: 660))
         await shoot("home-small", light, demo.model(.home) { _ in }, size: NSSize(width: 960, height: 660))
+        await shoot("home-crowded", dark, demo.model(.home) {
+            $0.updater.pretend(.ready, demo.news)
+            $0.pretend(playing: demo.single(.show), open: false)
+        }, size: NSSize(width: 960, height: 660))
         await shoot("start", light, demo.model(.video) { _ in })
         await shoot("start-dark", dark, demo.model(.spotify) { _ in })
         await shoot("versions", dark, demo.model(.video) {
@@ -285,6 +307,46 @@ private struct Demo {
         }
         info.storyboards = [reel(3, 58)]
         return info
+    }
+
+    private func upright(_ number: Int) -> URL { artwork.appending(path: "u\(number).jpg") }
+
+    /// The sizes Instagram has these days. Only the middle one plays everywhere as it is.
+    private func reelStreams(_ seconds: Double) -> [MediaStream] {
+        let pictures = [(1080, 1920, VideoCodec.vp9, 2300.0), (720, 1280, .h264, 1950), (540, 960, .vp9, 430)].map { width, height, codec, kbps in
+            var stream = MediaStream(id: "\(width)")
+            (stream.width, stream.height, stream.video, stream.kbps, stream.fps) = (width, height, codec, kbps, 30)
+            stream.bytes = Int64(kbps * 125 * seconds)
+            return stream
+        }
+        var sound = MediaStream(id: "sound")
+        (sound.audio, sound.kbps, sound.bytes) = ("mp4a.40.5", 96, Int64(96 * 125 * seconds))
+        return pictures + [sound]
+    }
+
+    /// A reel, the way Instagram has them.
+    var balloon: MediaInfo {
+        var info = MediaInfo(id: "balloon", page: InstagramPost(kind: .reel, id: "DtinKettle01").page, title: "Floating home before dark 🎈", channel: "@tinkettle.travel", duration: 42,
+                             artwork: upright(4), isYouTube: false)
+        info.artist = "Tin Kettle Travel"
+        info.caption = "Floating home before dark 🎈\nWe left at six and landed next to a very surprised sheep. Margaret, thank you for the tea.\n\nMusic: Low Tide by The Night Ferry #balloon #slowtravel"
+        info.streams = reelStreams(42)
+        return info
+    }
+
+    /// A post with several videos.
+    var evenings: PlaylistInfo {
+        let post = InstagramPost(kind: .post, id: "CtinKettle02")
+        let entries = [(4, 18.0), (6, 27), (3, 31), (1, 22)].enumerated().map { index, evening in
+            var media = balloon
+            media.title = "Four evenings, four places to sit down"
+            media.page = InstagramPost(kind: .post, id: post.id, item: index + 1).page
+            media.artwork = upright(evening.0)
+            media.duration = evening.1
+            media.siblings = 4
+            return PlaylistEntry(id: "evening\(index + 1)", page: media.page, title: media.title, channel: media.channel, duration: evening.1, artwork: media.artwork, media: media)
+        }
+        return PlaylistInfo(id: post.id, page: post.page, title: "Four evenings, four places to sit down", channel: "@tinkettle.travel", entries: entries)
     }
 
     /// The video as it looks before YouTube has told all about it.

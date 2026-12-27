@@ -31,7 +31,7 @@ struct TrimScreen: View {
 
     private func start(_ problem: Problem?) -> some View {
         DropZone(sketch: .clip, title: "Paste a link to trim it", hint: "See the whole video on a timeline, pick the part you want, and download only that.",
-                 search: "Search YouTube", problem: problem, retry: desk.retry, back: problem == nil ? nil : model.wayBack)
+                 aside: .search("Search YouTube"), problem: problem, retry: desk.retry, back: problem == nil ? nil : model.wayBack)
     }
 }
 
@@ -47,7 +47,7 @@ private struct TrimReading: View {
                 if let artwork = preview.artwork { Artwork([artwork]).opacity(0.45).blur(radius: 14) }
                 VStack(spacing: 14) {
                     ProgressView().controlSize(.regular).tint(.white)
-                    Text(preview.isSlow ? "Still reading. YouTube can be slow." : "Getting the timeline").font(.app(15, .bold)).foregroundStyle(.white)
+                    Text(preview.isSlow ? "Still reading. \(preview.link.site.name) can be slow." : "Getting the timeline").font(.app(15, .bold)).foregroundStyle(.white)
                 }
                 .environment(\.colorScheme, .dark)
             }

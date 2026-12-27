@@ -81,7 +81,7 @@ struct PlaylistScreen: View {
                 options.skipSponsors = skipSponsors
                 work = .video(options)
             }
-            return DownloadRequest(page: entry.page, title: entry.title, subtitle: entry.channel, artwork: entry.artwork, duration: entry.duration,
+            return DownloadRequest(page: entry.page, title: entry.title, subtitle: entry.channel, artwork: entry.artwork, duration: entry.duration, isYouTube: Site(of: entry.page) == .youTube,
                                    work: work, folder: folder, album: isAudio ? list.title : nil, group: group, position: index + 1, numbersFile: true)
         }
         model.download(requests)

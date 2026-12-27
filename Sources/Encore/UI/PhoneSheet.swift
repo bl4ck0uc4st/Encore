@@ -223,7 +223,7 @@ private struct ShortcutPage: View {
         VStack(alignment: .leading, spacing: 15) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("From the Share menu").headline(25)
-                Text("Make this shortcut once on your iPhone. After that, tap Share in YouTube or Spotify and pick it.")
+                Text("Make this shortcut once on your iPhone. After that, tap Share in YouTube, Instagram or Spotify and pick it.")
                     .font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 11) {

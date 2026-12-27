@@ -50,7 +50,7 @@ struct EchoMark: View {
 // MARK: - The little pictures on Home
 
 enum Sketch: Hashable {
-    case video, audio, list, clip, phone
+    case video, audio, list, clip, reel, phone
 
     var tint: Tint {
         switch self {
@@ -58,6 +58,7 @@ enum Sketch: Hashable {
         case .audio: return .amber
         case .list: return .green
         case .clip: return .violet
+        case .reel: return .orchid
         case .phone: return .sky
         }
     }
@@ -76,6 +77,7 @@ struct SketchView: View {
             case .audio: audio(ink)
             case .list: list(ink)
             case .clip: clip(ink)
+            case .reel: reel(ink)
             case .phone: phone(ink)
             }
         }
@@ -161,6 +163,24 @@ struct SketchView: View {
             box(x, 9, 9, 54, 4.5, ink)
             line([at(x + 4.5, 32), at(x + 4.5, 40)], 2, .white)
         }
+    }
+
+    @ViewBuilder
+    private func reel(_ ink: Color) -> some View {
+        paper(13, 13, 33, 48, 7, ink)
+        box(17.5, 17.5, 24, 39, 4, ink.opacity(0.12))
+        paper(30, 5, 38, 62, 9, ink)
+        box(34.5, 9.5, 29, 53, 5.5, ink.opacity(0.17))
+        play(49, 34.5, 18, ink)
+        disc(74, 53, 13.5, ink)
+        Path { heart in
+            heart.move(to: at(74, 60))
+            heart.addCurve(to: at(67.2, 50.7), control1: at(70.4, 57.1), control2: at(67.2, 54.4))
+            heart.addCurve(to: at(74, 49.4), control1: at(67.2, 46.7), control2: at(72.1, 45.9))
+            heart.addCurve(to: at(80.8, 50.7), control1: at(75.9, 45.9), control2: at(80.8, 46.7))
+            heart.addCurve(to: at(74, 60), control1: at(80.8, 54.4), control2: at(77.6, 57.1))
+        }
+        .fill(.white)
     }
 
     @ViewBuilder

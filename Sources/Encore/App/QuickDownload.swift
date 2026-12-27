@@ -10,7 +10,7 @@ final class QuickDownload {
 
     func start(_ text: String, model: AppModel) {
         guard let link = LinkParser.first(in: text) else {
-            card.show(title: "No link copied", detail: "Copy a YouTube or Spotify link, then press \(GlobalShortcut.label).", symbol: "link", isWorking: false)
+            card.show(title: "No link copied", detail: "Copy a link from YouTube, Instagram or Spotify, then press \(GlobalShortcut.label).", symbol: "link", isWorking: false)
             return
         }
         guard model.tools.isReady else {
@@ -47,8 +47,13 @@ final class QuickDownload {
                         artwork: collection.artwork)
         }
 
-        guard case .media(let media) = try await Reader(tools: try await model.tools.ready(), settings: Pref.engineSettings()).read(link) else {
-            throw Problem(.unsupported, details: "Open playlists in Encore's window to pick videos.")
+        let media: MediaInfo
+        switch try await Reader(tools: try await model.tools.ready(), settings: Pref.engineSettings()).read(link) {
+        case .media(let info): media = info
+        case .playlist(let post) where link.isInstagram:
+            let items = UsualChoice.requests(for: post, asAudio: false)
+            return Plan(items: items, title: post.title, detail: "Downloading \(Wording.count(items.count, "video"))", artwork: post.entries.first?.artwork)
+        case .playlist: throw Problem(.unsupported, details: "Open playlists in Encore's window to pick videos.")
         }
         let request = UsualChoice.request(for: media, asAudio: UsualChoice.wantsAudio(link))
         let detail: String

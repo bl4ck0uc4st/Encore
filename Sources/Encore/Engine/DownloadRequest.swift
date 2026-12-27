@@ -35,6 +35,8 @@ struct DownloadRequest: Codable, Identifiable, Hashable {
     var numbersFile = false
     var created = Date()
 
+    /// Where the video or sound comes from. Songs from Spotify come from YouTube Music.
+    var site: Site { isYouTube || isSong ? .youTube : Site(of: page) }
     var isSong: Bool { if case .song = work { return true } else { return false } }
     var isVideo: Bool { if case .video = work { return true } else { return false } }
     /// Only a part of the video, or several.

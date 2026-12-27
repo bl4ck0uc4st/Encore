@@ -21,7 +21,7 @@ final class SettingsWindow {
         var size: NSSize {
             switch self {
             case .general: return NSSize(width: 600, height: 640)
-            case .downloads: return NSSize(width: 600, height: 560)
+            case .downloads: return NSSize(width: 600, height: 622)
             case .tools: return NSSize(width: 600, height: 450)
             case .about: return NSSize(width: 600, height: 500)
             }
@@ -255,6 +255,7 @@ private struct DownloadSettings: View {
     @AppStorage(Pref.parallel) private var parallel = 3
     @AppStorage(Pref.speedLimit) private var speedLimit = 0.0
     @AppStorage(Pref.cookies) private var cookies = BrowserCookies.off.rawValue
+    @AppStorage(Pref.instagramCookies) private var instagramCookies = BrowserCookies.off.rawValue
 
     private static let languages: [(String, String)] = {
         let common = ["en", "hi", "gu", "pa", "ur", "bn", "ta", "te", "mr", "es", "fr", "de", "it", "pt", "nl", "pl", "ru", "uk", "tr", "ar", "fa", "he", "id", "vi", "th", "ja", "ko", "zh-Hans", "zh-Hant"]
@@ -287,10 +288,13 @@ private struct DownloadSettings: View {
                 Note("Encore already fetches several parts of each file at once, and up to six songs at a time.")
             }
             SwiftUI.Section("Sign-in") {
-                Picker("Use my sign-in from", selection: $cookies) {
+                Picker("For YouTube and other sites", selection: $cookies) {
                     ForEach(BrowserCookies.allCases) { Text($0.label).tag($0.rawValue) }
                 }
-                Note("Only for videos that need an account, such as age-restricted ones. YouTube may limit accounts that download a lot, so leave this off when you don't need it. Safari also needs Full Disk Access for Encore in System Settings.")
+                Picker("For Instagram", selection: $instagramCookies) {
+                    ForEach(BrowserCookies.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                Note("Encore can use the sign-in from your browser for videos that need an account, such as age-restricted ones and some reels. YouTube and Instagram may limit accounts that download a lot, so leave this off when you don't need it. Safari also needs Full Disk Access for Encore in System Settings.")
             }
         }
         .formStyle(.grouped)
@@ -329,7 +333,7 @@ private struct ToolSettings: View {
             SwiftUI.Section {
                 VStack(alignment: .leading, spacing: 3) {
                     Toggle("Use nightly builds of yt-dlp", isOn: $nightly)
-                    Note("They get fixes first when YouTube changes. Encore checks for updates once a day, and also tries the newest build by itself when downloads stop working.")
+                    Note("They get fixes first when a site changes. Encore checks for updates once a day, and also tries the newest build by itself when downloads stop working.")
                 }
             }
         }
@@ -351,7 +355,7 @@ private struct AboutSettings: View {
                 Button("Report a problem") { NSWorkspace.shared.open(AppInfo.repository.appending(path: "issues")) }.buttonStyle(LineButton(isSmall: true))
             }
             .padding(.top, 20)
-            Text("Encore uses yt-dlp, FFmpeg and Deno, which are free software with their own licences, and the typeface DM Sans. It isn't connected with YouTube, Google, Spotify or Apple. Only download what you have the right to keep.")
+            Text("Encore uses yt-dlp, FFmpeg and Deno, which are free software with their own licences, and the typeface DM Sans. It isn't connected with YouTube, Google, Instagram, Meta, Spotify or Apple. Only download what you have the right to keep.")
                 .font(.app(12.5)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).lineSpacing(1).frame(maxWidth: 420)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 22)

@@ -354,7 +354,7 @@ final class PhoneDesk: ObservableObject {
     func take(_ text: String, asAudio: Bool?) -> (isFine: Bool, message: String) {
         let links = LinkParser.all(in: text)
         guard !links.isEmpty else {
-            return (false, text.isEmpty ? "Paste a link first." : "That doesn't look like a link. Copy the address from YouTube or Spotify and try again.")
+            return (false, text.isEmpty ? "Paste a link first." : "That doesn't look like a link. Copy the address from YouTube, Instagram or Spotify and try again.")
         }
         guard links.count <= Self.most else { return (false, "That's a lot at once. Send up to \(Self.most) links.") }
         guard let model, model.tools.isReady || model.tools.phase == .installing else {
@@ -419,7 +419,10 @@ final class PhoneDesk: ObservableObject {
                 peek(link, item)
                 let reader = Reader(tools: try await model.tools.ready(), settings: Pref.engineSettings())
                 switch try await Self.patiently({ try await reader.read(link) }) {
-                case .media(let media): hand(UsualChoice.request(for: media, asAudio: item.asAudio ?? UsualChoice.wantsAudio(link)), item)
+                case .media(let media):
+                    let asAudio = item.asAudio ?? UsualChoice.wantsAudio(link)
+                    guard !asAudio || !media.isSilent else { throw Problem(.silent) }
+                    hand(UsualChoice.request(for: media, asAudio: asAudio), item)
                 case .playlist: openOnMac(link, item)
                 }
             }

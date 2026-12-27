@@ -15,6 +15,9 @@ extension AppModel {
             } else if section != .audio, section != .trim {
                 section = .video
             }
+            // Instagram can't be searched without an account, so words always go to YouTube.
+            if current !== desk { current.forgetTyping() }
+            if section == .trim { source = desk }
             hidePlayer()
             desk.search(words, section == .audio ? .songs : .videos)
         }
@@ -22,7 +25,7 @@ extension AppModel {
 
     /// Opens a result like a pasted link, with every quality and format to choose from.
     func open(_ result: SearchResult) {
-        whenToolsAreReady { [self] in desk.open(result) }
+        whenToolsAreReady { [self] in current.open(result) }
     }
 
     /// Saves a result with the usual quality or format, without opening it first.
@@ -39,12 +42,12 @@ extension AppModel {
     }
 
     /// Set while something opened from search results is showing.
-    var wayBack: (() -> Void)? { desk.page == nil ? nil : { [weak self] in self?.goBack() } }
+    var wayBack: (() -> Void)? { current.page == nil && current.post == nil ? nil : { [weak self] in self?.goBack() } }
 
     /// The results belong to the section they were found in, so going back can change the section too.
     func goBack() {
-        desk.back()
-        if section != .trim, case .search(let page) = desk.state { section = page.kind == .songs ? .audio : .video }
+        current.back()
+        if section != .trim, section != .instagram, case .search(let page) = desk.state { section = page.kind == .songs ? .audio : .video }
     }
 }
 
