@@ -16,7 +16,7 @@ struct InstagramScreen: View {
     }
 
     private func start(_ problem: Problem?) -> some View {
-        DropZone(sketch: .reel, title: "Paste an Instagram link", hint: "A reel, or a post with videos. In Instagram, tap Share and then Copy link.",
+        DropZone(sketch: .reel, title: "Paste an Instagram link", hint: "A reel, or a post with videos.\nIn Instagram, tap Share and then Copy link.",
                  aside: .phone, problem: problem, retry: desk.retry, back: problem == nil ? nil : model.wayBack)
     }
 }
@@ -31,7 +31,7 @@ struct ReelRoom {
     /// How wide the picture can be, so that it and the card under it are in view together.
     static func width(in size: CGSize, shape: CGFloat, isSound: Bool) -> CGFloat {
         let high = max(240, size.height - above - below - gap - card)
-        let most = isSound ? 270 : (shape < 0.9 ? 330 : min(440, (size.width - 64) * 0.44))
+        let most = isSound ? min(270, (size.width - 64) * 0.32) : (shape < 0.9 ? 330 : min(440, (size.width - 64) * 0.44))
         return max(200, min(most, high * shape))
     }
 
@@ -62,7 +62,7 @@ private struct ReelColumns<Picture: View, Under: View, Choices: View, Bar: View>
                             under
                         }
                         .frame(width: width)
-                        choices.frame(maxWidth: .infinity, alignment: .topLeading)
+                        choices.frame(maxWidth: .infinity, alignment: .topLeading).environment(\.choicesWidth, space.size.width - 64 - 30 - width)
                     }
                     .padding(.horizontal, 32)
                     .padding(.top, ReelRoom.above)
@@ -238,8 +238,9 @@ private struct ReelPage: View {
 
     private var summary: String {
         if isSound { return media.isSilent ? "" : "\(format.label), \(Wording.bytes(media.size(as: format, bitrate: bitrate, clip: desk.clip)))" }
-        let row = media.qualities.first { $0.shortSide == desk.quality }
-        return "\(row?.name ?? "Video") MP4" + (row.flatMap(media.savedBytes).map { ", " + Wording.bytes($0) } ?? "")
+        guard let row = media.qualities.first(where: { $0.shortSide == desk.quality }) else { return "Video MP4" }
+        // What converting makes of a file can only be guessed.
+        return "\(row.name) MP4" + (media.savedBytes(of: row).map { (row.hasMacCodec ? ", " : ", about ") + Wording.bytes($0) } ?? "")
     }
 
     private func download() {
@@ -297,38 +298,45 @@ private struct PostPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .bottom, spacing: 18) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(post.title).headline(28).lineLimit(2).accessibilityAddTraits(.isHeader)
-                            HStack(spacing: 14) {
-                                Text("\(post.channel), \(Wording.count(post.entries.count, "video"))").foregroundStyle(Theme.quiet).lineLimit(1)
-                                let isAll = picked.count == usable.count
-                                Button(isAll ? "Pick none" : "Pick all") { desk.chosen = isAll ? [] : Set(usable.map(\.id)) }.buttonStyle(WordButton())
+            GeometryReader { space in
+                let tiles = PostTiles(count: post.entries.count, shape: shape, in: space.size)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        words
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(tiles.width), spacing: PostTiles.gap), count: tiles.columns), alignment: .leading, spacing: PostTiles.gap) {
+                            ForEach(Array(post.entries.enumerated()), id: \.element.id) { index, entry in
+                                PostTile(entry: entry, shape: shape, name: "Video \(index + 1) of \(post.entries.count)", isOn: picked.contains { $0.id == entry.id },
+                                         isUsable: usable.contains { $0.id == entry.id }) {
+                                    if desk.chosen.contains(entry.id) { desk.chosen.remove(entry.id) } else { desk.chosen.insert(entry.id) }
+                                } open: {
+                                    desk.open(entry, of: post)
+                                }
                             }
                         }
-                        Spacer(minLength: 12)
-                        WhatToSave()
+                        .padding(.top, 20)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 164, maximum: 224), spacing: 16)], alignment: .leading, spacing: 16) {
-                        ForEach(Array(post.entries.enumerated()), id: \.element.id) { index, entry in
-                            PostTile(entry: entry, shape: shape, name: "Video \(index + 1) of \(post.entries.count)", isOn: picked.contains { $0.id == entry.id },
-                                     isUsable: usable.contains { $0.id == entry.id }) {
-                                if desk.chosen.contains(entry.id) { desk.chosen.remove(entry.id) } else { desk.chosen.insert(entry.id) }
-                            } open: {
-                                desk.open(entry, of: post)
-                            }
-                        }
-                    }
-                    .padding(.top, 20)
+                    .padding(.horizontal, PostTiles.edge)
+                    .padding(.top, 4)
+                    .padding(.bottom, 26)
                 }
-                .padding(.horizontal, 32)
-                .padding(.top, 4)
-                .padding(.bottom, 26)
+                .scrollIndicators(.automatic)
             }
-            .scrollIndicators(.automatic)
             bar
+        }
+    }
+
+    private var words: some View {
+        HStack(alignment: .bottom, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(post.title).headline(28).lineLimit(2).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 14) {
+                    Text("\(post.channel), \(Wording.count(post.entries.count, "video"))").foregroundStyle(Theme.quiet).lineLimit(1)
+                    let isAll = picked.count == usable.count
+                    Button(isAll ? "Pick none" : "Pick all") { desk.chosen = isAll ? [] : Set(usable.map(\.id)) }.buttonStyle(WordButton())
+                }
+            }
+            Spacer(minLength: 12)
+            WhatToSave()
         }
     }
 
@@ -354,6 +362,23 @@ private struct PostPage: View {
 
     private func download() {
         model.download(UsualChoice.requests(for: post, picked: Set(picked.map(\.id)), asAudio: desk.wantsSound, upTo: quality))
+    }
+}
+
+/// A few videos fill the row, and more of them get smaller, down to a size that's still easy to tell apart.
+struct PostTiles: Equatable {
+    static let gap: CGFloat = 16, edge: CGFloat = 32
+    let columns: Int
+    let width: CGFloat
+
+    init(count: Int, shape: CGFloat, in size: CGSize) {
+        let room = max(200, size.width - Self.edge * 2)
+        let fitting = max(2, Int((room + Self.gap) / (164 + Self.gap)))
+        // One row is in view as a whole, with the words above it.
+        let highest = max(164, (size.height - 130) * shape)
+        columns = min(fitting, max(2, count))
+        let share = (room - Self.gap * CGFloat(columns - 1)) / CGFloat(columns)
+        width = min(share, highest, shape < 1 ? 300 : 440).rounded(.down)
     }
 }
 

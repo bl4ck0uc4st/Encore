@@ -250,9 +250,12 @@ extension MediaInfo {
         return !row.hasMacCodec
     }
 
+    /// Whether the picture can be saved without touching it. What Instagram keeps in a format few apps open is always converted.
+    func canStayAsItIs(_ side: Int?) -> Bool { site != .instagram || !needsConversion(side) }
+
     /// How big the finished file gets. One that's converted grows, because the older format needs more room.
     func savedBytes(of row: VideoQuality) -> Int64? {
-        site == .instagram && !row.hasMacCodec ? row.bytes.map { Int64(Double($0) * 2.4) } : row.bytes
+        site == .instagram && !row.hasMacCodec ? row.bytes.map { Int64(Double($0) * 1.9) } : row.bytes
     }
 
     /// What this site makes of the usual choices. Instagram keeps its largest pictures in a format that few apps
@@ -264,8 +267,7 @@ extension MediaInfo {
         options.convertForApple = true
         options.subtitles = false
         options.skipSponsors = false
-        // A copied part would stay in that format.
-        if needsConversion(options.shortSide) { options.isQuick = nil }
+        if !canStayAsItIs(options.shortSide) { options.isQuick = nil }
         return options
     }
 

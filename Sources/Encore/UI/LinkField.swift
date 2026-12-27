@@ -99,7 +99,7 @@ struct DropZone: View {
         VStack(spacing: 0) {
             SketchView(sketch: sketch, width: 164).opacity(problem == nil ? 1 : 0.55).padding(.bottom, 18)
             Text(problem?.headline ?? title).headline(28).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-            Text(problem?.message ?? hint)
+            Text(problem.map { retry == nil ? $0.message : $0.advice } ?? hint)
                 .font(.app(15))
                 .foregroundStyle(Theme.quiet)
                 .multilineTextAlignment(.center)

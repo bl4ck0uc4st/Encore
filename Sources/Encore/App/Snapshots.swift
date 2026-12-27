@@ -111,6 +111,8 @@ private struct Studio {
         }, size: NSSize(width: 1440, height: 870))
         await shoot("video-dark", dark, demo.model(.video) { watching($0, 2160) })
         await shoot("audio", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) })
+        await shoot("audio-small", light, demo.model(.audio) { $0.desk.show(.ready(demo.lanterns), text: "youtube.com/watch?v=paper-lanterns", quality: 1080) },
+                    size: NSSize(width: 960, height: 660))
         await shoot("spotify", light, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
         await shoot("spotify-dark", dark, demo.model(.spotify) { $0.spotify.show(demo.drive, matches: demo.matches, chosen: demo.chosen, text: "open.spotify.com/playlist/late-drive-home") })
         func reel(_ model: AppModel, wantsSound: Bool = false) {

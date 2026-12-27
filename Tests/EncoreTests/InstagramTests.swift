@@ -156,6 +156,14 @@ struct InstagramAnswerTests {
         #expect(other.suited(options) == options)
     }
 
+    @Test func copiesOnlyWhatPlaysEverywhere() throws {
+        let info = try reelInfo()
+        #expect(!info.canStayAsItIs(1080) && info.canStayAsItIs(720))
+        var other = info
+        other.page = URL(string: "https://vimeo.com/76979871")!
+        #expect(other.canStayAsItIs(1080))
+    }
+
     @Test func canBeWatchedBeforeItsSaved() throws {
         guard case .film(let address, _)? = try reelInfo().previews.first else { Issue.record("no preview"); return }
         #expect(address == file("reel"))
@@ -186,6 +194,28 @@ struct InstagramAnswerTests {
         let json = try JSON(text: #"{"_type":"playlist","id":"x","entries":[{"id":"a","formats":[]},{"id":"b","formats":[]}]}"#)
         #expect(InstagramAnswer(json, post: post).pieces.isEmpty)
         #expect(InstagramAnswer(try JSON(text: #"{"id":"x","formats":[]}"#), post: post).pieces.isEmpty)
+    }
+
+    // MARK: Layout
+
+    @Test func fillsTheRowWithAFewVideos() {
+        let upright: CGFloat = 0.5625, window = CGSize(width: 1000, height: 676), small = CGSize(width: 740, height: 517)
+        let four = PostTiles(count: 4, shape: upright, in: window), twelve = PostTiles(count: 12, shape: upright, in: window)
+        #expect(four.columns == 4 && four.width == 222)
+        #expect(twelve.columns == 5 && twelve.width == 174)
+        // Two of them don't become posters.
+        let two = PostTiles(count: 2, shape: upright, in: window)
+        #expect(two.columns == 2 && two.width == 300)
+        let tight = PostTiles(count: 4, shape: upright, in: small)
+        #expect(tight.columns == 3 && tight.width == 214)
+    }
+
+    @Test func leavesRoomForTheChoices() {
+        let small = CGSize(width: 740, height: 517), window = CGSize(width: 1000, height: 676)
+        #expect(ReelRoom.width(in: small, shape: 1, isSound: true) < 220)
+        #expect(ReelRoom.width(in: window, shape: 1, isSound: true) == 270)
+        let high = ReelRoom.width(in: small, shape: 0.5625, isSound: false) / 0.5625
+        #expect(high < small.height)
     }
 
     // MARK: Titles

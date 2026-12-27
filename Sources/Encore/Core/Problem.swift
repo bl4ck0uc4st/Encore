@@ -76,6 +76,16 @@ struct Problem: Error, Hashable, Codable {
         }
     }
 
+    /// The message where the button that uses a browser's sign-in is right below it, so nobody has to look for it in Settings.
+    var advice: String {
+        guard wantsSignIn else { return message }
+        switch kind {
+        case .age: return "Instagram only shows this one to people who are signed in, or it's gone. If it opens in your browser, Encore can use your sign-in from there."
+        case .slowDown: return "Instagram wants a pause. Wait a while, or let Encore use your sign-in from a browser."
+        default: return message
+        }
+    }
+
     /// A sign-in from the browser would probably get past this.
     var wantsSignIn: Bool { site == .instagram && [.age, .privateVideo, .slowDown, .cookies].contains(kind) }
 

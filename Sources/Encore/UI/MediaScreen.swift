@@ -83,6 +83,16 @@ private struct ReadingPage: View {
 
 // MARK: - Shared layout
 
+/// How much room there is next to the picture. In a small window the choices leave something out.
+private struct ChoicesWidth: EnvironmentKey { static let defaultValue: CGFloat = 600 }
+
+extension EnvironmentValues {
+    var choicesWidth: CGFloat {
+        get { self[ChoicesWidth.self] }
+        set { self[ChoicesWidth.self] = newValue }
+    }
+}
+
 /// The picture on the left, the choices on the right, and a bar with the button under both.
 struct MediaColumns<Picture: View, Choices: View, Bar: View>: View {
     let isAudio: Bool
@@ -97,7 +107,7 @@ struct MediaColumns<Picture: View, Choices: View, Bar: View>: View {
                 ScrollView {
                     HStack(alignment: .top, spacing: 26) {
                         VStack(alignment: .leading, spacing: 11) { picture }.frame(width: left, alignment: .leading)
-                        choices.frame(maxWidth: .infinity, alignment: .topLeading)
+                        choices.frame(maxWidth: .infinity, alignment: .topLeading).environment(\.choicesWidth, space.size.width - 64 - 26 - left)
                     }
                     .padding(.horizontal, 32)
                     .padding(.top, 5)
@@ -517,12 +527,16 @@ private struct FormatCard: View {
     let size: String
     let isSelected: Bool
     let action: () -> Void
+    @Environment(\.choicesWidth) private var room
     @LocalState private var hovering = false
+
+    /// Two cards in a small window have no place for the note, so the size takes it.
+    private var isTight: Bool { room < 530 }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: isTight ? 11 : 12) {
                 Group {
                     if format == .ringtone { Image(systemName: "bell").font(.system(size: 16, weight: .semibold)) } else { Text(format.label).font(.app(12.5, .bold)).tracking(-0.2) }
                 }
@@ -530,13 +544,13 @@ private struct FormatCard: View {
                 .frame(width: 44, height: 44)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(format.tint.wash))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(format == .m4a ? "M4A, the original" : format.label).font(.app(14.5, .bold)).tracking(-0.2).lineLimit(1)
-                    Text(note).font(.app(12.5)).foregroundStyle(Theme.quiet).lineLimit(1)
+                    Text(format == .m4a ? "M4A, the original" : format.label).font(.app(14.5, .bold)).tracking(-0.2).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(isTight ? size : note).font(.app(12.5)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1)
                 }
-                Spacer(minLength: 4)
-                Text(size).font(.app(12.5, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize()
+                Spacer(minLength: isTight ? 0 : 4)
+                if !isTight { Text(size).font(.app(12.5, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize() }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, isTight ? 12 : 14)
             .frame(height: 70)
             .background(shape.fill(isSelected ? Theme.soft : (hovering ? Theme.hover : Theme.card)))
             .overlay(shape.strokeBorder(isSelected ? Theme.main : Theme.line, lineWidth: isSelected ? 2 : 1))
@@ -560,17 +574,28 @@ struct TrimCard: View {
 
     var body: some View {
         if (media.duration ?? 0) > 3 {
-            HStack(spacing: 12) {
-                Emblem(symbol: "scissors", tint: .violet, size: 38)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Only need a part?").font(.app(14.5, .bold)).tracking(-0.2)
-                    Text(isAudio ? "Pick it on the timeline" : "Pick it on the timeline, or make a GIF").font(.app(12.5)).foregroundStyle(Theme.quiet).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Button("Trim") { model.openTrim(forSound: isAudio) }.buttonStyle(LineButton(isSmall: true))
+            // Next to an upright picture there's little room.
+            ViewThatFits(in: .horizontal) {
+                row(isAudio ? "Pick it on the timeline" : "Pick it on the timeline, or make a GIF")
+                row(isAudio ? "Trim it first" : "Trim it, or make a GIF")
+                row(isAudio ? "Pick it on the timeline" : "Trim it, or make a GIF", hasEmblem: false)
+                row(isAudio ? "Trim it first" : "Or make a GIF", hasEmblem: false)
             }
             .padding(13)
             .cardStyle()
+        }
+    }
+
+    private func row(_ note: String, hasEmblem: Bool = true) -> some View {
+        HStack(spacing: 12) {
+            if hasEmblem { Emblem(symbol: "scissors", tint: .violet, size: 38) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Only need a part?").font(.app(14.5, .bold)).tracking(-0.2)
+                Text(note).font(.app(12.5)).foregroundStyle(Theme.quiet)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            Button("Trim") { model.openTrim(forSound: isAudio) }.buttonStyle(LineButton(isSmall: true))
         }
     }
 }

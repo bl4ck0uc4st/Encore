@@ -131,6 +131,12 @@ struct ProblemTests {
         #expect(Problem(.refused, site: .instagram).on(.other).site == .instagram)
         #expect(Problem(.age).on(.instagram).message.contains("Instagram"))
         #expect(Problem(.age).on(.instagram).wantsSignIn && !Problem(.age).wantsSignIn)
+        // Next to the button for it, nobody has to be sent to Settings.
+        for kind in [Problem.Kind.age, .slowDown] {
+            let problem = Problem(kind, site: .instagram)
+            #expect(problem.message.contains("in Settings") && !problem.advice.contains("Settings"))
+        }
+        #expect(Problem(.age).advice == Problem(.age).message)
         #expect(Problem(.privateVideo).on(.instagram).canRetry && !Problem(.privateVideo).canRetry)
     }
 
