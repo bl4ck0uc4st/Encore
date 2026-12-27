@@ -131,10 +131,10 @@ struct InstagramAnswerTests {
         options.shortSide = 1080
         #expect(info.stream(for: options)?.id == "dash-24v")
         // 1800 kbit/s of picture and 64 of sound, for 40 seconds.
-        #expect(rows[0].bytes == Int64(1800 * 125 * 40 + 64 * 125 * 40))
+        #expect(rows[0].bytes == 9_320_000)
         #expect((info.savedBytes(of: rows[0]) ?? 0) > (rows[0].bytes ?? 0))
         #expect(info.savedBytes(of: rows[1]) == rows[1].bytes)
-        #expect(info.size(as: .m4a, bitrate: 320, clip: ClipRange(start: 0, end: 30)) == Int64(64 * 125 * 40))
+        #expect(info.size(as: .m4a, bitrate: 320, clip: ClipRange(start: 0, end: 30)) == 320_000)
     }
 
     @Test func suitsTheChoicesToTheSite() throws {
