@@ -1,0 +1,321 @@
+{
+ "_type": "playlist",
+ "id": "CabcdEFG456",
+ "title": "Post by harbour.light",
+ "description": "Three evenings by the sea",
+ "channel": "harbour.light",
+ "uploader": "Harbour Light",
+ "uploader_id": "1234567890",
+ "timestamp": 1798600000,
+ "like_count": 4128,
+ "comment_count": 56,
+ "extractor": "Instagram",
+ "extractor_key": "Instagram",
+ "webpage_url": "https://www.instagram.com/p/CabcdEFG456/",
+ "playlist_count": 4,
+ "entries": [
+  {
+   "id": "Cphoto00001",
+   "title": "Video by harbour.light",
+   "description": "Three evenings by the sea",
+   "channel": "harbour.light",
+   "uploader": "Harbour Light",
+   "uploader_id": "1234567890",
+   "timestamp": 1798600000,
+   "like_count": 4128,
+   "comment_count": 56,
+   "extractor": "Instagram",
+   "extractor_key": "Instagram",
+   "webpage_url": "https://www.instagram.com/p/CabcdEFG456/",
+   "playlist_index": 1,
+   "playlist": "Post by harbour.light",
+   "playlist_count": 4,
+   "n_entries": 4,
+   "thumbnail": null,
+   "thumbnails": [
+    {
+     "url": "https://cdn.example.com/photo-360.jpg",
+     "width": 360,
+     "height": 640,
+     "id": "0"
+    },
+    {
+     "url": "https://cdn.example.com/photo-720.jpg",
+     "width": 720,
+     "height": 1280,
+     "id": "1"
+    },
+    {
+     "url": "https://cdn.example.com/photo-1080.jpg",
+     "width": 1080,
+     "height": 1920,
+     "id": "2"
+    }
+   ],
+   "formats": []
+  },
+  {
+   "id": "Cvideo00002",
+   "title": "Video by harbour.light",
+   "description": "Three evenings by the sea",
+   "channel": "harbour.light",
+   "uploader": "Harbour Light",
+   "uploader_id": "1234567890",
+   "timestamp": 1798600000,
+   "like_count": 4128,
+   "comment_count": 56,
+   "extractor": "Instagram",
+   "extractor_key": "Instagram",
+   "webpage_url": "https://www.instagram.com/p/CabcdEFG456/",
+   "playlist_index": 2,
+   "playlist": "Post by harbour.light",
+   "playlist_count": 4,
+   "n_entries": 4,
+   "thumbnail": "https://cdn.example.com/two-1080.jpg",
+   "thumbnails": [
+    {
+     "url": "https://cdn.example.com/two-360.jpg",
+     "width": 360,
+     "height": 640,
+     "id": "0"
+    },
+    {
+     "url": "https://cdn.example.com/two-720.jpg",
+     "width": 720,
+     "height": 1280,
+     "id": "1"
+    },
+    {
+     "url": "https://cdn.example.com/two-1080.jpg",
+     "width": 1080,
+     "height": 1920,
+     "id": "2"
+    }
+   ],
+   "formats": [
+    {
+     "format_id": "0",
+     "url": "https://cdn.example.com/two.mp4",
+     "ext": "mp4",
+     "protocol": "https",
+     "vcodec": null,
+     "acodec": "none",
+     "width": null,
+     "height": null,
+     "fps": null,
+     "tbr": null,
+     "abr": 0,
+     "filesize": null,
+     "filesize_approx": null,
+     "dynamic_range": "SDR",
+     "video_ext": "mp4",
+     "audio_ext": "none",
+     "http_headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+      "Referer": "https://www.instagram.com/"
+     }
+    },
+    {
+     "format_id": "1",
+     "url": "https://cdn.example.com/two.mp4",
+     "ext": "mp4",
+     "protocol": "https",
+     "vcodec": null,
+     "acodec": "none",
+     "width": null,
+     "height": null,
+     "fps": null,
+     "tbr": null,
+     "abr": 0,
+     "filesize": null,
+     "filesize_approx": null,
+     "dynamic_range": "SDR",
+     "video_ext": "mp4",
+     "audio_ext": "none",
+     "http_headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+      "Referer": "https://www.instagram.com/"
+     }
+    },
+    {
+     "format_id": "dash-31v",
+     "url": "https://cdn.example.com/two-1080.mp4",
+     "ext": "mp4",
+     "protocol": "https",
+     "vcodec": "avc1.640028",
+     "acodec": "none",
+     "width": 1080,
+     "height": 1350,
+     "fps": null,
+     "tbr": 1500.0,
+     "vbr": 1500.0,
+     "abr": 0,
+     "filesize": null,
+     "filesize_approx": null,
+     "format_note": "DASH video",
+     "dynamic_range": "SDR",
+     "container": "mp4_dash",
+     "video_ext": "mp4",
+     "audio_ext": "none",
+     "http_headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+      "Referer": "https://www.instagram.com/"
+     }
+    }
+   ]
+  },
+  {
+   "id": "Cphoto00003",
+   "title": "Video by harbour.light",
+   "description": "Three evenings by the sea",
+   "channel": "harbour.light",
+   "uploader": "Harbour Light",
+   "uploader_id": "1234567890",
+   "timestamp": 1798600000,
+   "like_count": 4128,
+   "comment_count": 56,
+   "extractor": "Instagram",
+   "extractor_key": "Instagram",
+   "webpage_url": "https://www.instagram.com/p/CabcdEFG456/",
+   "playlist_index": 3,
+   "playlist": "Post by harbour.light",
+   "playlist_count": 4,
+   "n_entries": 4,
+   "thumbnail": null,
+   "thumbnails": [
+    {
+     "url": "https://cdn.example.com/other-360.jpg",
+     "width": 360,
+     "height": 640,
+     "id": "0"
+    },
+    {
+     "url": "https://cdn.example.com/other-720.jpg",
+     "width": 720,
+     "height": 1280,
+     "id": "1"
+    },
+    {
+     "url": "https://cdn.example.com/other-1080.jpg",
+     "width": 1080,
+     "height": 1920,
+     "id": "2"
+    }
+   ],
+   "formats": []
+  },
+  {
+   "id": "Cvideo00004",
+   "title": "Video by harbour.light",
+   "description": "Three evenings by the sea",
+   "channel": "harbour.light",
+   "uploader": "Harbour Light",
+   "uploader_id": "1234567890",
+   "timestamp": 1798600000,
+   "like_count": 4128,
+   "comment_count": 56,
+   "extractor": "Instagram",
+   "extractor_key": "Instagram",
+   "webpage_url": "https://www.instagram.com/p/CabcdEFG456/",
+   "playlist_index": 4,
+   "playlist": "Post by harbour.light",
+   "playlist_count": 4,
+   "n_entries": 4,
+   "thumbnail": "https://cdn.example.com/four-1080.jpg",
+   "thumbnails": [
+    {
+     "url": "https://cdn.example.com/four-360.jpg",
+     "width": 360,
+     "height": 640,
+     "id": "0"
+    },
+    {
+     "url": "https://cdn.example.com/four-720.jpg",
+     "width": 720,
+     "height": 1280,
+     "id": "1"
+    },
+    {
+     "url": "https://cdn.example.com/four-1080.jpg",
+     "width": 1080,
+     "height": 1920,
+     "id": "2"
+    }
+   ],
+   "formats": [
+    {
+     "format_id": "dash-41a",
+     "url": "https://cdn.example.com/four-sound.mp4",
+     "ext": "m4a",
+     "protocol": "https",
+     "vcodec": "none",
+     "acodec": "mp4a.40.5",
+     "width": null,
+     "height": null,
+     "fps": null,
+     "tbr": 128.0,
+     "vbr": 0,
+     "abr": 128.0,
+     "filesize": null,
+     "filesize_approx": null,
+     "format_note": "DASH audio",
+     "dynamic_range": null,
+     "container": "m4a_dash",
+     "video_ext": "none",
+     "audio_ext": "m4a",
+     "http_headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+      "Referer": "https://www.instagram.com/"
+     }
+    },
+    {
+     "format_id": "1",
+     "url": "https://cdn.example.com/four.mp4",
+     "ext": "mp4",
+     "protocol": "https",
+     "vcodec": null,
+     "acodec": null,
+     "width": null,
+     "height": null,
+     "fps": null,
+     "tbr": null,
+     "abr": null,
+     "filesize": null,
+     "filesize_approx": null,
+     "dynamic_range": "SDR",
+     "video_ext": "mp4",
+     "audio_ext": "none",
+     "http_headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+      "Referer": "https://www.instagram.com/"
+     }
+    },
+    {
+     "format_id": "dash-42v",
+     "url": "https://cdn.example.com/four-1080.mp4",
+     "ext": "mp4",
+     "protocol": "https",
+     "vcodec": "vp09.00.31.08.00.01.01.01.00",
+     "acodec": "none",
+     "width": 1080,
+     "height": 1350,
+     "fps": null,
+     "tbr": 1700.0,
+     "vbr": 1700.0,
+     "abr": 0,
+     "filesize": null,
+     "filesize_approx": null,
+     "format_note": "DASH video",
+     "dynamic_range": "SDR",
+     "container": "mp4_dash",
+     "video_ext": "mp4",
+     "audio_ext": "none",
+     "http_headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0.0.0",
+      "Referer": "https://www.instagram.com/"
+     }
+    }
+   ]
+  }
+ ]
+}

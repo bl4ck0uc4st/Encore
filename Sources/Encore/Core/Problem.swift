@@ -6,18 +6,31 @@ struct Problem: Error, Hashable, Codable {
         case offline, noAnswer, privateVideo, removed, region, age, signIn, members, live, upcoming, slowDown, refused, siteChanged
         case toolMissing, versionGone, protected, unsupported, diskFull, folder, converting, noMatch, spotify, cookies
         case nothingFound, search, noLength
+        case notAPost, noVideo, silent
         case cancelled, unknown
     }
 
     var kind: Kind
     var details = ""
+    /// Where it happened. Nothing means YouTube, because most things happen there.
+    var site: Site?
 
-    init(_ kind: Kind, details: String = "") {
+    init(_ kind: Kind, details: String = "", site: Site? = nil) {
         self.kind = kind
         self.details = details
+        self.site = site
+    }
+
+    /// The same problem, knowing where it happened.
+    func on(_ site: Site) -> Problem {
+        var copy = self
+        copy.site = copy.site ?? site
+        return copy
     }
 
     var message: String {
+        let name = (site ?? .youTube).name
+        if site == .instagram, let words = onInstagram { return words }
         switch kind {
         case .offline: return "You're offline. Check your connection, then try again."
         case .noAnswer: return "The site didn't answer. Check your connection, or try again in a moment."
@@ -25,13 +38,13 @@ struct Problem: Error, Hashable, Codable {
         case .removed: return "This video isn't available anymore."
         case .region: return "This video is blocked in your country."
         case .age: return "This one only plays when you're signed in. Turn on your browser's sign-in in Settings, then try again."
-        case .signIn: return "YouTube wants proof you're a person. Wait a while, or turn on your browser's sign-in in Settings."
+        case .signIn: return "\(name) wants proof you're a person. Wait a while, or turn on your browser's sign-in in Settings."
         case .members: return "This video is for channel members. Turn on your browser's sign-in in Settings if you're a member."
         case .live: return "This is still live. Try again after it ends."
         case .upcoming: return "This hasn't started yet. Try again after it has been shown."
-        case .slowDown: return "YouTube is asking Encore to slow down. Wait a few minutes, then try again."
-        case .refused: return "YouTube refused this download. Try again in a moment."
-        case .siteChanged: return "YouTube changed something. Update the download tools, then try again."
+        case .slowDown: return "\(name) is asking Encore to slow down. Wait a few minutes, then try again."
+        case .refused: return "\(name) refused this download. Try again in a moment."
+        case .siteChanged: return "\(name) changed something. Update the download tools, then try again."
         case .toolMissing: return "A download tool is missing or damaged. Reinstall the tools in Settings."
         case .versionGone: return "That version isn't offered anymore. Pick another quality."
         case .protected: return "This is copy-protected and can't be downloaded."
@@ -45,10 +58,36 @@ struct Problem: Error, Hashable, Codable {
         case .nothingFound: return "Nothing came up for these words. Check the spelling, or try fewer words."
         case .search: return "YouTube didn't answer this search. Try again in a moment, or paste a link."
         case .noLength: return "This video doesn't say how long it is, so there's no timeline for it. You can still save all of it under Video."
+        case .notAPost: return "This link leads to a profile, a story or another page. Encore takes reels and posts with videos. Open one on Instagram and copy its link."
+        case .noVideo: return "There's no video in this post, only pictures."
+        case .silent: return "This video has no sound."
         case .cancelled: return "Stopped."
         case .unknown: return "Something went wrong with this download."
         }
     }
+
+    /// Instagram says little about why it keeps something back, so the words have to cover every reason.
+    private var onInstagram: String? {
+        switch kind {
+        case .age: return "Instagram only shows this one to people who are signed in, or it's gone. If it opens in your browser, turn on your sign-in for Instagram in Settings."
+        case .privateVideo: return "Your account can't see this one, or it's gone. Check that it opens in your browser, then try again."
+        case .slowDown: return "Instagram wants a pause. Wait a while, or turn on your sign-in for Instagram in Settings."
+        default: return nil
+        }
+    }
+
+    /// The message where the button that uses a browser's sign-in is right below it, so nobody has to look for it in Settings.
+    var advice: String {
+        guard wantsSignIn else { return message }
+        switch kind {
+        case .age: return "Instagram only shows this one to people who are signed in, or it's gone. If it opens in your browser, Encore can use your sign-in from there."
+        case .slowDown: return "Instagram wants a pause. Wait a while, or let Encore use your sign-in from a browser."
+        default: return message
+        }
+    }
+
+    /// A sign-in from the browser would probably get past this.
+    var wantsSignIn: Bool { site == .instagram && [.age, .privateVideo, .slowDown, .cookies].contains(kind) }
 
     /// Worth one more go without the parallel parts or the saved page data.
     var mayWorkPlainly: Bool { [.refused, .versionGone, .unknown, .siteChanged].contains(kind) }
@@ -56,14 +95,22 @@ struct Problem: Error, Hashable, Codable {
     var mayComeFromCover: Bool { kind == .converting || details.lowercased().contains("unsupported url scheme") }
     /// Newer download tools often fix these.
     var mayNeedUpdate: Bool { kind == .siteChanged || kind == .refused }
-    var canRetry: Bool { ![.privateVideo, .removed, .region, .protected, .unsupported, .nothingFound, .noLength].contains(kind) }
+    var canRetry: Bool {
+        if site == .instagram, kind == .privateVideo { return true }
+        return ![.privateVideo, .removed, .region, .protected, .unsupported, .nothingFound, .noLength, .notAPost, .noVideo, .silent].contains(kind)
+    }
 
     /// The big words above the message.
-    var headline: String { kind == .nothingFound ? "Nothing found" : "That didn't work" }
+    var headline: String {
+        if site == .instagram, kind == .age || kind == .privateVideo { return "Instagram won't show this one" }
+        return kind == .nothingFound ? "Nothing found" : "That didn't work"
+    }
 
     /// Checked in order, so specific wording comes before general wording.
     private static let patterns: [(String, Kind)] = [
         ("not a bot", .signIn), ("captcha challenge", .signIn),
+        // Instagram's reasons for keeping a post back.
+        ("exceeded the rate-limit", .slowDown), ("please wait a few minutes", .slowDown), ("empty media response", .age), ("restricted video", .age),
         ("confirm your age", .age), ("age-restricted", .age), ("inappropriate for some users", .age),
         ("private video", .privateVideo), ("video is private", .privateVideo),
         ("members-only", .members), ("join this channel", .members), ("available to this channel's members", .members),
@@ -90,7 +137,7 @@ struct Problem: Error, Hashable, Codable {
         ("account associated with this video has been terminated", .removed), ("playlist does not exist", .removed),
         ("http error 404", .removed), ("http error 410", .removed),
         ("unsupported url", .unsupported), ("is not a valid url", .unsupported), ("no video could be found", .unsupported),
-        ("there is no video in this post", .unsupported),
+        ("there is no video in this post", .noVideo),
         ("login required", .age), ("login details are needed", .age), ("log in to", .age), ("please sign in", .age), ("registered users", .age),
         // The Mac is online here. It's the other side that doesn't answer.
         ("connection reset", .noAnswer), ("connection refused", .noAnswer), ("timed out", .noAnswer), ("without response", .noAnswer),

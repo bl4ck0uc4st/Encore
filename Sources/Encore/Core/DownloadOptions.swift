@@ -46,11 +46,11 @@ enum AudioFormat: String, Codable, Hashable, CaseIterable, Identifiable {
     }
 
     /// For the small cards, next to the size.
-    var shortNote: String {
+    func shortNote(on site: Site) -> String {
         switch self {
-        case .m4a: return "Straight from YouTube"
+        case .m4a: return site == .other ? "Straight from the site" : "Straight from \(site.name)"
         case .mp3: return "Plays on anything"
-        case .opus: return "Original too, for browsers"
+        case .opus: return site == .youTube ? "Original too, for browsers" : "For browsers"
         case .flac: return "For hi-fi players"
         case .alac: return "For Apple Music"
         case .wav: return "For editing"
@@ -71,6 +71,11 @@ enum AudioFormat: String, Codable, Hashable, CaseIterable, Identifiable {
 
     /// Formats that make sense for a whole song or playlist.
     static let songFormats: [AudioFormat] = [.m4a, .mp3, .opus, .flac, .alac, .wav, .ogg]
+
+    /// The saved choice, where whole songs are saved. Whoever made a ringtone last doesn't want a list full of them.
+    static func forSongs(_ saved: String?) -> AudioFormat {
+        saved.flatMap(AudioFormat.init(rawValue:)).flatMap { songFormats.contains($0) ? $0 : nil } ?? .m4a
+    }
     static let bitrates = [128, 192, 256, 320]
     static let ringtoneLimit = 40.0
 

@@ -1,4 +1,4 @@
-"""Makes the little pictures on the timeline in the README: python3 Design/make_reels.py
+"""Makes the little pictures on the timeline in the README, and the upright ones for Instagram: python3 Design/make_reels.py
 
 Every reel is one sheet of 5 by 5 frames, the way YouTube stores them. They're cut from the pictures in Demo and
 coloured to look like a whole evening or morning.
@@ -74,6 +74,16 @@ def one_morning():
     sheet(frames, "reel3.jpg")
 
 
+def upright():
+    """A tall piece out of the wide pictures. The number says how far from the left it's cut, in parts of the free space."""
+    for number, place in {1: 0.77, 3: 0.92, 4: 0.165, 6: 0.21}.items():
+        picture = Image.open(DEMO / f"v{number}.jpg").convert("RGB")
+        width = picture.height * 9 / 16
+        left = (picture.width - width) * place
+        picture.resize((720, 1280), Image.LANCZOS, box=(left, 0, left + width, picture.height)).save(DEMO / f"u{number}.jpg", quality=86, optimize=True)
+
+
 if __name__ == "__main__":
     one_night()
     one_morning()
+    upright()

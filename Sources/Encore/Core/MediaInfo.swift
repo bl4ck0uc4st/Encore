@@ -123,6 +123,14 @@ struct MediaInfo: Identifiable, Hashable {
     var heat: [HeatSpot] = []
     var words: WordsSource?
     var previews: [PreviewSource] = []
+    /// The words under a post on Instagram.
+    var caption: String?
+    /// The site says there's no sound in it.
+    var isSilent = false
+    /// How many videos the post has that this one belongs to.
+    var siblings = 1
+
+    var site: Site { isYouTube ? .youTube : Site(of: page) }
 
     /// Width over height, the way the video is meant to be seen.
     var ratio: Double? {
@@ -140,6 +148,8 @@ struct PlaylistEntry: Identifiable, Hashable {
     var duration: Double?
     var artwork: URL?
     var isAvailable = true
+    /// Set when the whole list came with everything there is to know about each video.
+    var media: MediaInfo?
 }
 
 struct PlaylistInfo: Hashable {
@@ -201,6 +211,12 @@ extension MediaInfo {
         }
         words = WordsSource(json: json)
         previews = PreviewSource.all(in: json)
+        let formats = json["formats"].array.filter { $0["protocol"].string != "mhtml" }
+        isSilent = !formats.isEmpty && formats.allSatisfy { $0["acodec"].string == "none" }
+        if site == .instagram {
+            caption = json["description"].string
+            siblings = max(1, json["n_entries"].int ?? 1)
+        }
     }
 
     /// The largest still that both the window and an embedded cover can use.
@@ -226,6 +242,33 @@ extension MediaInfo {
     func quality(upTo lines: Int) -> VideoQuality? {
         let all = qualities
         return lines <= 0 ? all.first : (all.first { $0.nominal <= lines } ?? all.last)
+    }
+
+    /// Whether this size only comes in a format that Apple's apps don't open.
+    func needsConversion(_ side: Int?) -> Bool {
+        guard let row = qualities.first(where: { $0.shortSide == side }) ?? qualities.first else { return false }
+        return !row.hasMacCodec
+    }
+
+    /// Whether the picture can be saved without touching it. What Instagram keeps in a format few apps open is always converted.
+    func canStayAsItIs(_ side: Int?) -> Bool { site != .instagram || !needsConversion(side) }
+
+    /// How big the finished file gets. One that's converted grows, because the older format needs more room.
+    func savedBytes(of row: VideoQuality) -> Int64? {
+        site == .instagram && !row.hasMacCodec ? row.bytes.map { Int64(Double($0) * 1.9) } : row.bytes
+    }
+
+    /// What this site makes of the usual choices. Instagram keeps its largest pictures in a format that few apps
+    /// open, so those are converted, and it has nothing that would fill an MKV or a WebM.
+    func suited(_ options: VideoOptions) -> VideoOptions {
+        guard site == .instagram else { return options }
+        var options = options
+        options.container = .mp4
+        options.convertForApple = true
+        options.subtitles = false
+        options.skipSponsors = false
+        if !canStayAsItIs(options.shortSide) { options.isQuick = nil }
+        return options
     }
 
     /// Resolutions from best to smallest, one row each.

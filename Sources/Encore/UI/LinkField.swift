@@ -6,7 +6,7 @@ extension Notification.Name {
 
 enum AppInfo {
     /// Only programs that weren't put into an app have none, which is how the pictures are taken.
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.2" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.0" }
     static let repository = URL(string: "https://github.com/bl4ck0uc4st/Encore")!
 }
 
@@ -82,8 +82,12 @@ struct DropZone: View {
     let sketch: Sketch
     let title: String
     let hint: String
-    /// What the second button looks for, if there's something to search.
-    var search: String?
+    /// The second button, next to the one that pastes.
+    enum Aside {
+        case search(String)
+        case phone
+    }
+    var aside: Aside?
     var problem: Problem?
     var retry: (() -> Void)?
     /// Set when there are search results to go back to.
@@ -95,7 +99,7 @@ struct DropZone: View {
         VStack(spacing: 0) {
             SketchView(sketch: sketch, width: 164).opacity(problem == nil ? 1 : 0.55).padding(.bottom, 18)
             Text(problem?.headline ?? title).headline(28).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-            Text(problem?.message ?? hint)
+            Text(problem.map { retry == nil ? $0.message : $0.advice } ?? hint)
                 .font(.app(15))
                 .foregroundStyle(Theme.quiet)
                 .multilineTextAlignment(.center)
@@ -119,22 +123,101 @@ struct DropZone: View {
         VStack(spacing: 18) {
             HStack(spacing: 11) {
                 Button { model.openClipboard() } label: { Label("Paste link", systemImage: "doc.on.clipboard") }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction)
-                if let search {
-                    Button { NotificationCenter.default.post(name: .focusLinkField, object: nil) } label: { Label(search, systemImage: "magnifyingglass") }.buttonStyle(LineButton())
+                switch aside {
+                case .search(let words)?:
+                    Button { NotificationCenter.default.post(name: .focusLinkField, object: nil) } label: { Label(words, systemImage: "magnifyingglass") }.buttonStyle(LineButton())
+                case .phone?:
+                    Button { model.showPhone = true } label: { Label("From your phone", systemImage: "iphone") }.buttonStyle(LineButton())
+                case nil:
+                    EmptyView()
                 }
             }
             if let offer = model.clipboardOffer { ClipboardChip(offer: offer) }
         }
     }
 
+    @ViewBuilder
     private func recovery(_ problem: Problem) -> some View {
+        if problem.wantsSignIn, let retry {
+            VStack(spacing: 16) {
+                HStack(spacing: 10) {
+                    SignInMenu(retry: retry)
+                    if problem.kind == .cookies { DiskAccessButton() }
+                    Button("Try again", action: retry).buttonStyle(LineButton())
+                    if let back { Button("Back", action: back).buttonStyle(LineButton()) }
+                    if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton()) }
+                }
+                Text(SignInMenu.note).font(.app(12.5)).foregroundStyle(Theme.faint).multilineTextAlignment(.center).frame(maxWidth: 470).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            buttons(problem)
+        }
+    }
+
+    private func buttons(_ problem: Problem) -> some View {
         HStack(spacing: 10) {
             if problem.canRetry, let retry { Button("Try again", action: retry).buttonStyle(MainButton()) }
             if let back { Button("Back to the results", action: back).buttonStyle(LineButton()) }
             if [.age, .signIn, .members, .cookies].contains(problem.kind) { Button("Open Settings") { SettingsWindow.shared.show(.downloads) }.buttonStyle(LineButton()) }
+            if problem.kind == .cookies { DiskAccessButton() }
             if problem.kind == .toolMissing { Button("Open Settings") { SettingsWindow.shared.show(.tools) }.buttonStyle(LineButton()) }
             if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton()) }
         }
+    }
+}
+
+/// Safari's sign-in is out of reach until someone turns on Full Disk Access, deep inside System Settings.
+private struct DiskAccessButton: View {
+    var body: some View {
+        Button("Open System Settings") {
+            if let place = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") { NSWorkspace.shared.open(place) }
+        }
+        .buttonStyle(LineButton())
+    }
+}
+
+/// Lets Encore show Instagram the sign-in from a browser, and tries again at once.
+struct SignInMenu: View {
+    let retry: () -> Void
+    @AppStorage(Pref.instagramCookies) private var choice = BrowserCookies.off.rawValue
+
+    static let note = "Encore reads the sign-in on this Mac and shows it to nobody but Instagram. macOS may ask for your password first. For Safari, allow Encore Full Disk Access in System Settings."
+
+    var body: some View {
+        Menu {
+            ForEach(BrowserCookies.installed) { browser in
+                Button {
+                    choice = browser.rawValue
+                    retry()
+                } label: {
+                    if browser.rawValue == choice { Label(browser.label, systemImage: "checkmark") } else { Text(browser.label) }
+                }
+            }
+        } label: {
+            Label("Use my sign-in from a browser", systemImage: "person.crop.circle")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(MainButton())
+        .fixedSize()
+    }
+}
+
+extension BrowserCookies {
+    private var program: String {
+        switch self {
+        case .off: return ""
+        case .safari: return "com.apple.Safari"
+        case .chrome: return "com.google.Chrome"
+        case .firefox: return "org.mozilla.firefox"
+        case .edge: return "com.microsoft.edgemac"
+        case .brave: return "com.brave.Browser"
+        }
+    }
+
+    /// Those that are on this Mac.
+    @MainActor static var installed: [BrowserCookies] {
+        allCases.filter { $0 != .off && NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.program) != nil }
     }
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tries Encore for real: an update, quitting, a link from an iPhone, the player and the uninstaller.
+# Tries Encore for real: an update, quitting, a link from an iPhone, a reel, the player and the uninstaller.
 #   scripts/tryout.sh <folder for pictures>
 # It replaces the Encore in Applications and removes it in the end, with its tools and settings. That's why
 # it only runs on build machines.
@@ -19,6 +19,7 @@ ICON="$HOME/Desktop/Encore"
 SUPPORT="$HOME/Library/Application Support/Encore"
 FILM=https://media.w3.org/2010/05/sintel/trailer.mp4
 OTHER_FILM=https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+REEL=https://www.instagram.com/reel/DhV5dIqT0eC/
 WORK="$(mktemp -d)"
 RESULT=0
 
@@ -141,6 +142,20 @@ check "one from the Share menu arrives" curl -sf -F link="$OTHER_FILM" "${PAGE}a
 is_saved() { [[ "$(count_saved)" -gt "$SAVED" ]]; }
 check "it was saved" within 60 is_saved
 sleep 2; photograph saved; xcrun simctl openurl "$PHONE" "$PAGE" || true; sleep 15; xcrun simctl io "$PHONE" screenshot "$OUT/iphone-whole.png" || true
+
+# A reel, opened in the window and sent from the phone. Instagram turns some build machines away, which says nothing about Encore.
+open "encore://add?url=$REEL"; sleep 15; photograph reel
+SAVED="$(count_saved)"
+curl -s -F link="$REEL" "${PAGE}video"; echo
+if within 150 is_saved; then
+  NEWEST="$(ls -t "$HOME/Movies/Encore/"*.mp4 | head -1)"
+  codecs() { "$(find "$SUPPORT/Tools" -name ffprobe -type f | head -1)" -v error -show_entries stream=codec_name -of csv=p=0 "$1" | sort | tr '\n' ' '; }
+  plays_everywhere() { [[ "$(codecs "$NEWEST")" == *"aac "*"h264 "* ]]; }
+  say "saved  ${NEWEST##*/}, $(codecs "$NEWEST")"
+  check "a reel was saved as a film that plays everywhere" plays_everywhere
+else
+  say "note   Instagram didn't hand out a reel here"
+fi
 pkill -x Encore || true; within 10 is_gone || true
 
 # The player, with a song and a film made on the spot. The Intel machines have no graphics chip for it.

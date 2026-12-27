@@ -13,6 +13,12 @@ struct Reader: Sendable {
             return try await ask(link.url, isList: true)
         case .video(_, let list?, _) where wholePlaylist:
             return try await ask(Link.playlist(id: list).url, isList: true)
+        case .instagram(let post):
+            return try await InstagramReader(tools: tools, settings: settings).read(post)
+        case .instagramShare(let address):
+            return try await InstagramReader(tools: tools, settings: settings).read(InstagramReader.follow(address))
+        case .other(let page) where Site(of: page) == .instagram:
+            throw Problem(.notAPost, details: page.absoluteString, site: .instagram)
         default:
             return try await ask(link.url, isList: wholePlaylist)
         }
@@ -44,14 +50,15 @@ struct Reader: Sendable {
     private func ask(_ address: URL, isList: Bool, fast: Bool) async throws -> ProbeResult {
         let arguments = EngineArguments.probe(address, tools: tools, settings: settings, wholePlaylist: isList, fast: fast)
         let result = try await HelperProcess.capture(tools.ytdlp, arguments, environment: tools.environment)
+        let site = Site(of: address)
         guard let json = try? JSON(text: result.output), json["id"].exists || json["entries"].exists else {
-            throw Problem.classify(result.errors)
+            throw Problem.classify(result.errors).on(site)
         }
         let probe = try ProbeResult(json: json, asked: address)
         if case .media(let info) = probe {
             if info.isLive { throw Problem(.live) }
             if info.isUpcoming { throw Problem(.upcoming) }
-            guard !info.streams.isEmpty else { throw result.errors.isEmpty ? Problem(.siteChanged) : Problem.classify(result.errors) }
+            guard !info.streams.isEmpty else { throw (result.errors.isEmpty ? Problem(.siteChanged) : Problem.classify(result.errors)).on(site) }
             PageStore.save(result.output, for: info.page)
         }
         return probe
@@ -82,6 +89,12 @@ enum PageStore {
         try? FileManager.default.createDirectory(at: Places.pages, withIntermediateDirectories: true)
         try? text.write(to: file(for: page), atomically: true, encoding: .utf8)
         tidy()
+    }
+
+    /// What was read about a page not long ago.
+    static func fresh(_ page: URL) -> String? {
+        let place = file(for: page)
+        return isFresh(place) ? try? String(contentsOf: place, encoding: .utf8) : nil
     }
 
     /// Copies the saved answer for a page into a download's own folder, so tidying up can't take it away.

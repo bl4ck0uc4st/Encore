@@ -317,7 +317,7 @@ final class DownloadQueue: ObservableObject {
                 self.finish(item, result)
             } catch {
                 guard item.run == run else { return }
-                await self.stopped(item, Problem.wrap(error))
+                await self.stopped(item, Problem.wrap(error).on(request.site))
             }
         }
     }
@@ -331,10 +331,10 @@ final class DownloadQueue: ObservableObject {
         if problem.kind == .cancelled {
             item.phase = .paused
         } else if problem.mayNeedUpdate, !item.triedUpdate {
-            // Most sudden failures mean YouTube changed and yt-dlp already has a fix.
+            // Most sudden failures mean the site changed and yt-dlp already has a fix.
             item.triedUpdate = true
-            let isYouTube = item.request.isYouTube || item.request.isSong
-            item.phase = .finishing(isYouTube ? "YouTube changed something. Getting the newest tools" : "Getting the newest tools", nil)
+            let site = item.request.site
+            item.phase = .finishing(site == .other ? "Getting the newest tools" : "\(site.name) changed something. Getting the newest tools", nil)
             let updated = await tools.refreshAfterSiteChange(since: item.started)
             guard item.run == run else { return }
             item.phase = updated ? .waiting : .failed(problem)
@@ -408,7 +408,8 @@ final class DownloadQueue: ObservableObject {
         if group.writesPlaylist, files.count > 1, let list = writePlaylist(group, songs: files, folder: folder) { files.append(list) }
         let songs = files.filter { $0.pathExtension != "m3u8" }
         let kind = done[0].request.isVideo ? "video" : "song"
-        let entry = HistoryItem(id: group.id, kind: .collection, title: group.name, subtitle: group.isSpotify ? "Spotify" : "YouTube",
+        let source = group.isSpotify ? "Spotify" : (done[0].request.site == .instagram ? "Instagram" : "YouTube")
+        let entry = HistoryItem(id: group.id, kind: .collection, title: group.name, subtitle: source,
                                 summary: Wording.count(songs.count, kind), files: files.map { $0.path(percentEncoded: false) },
                                 folder: folder.path(percentEncoded: false),
                                 bytes: songs.reduce(0) { $0 + Places.size(of: $1) },

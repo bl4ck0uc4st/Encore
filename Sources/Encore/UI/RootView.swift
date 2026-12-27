@@ -12,7 +12,7 @@ struct RootView: View {
             Sidebar().frame(width: 220)
             ZStack(alignment: .bottom) {
                 VStack(spacing: 0) {
-                    TopBar().environmentObject(model.desk).environmentObject(model.spotify)
+                    TopBar().environmentObject(model.current).environmentObject(model.spotify)
                     screen.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
                 ToastBar().padding(.bottom, 84)
@@ -59,8 +59,9 @@ struct RootView: View {
         case .home: HomeScreen().environmentObject(model.queue).environmentObject(model.history)
         case .video: MediaScreen(isAudio: false).environmentObject(model.desk)
         case .audio: MediaScreen(isAudio: true).environmentObject(model.desk)
-        case .trim: TrimScreen().environmentObject(model.desk)
+        case .trim: TrimScreen().environmentObject(model.source)
         case .spotify: SpotifyScreen().environmentObject(model.spotify)
+        case .instagram: InstagramScreen().environmentObject(model.instagram)
         case .downloads: DownloadsScreen().environmentObject(model.queue).environmentObject(model.history)
         }
     }
@@ -104,6 +105,7 @@ private struct DropHint: View {
 
 struct Sidebar: View {
     @EnvironmentObject private var model: AppModel
+    @LocalState private var height: CGFloat = 820
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -120,30 +122,48 @@ struct Sidebar: View {
             .padding(.leading, 9)
             .padding(.bottom, 22)
             .accessibilityLabel("Encore, home")
-            VStack(spacing: 3) {
-                ForEach(AppSection.allCases, id: \.self) { section in
-                    SidebarRow(title: section.title, symbol: section.symbol, isSelected: model.section == section, action: { model.section = section }) {
-                        if section == .downloads { QueueBadge(isSelected: model.section == .downloads).environmentObject(model.queue) }
+            // With an update waiting and music playing, the smallest window can't show every row at once.
+            ScrollView {
+                VStack(spacing: 3) {
+                    ForEach(AppSection.allCases, id: \.self) { section in
+                        SidebarRow(title: section.title, symbol: section.symbol, isSelected: model.section == section, action: { model.section = section }) {
+                            if section == .downloads { QueueBadge(isSelected: model.section == .downloads).environmentObject(model.queue) }
+                        }
                     }
+                    Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, isLow ? 9 : 15)
+                    PhoneRow().environmentObject(model.phone)
+                    SidebarRow(title: "Settings", symbol: "slider.horizontal.3", isSelected: false, action: { SettingsWindow.shared.show() }) { EmptyView() }
                 }
             }
-            Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 18)
-            VStack(spacing: 3) {
-                PhoneRow().environmentObject(model.phone)
-                SidebarRow(title: "Settings", symbol: "slider.horizontal.3", isSelected: false, action: { SettingsWindow.shared.show() }) { EmptyView() }
-            }
-            Spacer(minLength: 12)
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: .infinity, alignment: .top)
             VStack(spacing: 12) {
                 UpdateCard().environmentObject(model.updater)
                 if let stage = model.stage, !model.isPlayerOpen { NowPlayingCard(stage: stage) }
                 LookSwitch()
             }
+            .padding(.top, 12)
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 16)
         .frame(maxHeight: .infinity)
         .background(Theme.chrome)
         .overlay(alignment: .trailing) { Rectangle().fill(Theme.line).frame(width: 1) }
+        .environment(\.sidebarRowHeight, isLow ? 36 : 41)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    }
+
+    private var isLow: Bool { height < 760 }
+}
+
+private struct SidebarRowHeight: EnvironmentKey { static let defaultValue: CGFloat = 41 }
+
+extension EnvironmentValues {
+    /// Rows move closer together in a low window.
+    var sidebarRowHeight: CGFloat {
+        get { self[SidebarRowHeight.self] }
+        set { self[SidebarRowHeight.self] = newValue }
     }
 }
 
@@ -154,6 +174,7 @@ struct SidebarRow<End: View>: View {
     let action: () -> Void
     @ViewBuilder let end: End
     @LocalState private var hovering = false
+    @Environment(\.sidebarRowHeight) private var height
 
     var body: some View {
         Button(action: action) {
@@ -164,7 +185,7 @@ struct SidebarRow<End: View>: View {
             }
             .foregroundStyle(isSelected ? Theme.softInk : (hovering ? Theme.text : Theme.quiet))
             .padding(.leading, 12)
-            .frame(height: 41)
+            .frame(height: height)
             .overlay(alignment: .trailing) { end.padding(.trailing, 10) }
             .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(isSelected ? Theme.soft : (hovering ? Theme.hover : .clear)))
             .contentShape(Rectangle())
@@ -230,7 +251,7 @@ struct TopBar: View {
     private var text: Binding<String> {
         switch model.section {
         case .home, .downloads: return $loose
-        case .video, .audio, .trim: return $desk.text
+        case .video, .audio, .trim, .instagram: return $desk.text
         case .spotify: return $spotify.text
         }
     }
@@ -239,7 +260,7 @@ struct TopBar: View {
         switch model.section {
         case .home, .downloads: return false
         case .spotify: return spotify.state == .reading
-        case .video, .audio, .trim:
+        case .video, .audio, .trim, .instagram:
             if case .search(let page) = desk.state { return page.isLooking }
             return desk.isReading
         }
@@ -250,7 +271,7 @@ struct TopBar: View {
         return page.words
     }
 
-    private var holdsMedia: Bool { [.video, .audio, .trim].contains(model.section) }
+    private var holdsMedia: Bool { [.video, .audio, .trim, .instagram].contains(model.section) }
     private var back: (() -> Void)? { holdsMedia ? model.wayBack : nil }
 
     var body: some View {
@@ -283,6 +304,7 @@ struct TopBar: View {
         case .audio: return "Paste a link or search for a song"
         case .trim: return "Paste a link to trim, or search YouTube"
         case .spotify: return "Paste a Spotify playlist, album or song"
+        case .instagram: return "Paste a link to a reel or a post"
         default: return "Paste a link or search YouTube"
         }
     }

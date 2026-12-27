@@ -247,7 +247,7 @@ final class TrimDesk: ObservableObject {
             options.shape = shape
             options.framing = framing
             options.ratio = media.ratio
-            return .video(options)
+            return .video(media.suited(options))
         }
         func request(_ title: String, _ length: Double, _ work: DownloadRequest.Work) -> DownloadRequest {
             DownloadRequest(page: media.page, title: title, subtitle: maker, artwork: media.artwork, duration: length, isYouTube: media.isYouTube,

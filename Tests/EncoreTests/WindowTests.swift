@@ -173,6 +173,92 @@ struct WindowTests {
         #expect(model.trim.plan.ranges == [ClipRange(start: 20, end: 30)])
     }
 
+    private var reel: MediaInfo {
+        var info = MediaInfo(id: "DabcdEFG123", page: InstagramPost(kind: .reel, id: "DabcdEFG123").page, title: "A reel", channel: "@someone", duration: 40, isYouTube: false)
+        info.caption = "A reel\nWith a second line, and a third that goes on for longer than one would think it might."
+        info.artist = "Someone"
+        info.streams = [(1080, 1920, VideoCodec.vp9), (720, 1280, .h264)].map { width, height, codec in
+            var stream = MediaStream(id: "\(width)")
+            (stream.width, stream.height, stream.video, stream.bytes) = (width, height, codec, 9_000_000)
+            return stream
+        }
+        return info
+    }
+
+    private var post: PlaylistInfo {
+        let page = InstagramPost(kind: .post, id: "CabcdEFG456")
+        return PlaylistInfo(id: page.id, page: page.page, title: "Three evenings by the sea", channel: "@someone", entries: (1...3).map { item in
+            var media = reel
+            media.page = InstagramPost(kind: .post, id: page.id, item: item).page
+            media.siblings = 3
+            return PlaylistEntry(id: "v\(item)", page: media.page, title: media.title, channel: media.channel, duration: 40, media: media)
+        })
+    }
+
+    /// A reel has a screen of its own. Return saves the video, or the sound if that's what's wanted.
+    @Test func savesAReelOrItsSound() async throws {
+        defer { window.close() }
+        model.section = .instagram
+        model.instagram.show(.ready(reel), text: reel.page.absoluteString, quality: 1080)
+        try await settle()
+        window.makeFirstResponder(nil)
+        model.tools.pretend(.installing, rows: [:], versions: [:])
+        press("\r", code: 36)
+        #expect(await eventually(within: 3) { model.queue.items.count == 1 }, "\(focus)")
+        guard case .video(let options)? = model.queue.items.first?.request.work else { Issue.record("no video"); return }
+        #expect(options.shortSide == 1080 && options.convertForApple)
+        model.instagram.wantsSound = true
+        try await settle()
+        window.makeFirstResponder(nil)
+        press("\r", code: 36)
+        #expect(await eventually(within: 3) { model.queue.items.count == 2 }, "\(focus)")
+        guard case .audio? = model.queue.items.last?.request.work else { Issue.record("no sound"); return }
+        #expect(model.queue.items.last?.request.folder == Pref.folder(forMusic: true))
+        // The video from YouTube is still where it was.
+        #expect(model.desk.state == .empty)
+    }
+
+    /// The scissors take whatever was open on the last screen, and the way back leads there again.
+    @Test func trimTakesTheReelAlong() async throws {
+        defer { window.close() }
+        model.desk.show(.ready(media), text: "https://youtu.be/dQw4w9WgXcQ", quality: 1080)
+        model.section = .instagram
+        model.instagram.show(.ready(reel), text: reel.page.absoluteString, quality: 1080)
+        model.openTrim(forSound: true)
+        try await settle()
+        #expect(model.trim.media?.title == "A reel")
+        #expect(model.trim.saving == .sound)
+        #expect(model.current === model.instagram)
+        model.section = .downloads
+        model.section = .trim
+        #expect(model.trim.media?.title == "A reel")
+        model.section = .video
+        #expect(model.desk.media?.title == "A video")
+        model.section = .trim
+        try await settle()
+        #expect(model.trim.media?.title == "A video")
+    }
+
+    /// One video of a post opens at once, and Back shows all of them again with the same ones picked.
+    @Test func opensOneVideoOfAPost() async throws {
+        defer { window.close() }
+        model.section = .instagram
+        model.instagram.show(.list(post), text: post.page.absoluteString)
+        #expect(model.instagram.chosen == ["v1", "v2", "v3"])
+        model.instagram.chosen = ["v2"]
+        #expect(model.wayBack == nil)
+        model.instagram.open(post.entries[1], of: post)
+        try await settle()
+        #expect(model.instagram.media?.page == post.entries[1].page)
+        #expect(model.instagram.text.hasSuffix("?img_index=2"))
+        #expect(model.instagram.surroundingList == .instagram(InstagramPost(kind: .post, id: "CabcdEFG456")))
+        model.wayBack?()
+        try await settle()
+        #expect(model.instagram.list == post)
+        #expect(model.instagram.chosen == ["v2"])
+        #expect(model.section == .instagram)
+    }
+
     /// The mouse takes the ends of the film and puts them down somewhere else.
     @Test func draggingTrims() async throws {
         defer { window.close() }
@@ -210,6 +296,14 @@ struct WindowTests {
                 model.section = section
                 model.desk.show(state, text: "")
                 try await check("\(section), \(state)".prefix(60).description)
+            }
+        }
+        model.section = .instagram
+        for state in [MediaDesk.State.empty, .ready(reel), .list(post), .failed(Problem(.age, site: .instagram)), .reading(.init(link: .playlist(id: "PL1")))] {
+            for wantsSound in [false, true] {
+                model.instagram.show(state, text: "")
+                model.instagram.wantsSound = wantsSound
+                try await check("Instagram, \(state)".prefix(60).description)
             }
         }
     }

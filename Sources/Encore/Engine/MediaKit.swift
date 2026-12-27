@@ -35,6 +35,9 @@ struct MediaKit: Sendable {
         var width: Int?
         var height: Int?
         var fps: Double?
+        /// The size of the whole file, and how much of it one second takes.
+        var bytes: Int64?
+        var kbps: Double?
         var isHDR = false
         /// Where an embedded cover sits among the pictures.
         var coverIndex: Int?
@@ -61,17 +64,21 @@ struct MediaKit: Sendable {
         }
     }
 
-    func facts(_ file: URL) async throws -> Facts {
+    /// Files on the web work too. FFmpeg only fetches their first bytes.
+    func facts(_ file: URL, agent: String? = nil) async throws -> Facts {
+        let place = file.isFileURL ? [file.path] : ["-rw_timeout", "8000000"] + (agent.map { ["-user_agent", $0] } ?? []) + [file.absoluteString]
         let result = try await HelperProcess.capture(
             tools.ffprobe,
-            ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,avg_frame_rate,color_transfer:stream_disposition=attached_pic:format=duration",
-             "-of", "json", file.path],
+            ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,avg_frame_rate,color_transfer:stream_disposition=attached_pic:format=duration,size,bit_rate",
+             "-of", "json"] + place,
             environment: tools.environment)
         guard result.exit.isSuccess, let json = try? JSON(text: result.output) else {
             throw Problem(.converting, details: result.errors.joined(separator: "\n"))
         }
         var facts = Facts()
         facts.duration = json["format"]["duration"].string.flatMap(Double.init)
+        facts.bytes = json["format"]["size"].string.flatMap(Int64.init)
+        facts.kbps = json["format"]["bit_rate"].string.flatMap(Double.init).map { $0 / 1000 }
         var pictures = 0
         for stream in json["streams"].array {
             defer { if stream["codec_type"].string == "video" { pictures += 1 } }
@@ -236,7 +243,11 @@ struct MediaKit: Sendable {
 
     /// Converts the picture so QuickTime and Photos can open it. The Mac's own video chip does this
     /// quickly. Where there is none, as on a virtual Mac, the processor does the same more slowly.
-    func convertForApple(_ input: URL, to output: URL, facts: Facts, progress: @escaping @Sendable (Double) -> Void) async throws {
+    /// A short one `forSharing` becomes H.264, which every phone, chat and website takes.
+    func convertForApple(_ input: URL, to output: URL, facts: Facts, forSharing: Bool = false, progress: @escaping @Sendable (Double) -> Void) async throws {
+        if forSharing, !facts.isHDR, (facts.duration ?? .infinity) <= 600 {
+            return try await run(Self.sharingArguments(input, output, facts), length: facts.duration, progress: progress)
+        }
         do {
             try await run(Self.appleArguments(input, output, facts, onChip: true), length: facts.duration, progress: progress)
         } catch let problem as Problem where problem.kind == .converting {
@@ -244,9 +255,23 @@ struct MediaKit: Sendable {
         }
     }
 
+    private static func picks(_ input: URL, _ facts: Facts) -> [String] {
+        ["-i", input.path, "-map", "0:V:0", "-map", "0:a?", "-map", "0:s?"]
+            + (facts.coverIndex.map { ["-map", "0:v:\($0)", "-c:v:1", "copy", "-disposition:v:1", "attached_pic"] } ?? [])
+    }
+
+    /// The picture came with little data, so a small file already keeps all of it.
+    static func sharingArguments(_ input: URL, _ output: URL, _ facts: Facts) -> [String] {
+        var list = picks(input, facts) + ["-c:v:0", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt:v:0", "yuv420p"]
+        if let kbps = facts.kbps, kbps > 0 {
+            let most = Int(max(2500, kbps * 3))
+            list += ["-maxrate:v:0", "\(most)k", "-bufsize:v:0", "\(most * 2)k"]
+        }
+        return list + ["-c:a", "copy", "-c:s", "copy", "-map_metadata", "0", "-movflags", "+faststart", output.path]
+    }
+
     static func appleArguments(_ input: URL, _ output: URL, _ facts: Facts, onChip: Bool) -> [String] {
-        var list = ["-i", input.path, "-map", "0:V:0", "-map", "0:a?", "-map", "0:s?"]
-        if let cover = facts.coverIndex { list += ["-map", "0:v:\(cover)", "-c:v:1", "copy", "-disposition:v:1", "attached_pic"] }
+        var list = picks(input, facts)
         if onChip {
             let lines = min(facts.width ?? 3840, facts.height ?? 2160)
             let base: Double

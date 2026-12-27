@@ -28,7 +28,7 @@ struct MediaScreen: View {
         DropZone(sketch: isAudio ? .audio : .video,
                  title: isAudio ? "Paste a link for its sound" : "Paste a YouTube link",
                  hint: isAudio ? "A song, a video or a whole album. You pick the format next." : "You see every quality with its size before anything downloads.",
-                 search: isAudio ? "Search for a song" : "Search YouTube",
+                 aside: .search(isAudio ? "Search for a song" : "Search YouTube"),
                  problem: problem,
                  retry: desk.retry,
                  back: problem == nil ? nil : model.wayBack)
@@ -59,7 +59,7 @@ private struct ReadingPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text(preview.isSlow ? "Still reading. YouTube can be slow." : "Reading the link").headline(18)
+                    Text(preview.isSlow ? "Still reading. \(preview.link.site.name) can be slow." : "Reading the link").headline(18)
                     Spacer()
                     Button("Cancel") { model.goBack() }.buttonStyle(LineButton(isSmall: true))
                 }
@@ -83,6 +83,16 @@ private struct ReadingPage: View {
 
 // MARK: - Shared layout
 
+/// How much room there is next to the picture. In a small window the choices leave something out.
+private struct ChoicesWidth: EnvironmentKey { static let defaultValue: CGFloat = 600 }
+
+extension EnvironmentValues {
+    var choicesWidth: CGFloat {
+        get { self[ChoicesWidth.self] }
+        set { self[ChoicesWidth.self] = newValue }
+    }
+}
+
 /// The picture on the left, the choices on the right, and a bar with the button under both.
 struct MediaColumns<Picture: View, Choices: View, Bar: View>: View {
     let isAudio: Bool
@@ -97,7 +107,7 @@ struct MediaColumns<Picture: View, Choices: View, Bar: View>: View {
                 ScrollView {
                     HStack(alignment: .top, spacing: 26) {
                         VStack(alignment: .leading, spacing: 11) { picture }.frame(width: left, alignment: .leading)
-                        choices.frame(maxWidth: .infinity, alignment: .topLeading)
+                        choices.frame(maxWidth: .infinity, alignment: .topLeading).environment(\.choicesWidth, space.size.width - 64 - 26 - left)
                     }
                     .padding(.horizontal, 32)
                     .padding(.top, 5)
@@ -371,7 +381,7 @@ struct VideoPage: View {
 
     private var conversionHint: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("YouTube stores this size as \(pickedCodec?.label ?? "AV1"), which QuickTime on this Mac can't open. IINA and VLC can.").fixedSize(horizontal: false, vertical: true)
+            Text("\(media.site.name) stores this size as \(pickedCodec?.label ?? "AV1"), which QuickTime on this Mac can't open. IINA and VLC can.").fixedSize(horizontal: false, vertical: true)
             ChoiceChip(title: "Convert it for QuickTime and Photos, takes longer", symbol: "arrow.triangle.2.circlepath", isOn: $convertForApple)
         }
         .font(.app(13))
@@ -423,26 +433,14 @@ struct AudioPage: View {
         } choices: {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHead("Save it as").padding(.bottom, 11)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)], spacing: 11) {
-                    ForEach(AudioFormat.allCases) { option in
-                        FormatCard(format: option, size: Wording.bytes(Int64(bytes(option))), isSelected: option == format) { formatName = option.rawValue }
-                    }
-                }
-                if format == .mp3 {
-                    HStack(spacing: 13) {
-                        Text("MP3 quality").font(.app(13.5, .bold))
-                        Segments(AudioFormat.bitrates.map { ($0, "\($0)") }, selection: $bitrate, label: "MP3 quality in kilobits per second").frame(width: 250)
-                        Text("kbit/s").foregroundStyle(Theme.quiet)
-                    }
-                    .padding(.top, 15)
-                }
+                SoundFormats(media: media)
                 SectionHead("Include").padding(.top, 20).padding(.bottom, 9)
                 FlowRow(spacing: 9) {
                     ChoiceChip(title: "Cover and details", symbol: "photo", isOn: $extras).disabled(!format.holdsArtwork)
                     if canSplit { ChoiceChip(title: "One song per chapter (\(media.chapters.count))", symbol: "list.number", isOn: $desk.splitChapters) }
                     if media.isYouTube { ChoiceChip(title: "Cut talking and sponsors", symbol: "scissors", isOn: $skipSponsors).disabled((canSplit && desk.splitChapters) || isRingtone) }
                 }
-                Text("YouTube's sound is already compressed. A bigger file won't sound better than M4A.")
+                Text("\(media.site.name)'s sound is already compressed. A bigger file won't sound better than M4A.")
                     .font(.app(13)).foregroundStyle(Theme.quiet).padding(.top, 15).fixedSize(horizontal: false, vertical: true)
             }
         } bar: {
@@ -454,18 +452,11 @@ struct AudioPage: View {
         }
     }
 
-    private var summary: String { "\(format.label), \(Wording.bytes(Int64(bytes(format))))" }
+    private var summary: String { "\(format.label), \(Wording.bytes(media.size(as: format, bitrate: bitrate, clip: desk.clip)))" }
 
     private var buttonTitle: String {
         if isRingtone { return "Make the ringtone" }
         return canSplit && desk.splitChapters ? "Download \(media.chapters.count) songs" : "Download"
-    }
-
-    private func bytes(_ format: AudioFormat) -> Double {
-        let length = format == .ringtone ? desk.clip.length : media.duration ?? 240
-        if format == .m4a, let real = media.soundBytes(codecPrefix: "mp4a") { return Double(real) }
-        if format == .opus, let real = media.soundBytes(codecPrefix: "opus") { return Double(real) }
-        return max(1, length * format.bytesPerSecond(mp3Bitrate: bitrate))
     }
 
     private func download() {
@@ -495,17 +486,57 @@ extension AudioFormat {
     }
 }
 
+extension MediaInfo {
+    /// Exact where the sound is kept as it is, and close where it's converted.
+    func size(as format: AudioFormat, bitrate: Int, clip: ClipRange) -> Int64 {
+        if format == .m4a, let real = soundBytes(codecPrefix: "mp4a") { return real }
+        if format == .opus, let real = soundBytes(codecPrefix: "opus") { return real }
+        return Int64(max(1, (format == .ringtone ? clip.length : duration ?? 240) * format.bytesPerSecond(mp3Bitrate: bitrate)))
+    }
+}
+
+/// Every format the sound can become, with its size, and how good an MP3 should be.
+struct SoundFormats: View {
+    let media: MediaInfo
+    @EnvironmentObject private var desk: MediaDesk
+    @AppStorage(Pref.audioFormat) private var formatName = AudioFormat.m4a.rawValue
+    @AppStorage(Pref.bitrate) private var bitrate = 320
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)], spacing: 11) {
+                ForEach(AudioFormat.allCases) { option in
+                    FormatCard(format: option, note: option.shortNote(on: media.site), size: Wording.bytes(media.size(as: option, bitrate: bitrate, clip: desk.clip)),
+                               isSelected: option.rawValue == formatName) { formatName = option.rawValue }
+                }
+            }
+            if formatName == AudioFormat.mp3.rawValue {
+                HStack(spacing: 13) {
+                    Text("MP3 quality").font(.app(13.5, .bold))
+                    Segments(AudioFormat.bitrates.map { ($0, "\($0)") }, selection: $bitrate, label: "MP3 quality in kilobits per second").frame(width: 250)
+                    Text("kbit/s").foregroundStyle(Theme.quiet)
+                }
+            }
+        }
+    }
+}
+
 private struct FormatCard: View {
     let format: AudioFormat
+    let note: String
     let size: String
     let isSelected: Bool
     let action: () -> Void
+    @Environment(\.choicesWidth) private var room
     @LocalState private var hovering = false
+
+    /// Two cards in a small window have no place for the note, so the size takes it.
+    private var isTight: Bool { room < 530 }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: isTight ? 11 : 12) {
                 Group {
                     if format == .ringtone { Image(systemName: "bell").font(.system(size: 16, weight: .semibold)) } else { Text(format.label).font(.app(12.5, .bold)).tracking(-0.2) }
                 }
@@ -513,13 +544,13 @@ private struct FormatCard: View {
                 .frame(width: 44, height: 44)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(format.tint.wash))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(format == .m4a ? "M4A, the original" : format.label).font(.app(14.5, .bold)).tracking(-0.2).lineLimit(1)
-                    Text(format.shortNote).font(.app(12.5)).foregroundStyle(Theme.quiet).lineLimit(1)
+                    Text(format == .m4a ? "M4A, the original" : format.label).font(.app(14.5, .bold)).tracking(-0.2).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(isTight ? size : note).font(.app(12.5)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1)
                 }
-                Spacer(minLength: 4)
-                Text(size).font(.app(12.5, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize()
+                Spacer(minLength: isTight ? 0 : 4)
+                if !isTight { Text(size).font(.app(12.5, .semibold)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize() }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, isTight ? 12 : 14)
             .frame(height: 70)
             .background(shape.fill(isSelected ? Theme.soft : (hovering ? Theme.hover : Theme.card)))
             .overlay(shape.strokeBorder(isSelected ? Theme.main : Theme.line, lineWidth: isSelected ? 2 : 1))
@@ -536,24 +567,35 @@ private struct FormatCard: View {
 // MARK: - Clips
 
 /// Leads to the timeline, where only a part can be kept.
-private struct TrimCard: View {
+struct TrimCard: View {
     let media: MediaInfo
     let isAudio: Bool
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
         if (media.duration ?? 0) > 3 {
-            HStack(spacing: 12) {
-                Emblem(symbol: "scissors", tint: .violet, size: 38)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Only need a part?").font(.app(14.5, .bold)).tracking(-0.2)
-                    Text(isAudio ? "Pick it on the timeline" : "Pick it on the timeline, or make a GIF").font(.app(12.5)).foregroundStyle(Theme.quiet).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Button("Trim") { model.openTrim(forSound: isAudio) }.buttonStyle(LineButton(isSmall: true))
+            // Next to an upright picture there's little room.
+            ViewThatFits(in: .horizontal) {
+                row(isAudio ? "Pick it on the timeline" : "Pick it on the timeline, or make a GIF")
+                row(isAudio ? "Trim it first" : "Trim it, or make a GIF")
+                row(isAudio ? "Pick it on the timeline" : "Trim it, or make a GIF", hasEmblem: false)
+                row(isAudio ? "Trim it first" : "Or make a GIF", title: "Only a part?", hasEmblem: false)
             }
             .padding(13)
             .cardStyle()
+        }
+    }
+
+    private func row(_ note: String, title: String = "Only need a part?", hasEmblem: Bool = true) -> some View {
+        HStack(spacing: 12) {
+            if hasEmblem { Emblem(symbol: "scissors", tint: .violet, size: 38) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.app(14.5, .bold)).tracking(-0.2)
+                Text(note).font(.app(12.5)).foregroundStyle(Theme.quiet)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            Button("Trim") { model.openTrim(forSound: isAudio) }.buttonStyle(LineButton(isSmall: true))
         }
     }
 }

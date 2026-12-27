@@ -4,6 +4,23 @@ enum SpotifyKind: String, Codable, Hashable {
     case track, album, playlist, artist
 }
 
+/// A reel, or a post that may hold several pictures and videos, on Instagram.
+struct InstagramPost: Hashable, Sendable {
+    enum Kind: String, Hashable, Sendable {
+        case reel
+        case post = "p"
+    }
+
+    var kind: Kind
+    var id: String
+    /// Which picture or video of the post. It counts from 1, the way Instagram does.
+    var item: Int?
+
+    /// The clean page address, without the part that says who shared it.
+    var page: URL { URL(string: "https://www.instagram.com/\(kind.rawValue)/\(id)/" + (item.map { "?img_index=\($0)" } ?? ""))! }
+    var whole: InstagramPost { InstagramPost(kind: kind, id: id) }
+}
+
 /// What a pasted address points to.
 enum Link: Hashable {
     case video(id: String, list: String?, music: Bool)
@@ -11,6 +28,9 @@ enum Link: Hashable {
     case channel(URL)
     case spotify(SpotifyKind, String)
     case spotifyShort(URL)
+    case instagram(InstagramPost)
+    /// One from Instagram's Share button, which leads to a reel or post.
+    case instagramShare(URL)
     case other(URL)
 
     var isSpotify: Bool {
@@ -27,6 +47,18 @@ enum Link: Hashable {
         }
     }
 
+    /// Everything on Instagram, also what Encore can't use from there.
+    var isInstagram: Bool { site == .instagram }
+
+    var site: Site {
+        switch self {
+        case .video, .playlist, .channel: return .youTube
+        case .instagram, .instagramShare: return .instagram
+        case .spotify, .spotifyShort: return .other
+        case .other(let url): return Site(of: url)
+        }
+    }
+
     /// The clean page address, without tracking parameters.
     var url: URL {
         switch self {
@@ -36,7 +68,9 @@ enum Link: Hashable {
             return URL(string: "https://www.youtube.com/playlist?list=\(id)")!
         case .spotify(let kind, let id):
             return URL(string: "https://open.spotify.com/\(kind.rawValue)/\(id)")!
-        case .channel(let url), .spotifyShort(let url), .other(let url):
+        case .instagram(let post):
+            return post.page
+        case .channel(let url), .spotifyShort(let url), .instagramShare(let url), .other(let url):
             return url
         }
     }
@@ -48,8 +82,18 @@ enum Link: Hashable {
         case .channel: return "YouTube channel"
         case .spotify(let kind, _): return "Spotify \(kind.rawValue)"
         case .spotifyShort: return "Spotify link"
+        case .instagram(let post): return post.kind == .reel ? "Instagram reel" : "Instagram post"
+        case .instagramShare: return "Instagram link"
         case .other(let url): return "Link from \(url.host()?.replacingOccurrences(of: "www.", with: "") ?? "the web")"
         }
+    }
+}
+
+extension Link {
+    /// Reads an address that Encore made itself. The first video of a post means only that one here, while in a
+    /// pasted address it's just where every post begins.
+    init(page: URL) {
+        if let post = InstagramPost(page) { self = .instagram(post) } else { self = LinkParser.first(in: page.absoluteString) ?? .other(page) }
     }
 }
 
@@ -79,7 +123,7 @@ enum LinkParser {
         if !lower.hasPrefix("http://") && !lower.hasPrefix("https://") {
             guard !text.contains("://"), !text.contains("@") || lower.contains("youtube.com/") else { return nil }
             let known = ["youtube.com/", "www.youtube.com/", "m.youtube.com/", "music.youtube.com/", "youtu.be/",
-                         "open.spotify.com/", "spotify.link/"]
+                         "open.spotify.com/", "spotify.link/", "instagram.com/", "www.instagram.com/", "instagr.am/"]
             let looksLikeAddress = text.range(of: #"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/\S+$"#, options: .regularExpression) != nil
             guard known.contains(where: lower.hasPrefix) || (alone && looksLikeAddress) else { return nil }
             text = "https://" + text
@@ -89,12 +133,13 @@ enum LinkParser {
         if isYouTube(host) { return youTube(parts, host: host) }
         if host == "open.spotify.com" || host == "play.spotify.com" { return spotify(path: parts.path) }
         if ["spotify.link", "www.spotify.link", "spoti.fi", "spotify.app.link"].contains(host) { return .spotifyShort(url) }
+        if isInstagram(host) { return instagram(url) }
         return .other(url)
     }
 
     // MARK: YouTube
 
-    private static func isYouTube(_ host: String) -> Bool {
+    static func isYouTube(_ host: String) -> Bool {
         host == "youtu.be" || ["youtube.com", "youtube-nocookie.com"].contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
@@ -170,6 +215,19 @@ enum LinkParser {
         text.range(of: #"^[A-Za-z0-9_-]{2,64}$"#, options: .regularExpression) != nil
     }
 
+    // MARK: Instagram
+
+    static func isInstagram(_ host: String) -> Bool { ["instagram.com", "instagr.am"].contains { host == $0 || host.hasSuffix("." + $0) } }
+
+    private static func instagram(_ url: URL) -> Link {
+        if var post = InstagramPost(url) {
+            if post.item == 1 { post.item = nil }
+            return .instagram(post)
+        }
+        let path = url.path().split(separator: "/")
+        return path.count > 1 && path[0] == "share" ? .instagramShare(url) : .other(url)
+    }
+
     // MARK: Spotify
 
     private static func spotify(path: String) -> Link? {
@@ -192,5 +250,34 @@ enum LinkParser {
 
     static func isSpotifyID(_ text: String) -> Bool {
         text.range(of: #"^[0-9A-Za-z]{22}$"#, options: .regularExpression) != nil
+    }
+}
+
+extension InstagramPost {
+    /// Reads instagram.com/reel/…, /reels/…, /p/… and /tv/…, also with someone's name in front.
+    init?(_ address: URL) {
+        guard let parts = URLComponents(url: address, resolvingAgainstBaseURL: true), LinkParser.isInstagram(parts.host?.lowercased() ?? "") else { return nil }
+        let kinds: [String: Kind] = ["reel": .reel, "reels": .reel, "p": .post, "tv": .post]
+        var path = parts.path.split(separator: "/").map(String.init)
+        if path.count > 2, path[0] != "share", kinds[path[0].lowercased()] == nil { path.removeFirst() }
+        // /reels/audio/… is the page of a song, not a reel.
+        guard path.count > 1, let kind = kinds[path[0].lowercased()], path[1] != "audio",
+              path[1].range(of: #"^[A-Za-z0-9_-]{5,64}$"#, options: .regularExpression) != nil else { return nil }
+        let number = parts.queryItems?.first { $0.name == "img_index" }?.value.flatMap(Int.init)
+        self.init(kind: kind, id: path[1], item: number.flatMap { (1...99).contains($0) ? $0 : nil })
+    }
+
+    /// Finds the post a share link leads to, from where the browser ended up and what it was shown there.
+    init?(arrivedAt place: URL, page: String) {
+        // Someone who isn't signed in can end up at the door, which still says where the way was going.
+        let next = URLComponents(url: place, resolvingAgainstBaseURL: true)?.queryItems?.first { $0.name == "next" }?.value
+        var addresses: [URL?] = [place, next.flatMap { URL(string: $0, relativeTo: URL(string: "https://www.instagram.com"))?.absoluteURL }]
+        for pattern in [#"property="og:url"\s+content="([^"]+)""#, #"rel="canonical"\s+href="([^"]+)""#] {
+            guard let found = page.range(of: pattern, options: .regularExpression) else { continue }
+            addresses.append(page[found].components(separatedBy: "\"").dropLast().last.flatMap(URL.init(string:)))
+        }
+        guard let post = addresses.compactMap({ $0 }).compactMap({ InstagramPost($0) }).first else { return nil }
+        self = post
+        if item == 1 { item = nil }
     }
 }

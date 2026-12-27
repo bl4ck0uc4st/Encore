@@ -109,7 +109,7 @@ final class Updater: ObservableObject {
     /// Set while Encore quits only to come back as the new version.
     private(set) var isRestarting = false
 
-    let current: AppVersion
+    private(set) var current: AppVersion
     private let app: URL
     private let find: () async throws -> AppRelease
     private let fetchFile: (URL, URL, @escaping @Sendable (Int64) -> Void) async throws -> Void
@@ -332,8 +332,9 @@ final class Updater: ObservableObject {
     // MARK: Pictures
 
     /// For previews and screenshots.
-    func pretend(_ phase: Phase, _ release: AppRelease? = nil) {
+    func pretend(_ phase: Phase, _ release: AppRelease? = nil, from version: String? = nil) {
         self.phase = phase
         self.release = release
+        current = version.flatMap(AppVersion.init) ?? current
     }
 }

@@ -20,6 +20,12 @@ struct ArgumentTests {
         return EngineArguments.video(options, isYouTube: isYouTube, exact: exact)
     }
 
+    /// After a ringtone, the next playlist still comes as songs.
+    @Test func savesWholeSongsInAFormatForSongs() {
+        #expect(AudioFormat.forSongs("mp3") == .mp3)
+        #expect(AudioFormat.forSongs("ringtone") == .m4a && AudioFormat.forSongs(nil) == .m4a && AudioFormat.forSongs("tape") == .m4a)
+    }
+
     @Test func passesEveryValueAsItIs() {
         let list = download(video { $0.shortSide = 1080 })
         // Nothing goes through a shell, so nothing is quoted or escaped.

@@ -21,7 +21,7 @@ enum Typed: Equatable {
     }
 
     /// Part of an address, or one Encore can't use. Searching for it would only find nonsense.
-    private static let address = Pattern(#"^[a-z][a-z0-9+.-]*://|^www\..|^spotify:.|^([a-z0-9-]+\.)*(youtube\.com|youtu\.be|spotify\.com|spotify\.link)(/|$)"#)
+    private static let address = Pattern(#"^[a-z][a-z0-9+.-]*://|^www\..|^spotify:.|^([a-z0-9-]+\.)*(youtube\.com|youtu\.be|spotify\.com|spotify\.link|instagram\.com|instagr\.am)(/|$)"#)
 }
 
 /// Video looks on YouTube, Audio on YouTube Music.
@@ -48,7 +48,7 @@ struct SearchResult: Identifiable, Hashable, Sendable {
     /// Only set for videos on other sites, which have no number that YouTube knows.
     var address: URL?
 
-    var link: Link { address.map(Link.other) ?? .video(id: id, list: nil, music: isSong) }
+    var link: Link { address.map(Link.init(page:)) ?? .video(id: id, list: nil, music: isSong) }
 
     /// Covers come in any size, and a list of large ones would be slow.
     var thumbnail: URL? {
@@ -99,9 +99,11 @@ extension SearchPage {
     /// The videos of a playlist, to open one of them.
     init(picking list: PlaylistInfo) {
         self.init(words: list.title, kind: .videos)
-        results = list.entries.filter(\.isAvailable).map { entry in
+        results = list.entries.filter(\.isAvailable).enumerated().map { index, entry in
             let isYouTube = LinkParser.first(in: entry.page.absoluteString)?.isYouTube == true
-            return SearchResult(id: entry.id, title: entry.title, channel: entry.channel, duration: entry.duration, artwork: entry.artwork, address: isYouTube ? nil : entry.page)
+            // The videos of one post all have the same title and the same maker.
+            let maker = entry.media == nil ? entry.channel : "Video \(index + 1) of \(list.entries.count)"
+            return SearchResult(id: entry.id, title: entry.title, channel: maker, duration: entry.duration, artwork: entry.artwork, address: isYouTube ? nil : entry.page)
         }
         phase = .found
         note = "Pick the video you want to trim"

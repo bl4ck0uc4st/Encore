@@ -46,6 +46,17 @@ Sources/Encore
 
 A part that comes out shorter than it should counts as failed, not as finished.
 
+## Instagram
+
+`InstagramReader` asks yt-dlp once, as `Reader` does for YouTube. Without a sign-in the answer leaves a lot out: how long a video is, how big, and what its finished films are made of. So Encore looks into the first bytes of each file with ffprobe, five at a time, which takes a fraction of a second. `InstagramAnswer` puts both together, and from there on a reel is a `MediaInfo` like any other video.
+
+- Instagram keeps its largest pictures in VP9, which QuickTime and Photos don't open. `MediaKit` writes those again as H.264, with a data rate that follows the original's. A film that's H.264 already is taken as it is.
+- The same film is often listed several times, and some posts have no sound at all. Both only show once you look into the files.
+- In a post with several videos, each one is known by its place, as in `?img_index=3`. A download that's repeated the next day still finds the right one.
+- Links from the Share button don't say which post they mean, so Encore follows them first.
+- Hidden, private and deleted posts all get the same empty answer. That's why one message has to cover all three.
+- Answers are kept for some hours, because Instagram soon stops talking to whoever asks a lot. The sign-in from a browser is a separate choice for Instagram, so YouTube's never goes there.
+
 ## Matching songs
 
 `SpotifyPage` reads the public embed page of a song, album or playlist. It holds titles, artists, lengths and covers, and no sound. `SongFinder` searches YouTube Music, and `SongMatcher` compares each result:
@@ -129,11 +140,12 @@ The flag enables the hardened runtime, signs the app and disk image, submits the
 
 `scripts/test.sh` runs the tests and makes sure every one of them had its turn.
 
-Tests can't press **Install and reopen** or hold a phone, so `scripts/tryout.sh` does that part with the real app: it moves Encore from its disk image, installs an update, quits, sends a link from a simulated iPhone, plays a song and a film, trims a video, and uninstalls. It takes Encore's settings with it, so it only runs on build machines. Start **Try it for real** on the Actions page.
+Tests can't press **Install and reopen** or hold a phone, so `scripts/tryout.sh` does that part with the real app: it moves Encore from its disk image, installs an update, quits, sends a link from a simulated iPhone, saves a reel, plays a song and a film, trims a video, and uninstalls. It takes Encore's settings with it, so it only runs on build machines. Start **Try it for real** on the Actions page.
 
 `scripts/snapshots.sh <folder>` photographs every screen with made-up content. `Design/` holds the scripts that draw the rest:
 
 - `make_art.py` draws the app icon, the meadow in the player and the window of the disk image.
+- `make_reels.py` cuts the made-up reels and the little pictures on the timeline from the ones in `Demo/`.
 - `readme.py <folder>` turns the photographs into the pictures in the README.
 - `even_digits.py` gives DM Sans digits of even width, so running numbers don't jitter.
 

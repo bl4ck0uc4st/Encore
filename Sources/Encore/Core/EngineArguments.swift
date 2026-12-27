@@ -22,10 +22,14 @@ struct ToolPaths: Sendable, Hashable {
 
 struct EngineSettings: Sendable, Hashable {
     var cookies = BrowserCookies.off
+    /// Kept apart, so whoever signs in for Instagram doesn't put an account on YouTube at risk.
+    var instagramCookies = BrowserCookies.off
     /// Megabytes per second. Zero means as fast as the connection goes.
     var speedLimit = 0.0
     /// Parts of one file fetched at the same time.
     var connections = 8
+
+    func cookies(for page: URL) -> BrowserCookies { Site(of: page) == .instagram ? instagramCookies : cookies }
 }
 
 /// Builds yt-dlp's command lines. Every value is passed as its own argument, never through a shell.
@@ -39,7 +43,7 @@ enum EngineArguments {
 
     static let fileStem = "media"
 
-    static func common(_ tools: ToolPaths, _ settings: EngineSettings, fast: Bool) -> [String] {
+    static func common(_ tools: ToolPaths, _ cookies: BrowserCookies, fast: Bool) -> [String] {
         var list = ["--ignore-config", "--no-plugin-dirs", "--no-colors", "--encoding", "utf-8",
                     "--cache-dir", tools.cache.appendingPathComponent("yt-dlp").path,
                     "--no-js-runtimes", "--js-runtimes", "deno:\(tools.deno.path)",
@@ -47,18 +51,18 @@ enum EngineArguments {
                     "--socket-timeout", "20"]
         // Asks for each file in 10 MB parts, which lets several parts download at once.
         if fast { list += ["--extractor-args", "youtube:formats=dashy"] }
-        if settings.cookies != .off { list += ["--cookies-from-browser", settings.cookies.rawValue] }
+        if cookies != .off { list += ["--cookies-from-browser", cookies.rawValue] }
         return list
     }
 
     static func probe(_ url: URL, tools: ToolPaths, settings: EngineSettings, wholePlaylist: Bool, fast: Bool = true) -> [String] {
-        common(tools, settings, fast: fast)
+        common(tools, settings.cookies(for: url), fast: fast)
             + ["-J", "--flat-playlist", wholePlaylist ? "--yes-playlist" : "--no-playlist",
                "--ignore-no-formats-error", "--retries", "3", "--extractor-retries", "2", "--", url.absoluteString]
     }
 
     static func search(_ query: String, count: Int, tools: ToolPaths, settings: EngineSettings) -> [String] {
-        common(tools, settings, fast: false)
+        common(tools, settings.cookies, fast: false)
             + ["-J", "--flat-playlist", "--no-warnings", "--", "ytsearch\(count):\(query)"]
     }
 
@@ -67,7 +71,7 @@ enum EngineArguments {
                          tools: ToolPaths, settings: EngineSettings, fast: Bool) -> [String] {
         // yt-dlp applies a speed limit to every part by itself, so a limited download fetches one at a time.
         let parts = fast && settings.speedLimit <= 0 ? max(1, settings.connections) : 1
-        var list = common(tools, settings, fast: fast)
+        var list = common(tools, settings.cookies(for: url), fast: fast)
         list += ["--no-playlist", "-P", staging.path, "-o", "\(fileStem).%(ext)s",
                  "--continue", "--no-overwrites", "--no-mtime",
                  "--retries", "10", "--file-access-retries", "3", "--retry-sleep", "exp=1:20",
@@ -77,6 +81,8 @@ enum EngineArguments {
         // isn't asked for many times either, because reading the page again helps more than waiting.
         if fast { list += ["--abort-on-unavailable-fragments"] }
         if settings.speedLimit > 0 { list += ["--limit-rate", "\(Int(settings.speedLimit * 1_000_000))"] }
+        // Read again, a post hands out all of its videos. Only one of them is wanted.
+        if let item = InstagramPost(url)?.item { list += ["--playlist-items", String(item)] }
         list += selection
         list += report
         if let info { list += ["--load-info-json", info.path] } else { list += ["--", url.absoluteString] }
@@ -138,6 +144,8 @@ enum EngineArguments {
                 choices = ["bv*\(webPicture)+ba\(webSound)", "b[ext=webm]", "bv*+ba", "b"]
             }
         }
+        // Some films elsewhere have no sound at all.
+        if !isYouTube { choices.append("bv*") }
         var list = ["-f", choices.joined(separator: "/"), "-S", order]
 
         switch container {

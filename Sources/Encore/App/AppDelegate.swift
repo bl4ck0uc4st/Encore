@@ -170,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func menuAudio(_ sender: Any?) { showMain(.audio) }
     @objc func menuTrim(_ sender: Any?) { showMain(.trim) }
     @objc func menuSpotify(_ sender: Any?) { showMain(.spotify) }
+    @objc func menuInstagram(_ sender: Any?) { showMain(.instagram) }
     @objc func menuDownloads(_ sender: Any?) { showMain(.downloads) }
     @objc func menuPauseAll(_ sender: Any?) { model.queue.isBusy ? model.queue.pauseAll() : model.queue.resumeAll() }
     @objc func menuRetryAll(_ sender: Any?) { model.queue.retryFailed() }

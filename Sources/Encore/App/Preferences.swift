@@ -18,6 +18,7 @@ enum Pref {
     static let parallel = "parallelDownloads"
     static let speedLimit = "speedLimit"
     static let cookies = "browserCookies"
+    static let instagramCookies = "browserCookiesForInstagram"
     static let nightly = "nightlyTools"
     static let notify = "notifyWhenDone"
     static let clipboard = "offerCopiedLinks"
@@ -51,7 +52,7 @@ enum Pref {
             quality: 1080, container: VideoContainer.mp4.rawValue, audioFormat: AudioFormat.m4a.rawValue,
             songFormat: AudioFormat.m4a.rawValue, bitrate: 320, extras: true, subtitles: false, subtitleLanguage: "en",
             skipSponsors: false, convertForApple: false, showVersions: false, parallel: 3, speedLimit: 0.0,
-            cookies: BrowserCookies.off.rawValue, nightly: false, notify: true, clipboard: true, playlistFile: true,
+            cookies: BrowserCookies.off.rawValue, instagramCookies: BrowserCookies.off.rawValue, nightly: false, notify: true, clipboard: true, playlistFile: true,
             menuBar: true, shortcut: true, addToMusic: false, lastSection: "video", look: Look.system.rawValue, autoUpdate: true,
         ])
     }
@@ -66,6 +67,7 @@ enum Pref {
 
     static func engineSettings(_ defaults: UserDefaults = .standard) -> EngineSettings {
         EngineSettings(cookies: BrowserCookies(rawValue: defaults.string(forKey: cookies) ?? "") ?? .off,
+                       instagramCookies: BrowserCookies(rawValue: defaults.string(forKey: instagramCookies) ?? "") ?? .off,
                        speedLimit: defaults.double(forKey: speedLimit))
     }
 

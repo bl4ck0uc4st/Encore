@@ -493,7 +493,9 @@ private struct SaveChoices: View {
     @AppStorage(Pref.audioFormat) private var formatName = AudioFormat.m4a.rawValue
     @AppStorage(Pref.quickCut) private var isQuick = false
 
-    private var canBeQuick: Bool { trim.shape == .original && !(trim.isJoined && trim.plan.parts.count > 1) && !trim.plan.isWhole }
+    private var canBeQuick: Bool {
+        trim.shape == .original && !(trim.isJoined && trim.plan.parts.count > 1) && !trim.plan.isWhole && media.canStayAsItIs(trim.quality)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {

@@ -61,10 +61,10 @@ struct DownloadEngine: Sendable {
         } else if options.convertForApple, options.container == .mp4 {
             let facts = try await kit.facts(file)
             if !["h264", "hevc"].contains(facts.pictureCodec ?? "h264") {
-                let step = "Converting for QuickTime"
+                let step = request.site == .instagram ? "Converting for every app" : "Converting for QuickTime"
                 report(.stage(step, fraction: 0))
                 let output = staging.appending(path: "finished.mp4")
-                try await kit.convertForApple(file, to: output, facts: facts) { report(.stage(step, fraction: $0)) }
+                try await kit.convertForApple(file, to: output, facts: facts, forSharing: request.site == .instagram) { report(.stage(step, fraction: $0)) }
                 file = output
             }
         }

@@ -35,9 +35,9 @@ extension Color {
     }
 }
 
-/// The five colours that tell things apart. Words in `ink` can be read on `wash`.
+/// The six colours that tell things apart. Words in `ink` can be read on `wash`.
 enum Tint: String, CaseIterable, Hashable {
-    case rose, amber, green, violet, sky
+    case rose, amber, green, violet, orchid, sky
 
     var ink: Color {
         switch self {
@@ -45,6 +45,7 @@ enum Tint: String, CaseIterable, Hashable {
         case .amber: return Color(light: 0xB85408, dark: 0xFFB876)
         case .green: return Color(light: 0x0A7A4C, dark: 0x6FE0A8)
         case .violet: return Color(light: 0x7244CE, dark: 0xC3A6FF)
+        case .orchid: return Color(light: 0xA8259E, dark: 0xF39BEB)
         case .sky: return Color(light: 0x0A71A6, dark: 0x7FD0F7)
         }
     }
@@ -55,6 +56,7 @@ enum Tint: String, CaseIterable, Hashable {
         case .amber: return Color(light: 0xFFEFDD, dark: 0x3B2632)
         case .green: return Color(light: 0xDFF5E9, dark: 0x17342F)
         case .violet: return Color(light: 0xF0EAFD, dark: 0x2D2255)
+        case .orchid: return Color(light: 0xFBE8F8, dark: 0x3A1B49)
         case .sky: return Color(light: 0xE0F1FB, dark: 0x182F4D)
         }
     }
