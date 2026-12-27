@@ -86,7 +86,7 @@ Paste a link, and **Trim** lays the whole video out on a timeline with its pictu
 
 <p><img src="docs/images/instagram.webp" alt="The Instagram screen: an upright reel on the left, its caption and three sizes on the right"></p>
 
-Paste the link of a reel, or of a post with videos, and choose **Video** or **Only the sound**. Public posts work without signing in. The full 1080p comes as an MP4 that opens on your Mac, your phone and everywhere else, because Encore converts what Instagram only has in a newer format.
+Paste the link of a reel, or of a post with videos, and choose **Video** or **Only the sound**. Public posts usually work without signing in. The full 1080p comes as an MP4 that opens on your Mac, your phone and everywhere else, because Encore converts what Instagram only has in a newer format.
 
 <table>
   <tr>
