@@ -16,7 +16,7 @@ from meadow import lights, pine
 
 OUT = HERE.parent / "docs" / "images"
 # Which screenshot becomes which picture, and how wide it is.
-PLAIN = {"home": 1640, "home-dark": 1640, "video": 1640, "audio": 1640, "trim": 1960, "trim-parts": 1640, "trim-words": 1640, "spotify": 1640, "downloads": 1640, "search": 1640, "player": 1960, "film": 1640,
+PLAIN = {"home": 1640, "home-dark": 1640, "video": 1640, "audio": 1640, "trim": 1960, "trim-parts": 1640, "trim-words": 1640, "spotify": 1640, "instagram": 1640, "instagram-sound": 1640, "instagram-post": 1640, "downloads": 1640, "search": 1640, "player": 1960, "film": 1640,
          "player-list": 1640, "phone": 1300, "update": 860, "setup": 900, "uninstall": 900, "move": 860}
 
 
@@ -72,7 +72,7 @@ def social(easel, folder):
 <img src="{shot(folder, 'player')}" style="position:absolute;left:600px;top:74px;width:830px;{SHADOW}">
 <div class="layer">{front}</div>
 <div style="position:absolute;left:80px;top:84px;color:#2a1631;width:500px"><div style="width:132px;height:132px;margin:0 0 22px -14px">{shapes.icon(1024).replace('width="1024" height="1024"', 'width="132" height="132"')}</div>
-<p style="font-size:92px;letter-spacing:-.06em;line-height:1">Encore</p><p style="font-size:29px;letter-spacing:-.03em;line-height:1.22;margin-top:14px">YouTube videos, sound<br>and Spotify playlists,<br>saved on your Mac</p></div></div>"""
+<p style="font-size:92px;letter-spacing:-.06em;line-height:1">Encore</p><p style="font-size:29px;letter-spacing:-.03em;line-height:1.22;margin-top:14px">YouTube videos, reels<br>and Spotify playlists,<br>saved on your Mac</p></div></div>"""
     return easel.draw(page, w, h, 1, clear=False)
 
 

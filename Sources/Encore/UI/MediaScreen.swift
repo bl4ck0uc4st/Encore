@@ -579,18 +579,18 @@ struct TrimCard: View {
                 row(isAudio ? "Pick it on the timeline" : "Pick it on the timeline, or make a GIF")
                 row(isAudio ? "Trim it first" : "Trim it, or make a GIF")
                 row(isAudio ? "Pick it on the timeline" : "Trim it, or make a GIF", hasEmblem: false)
-                row(isAudio ? "Trim it first" : "Or make a GIF", hasEmblem: false)
+                row(isAudio ? "Trim it first" : "Or make a GIF", title: "Only a part?", hasEmblem: false)
             }
             .padding(13)
             .cardStyle()
         }
     }
 
-    private func row(_ note: String, hasEmblem: Bool = true) -> some View {
+    private func row(_ note: String, title: String = "Only need a part?", hasEmblem: Bool = true) -> some View {
         HStack(spacing: 12) {
             if hasEmblem { Emblem(symbol: "scissors", tint: .violet, size: 38) }
             VStack(alignment: .leading, spacing: 0) {
-                Text("Only need a part?").font(.app(14.5, .bold)).tracking(-0.2)
+                Text(title).font(.app(14.5, .bold)).tracking(-0.2)
                 Text(note).font(.app(12.5)).foregroundStyle(Theme.quiet)
             }
             .lineLimit(1)

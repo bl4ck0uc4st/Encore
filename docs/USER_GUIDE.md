@@ -13,6 +13,7 @@ Everything Encore does, in the order you're likely to need it. Short on time? Th
 - [Trim](#trim)
 - [Playlists and channels](#playlists-and-channels)
 - [Spotify](#spotify)
+- [Instagram](#instagram)
 - [Downloads](#downloads)
 - [The player](#the-player)
 - [Send links from your phone](#send-links-from-your-phone)
@@ -67,9 +68,9 @@ If you like to start apps from the Desktop, turn on **Keep an icon on the Deskto
 
 ## Home
 
-<p><img src="images/home.webp" width="820" alt="The home page with the valley, five things to do and what was saved last"></p>
+<p><img src="images/home.webp" width="820" alt="The home page with the valley, six things to do and what was saved last"></p>
 
-Encore opens here. Paste a link or type a search in the top bar. The five cards take you to the main features. **Recent** shows what's on its way and what you saved last. Click a picture to play it.
+Encore opens here. Paste a link or type a search in the top bar. The six cards take you to the main features. **Recent** shows what's on its way and what you saved last. Click a picture to play it.
 
 The switch at the bottom of the sidebar changes between light and dark. If you'd rather let your Mac decide, choose that under Settings, General, **Appearance**.
 
@@ -80,7 +81,7 @@ The switch at the bottom of the sidebar changes between light and dark. If you'd
 - **Take the offer.** When you switch to Encore with a link on your clipboard, it offers to use it. It never opens one by itself.
 - **Type.** <kbd>⌘</kbd> <kbd>L</kbd> puts the cursor in the field.
 
-Links from YouTube, YouTube Music, Shorts and Spotify open in the right section. Links from many other video sites work too, because yt-dlp knows them.
+Links from YouTube, YouTube Music, Shorts, Instagram and Spotify open in the right section. Links from many other video sites work too, because yt-dlp knows them.
 
 Nothing downloads until you press the button.
 
@@ -182,6 +183,25 @@ Live versions, covers, karaoke and sped-up versions are only picked when the son
 
 **Playlist file** also saves an .m3u8 file, so other players keep the order.
 
+## Instagram
+
+<p><img src="images/instagram.webp" width="820" alt="The Instagram screen: an upright reel on the left, its caption and three sizes on the right"></p>
+
+Paste a link to a reel, or to a post with videos. In the Instagram app, tap **Share** and then **Copy link**. Then choose whether you want the **Video** or **Only the sound**.
+
+- **Video** lists every size Instagram has, the best picture first. Instagram keeps the largest one in a newer format that many apps don't open, so Encore converts it to an MP4 that plays everywhere. That takes a little longer, and the size you see before is an estimate. The others are often ready to use and are saved as they are.
+- **Only the sound** comes in every format of the [Audio](#audio) section, with the first words of the caption as its title, the account as the artist, and the cover. **M4A** is the sound as Instagram stores it. For a ringtone, drag the two handles to the part you like.
+- **Trim** below the picture puts the reel [on the timeline](#trim), for a shorter part, a square one or a GIF.
+- **Copy the caption** puts its whole text on your clipboard.
+
+<p><img src="images/instagram-post.webp" width="820" alt="A post with four videos, three of them ticked"></p>
+
+**A post with several videos** shows them side by side. Tick the ones you want and choose one quality for all of them. They land in a folder with the post's name, numbered in order. Point at a video and click **Open** to see its sizes or trim it. Pictures in the post are left out.
+
+**When Instagram wants a sign-in.** Public posts usually work without one. For all others Instagram doesn't say why, so Encore tells you that **Instagram won't show this one**: it's only for people who are signed in, it's private, or it's gone. If the post opens in your browser, click **Use my sign-in from a browser** and pick that browser. Encore remembers it, and you can change it under Settings, Downloads.
+
+Stories and whole profiles don't work. Open the reel or the post itself and copy its link.
+
 ## Downloads
 
 <p><img src="images/downloads.webp" width="820" alt="Five downloads in progress, and what was saved below them"></p>
@@ -242,11 +262,11 @@ If the page doesn't open, click **It doesn't open on my phone**. Usually it's a 
 | Page | What's there |
 | --- | --- |
 | **General** | Updates, light or dark, folders, icons in the menu bar and on the Desktop, the shortcut, buttons for your browser, offers for copied links, messages, Apple Music |
-| **Downloads** | Your usual quality and format, subtitle language, how many at once, a speed limit, your browser's sign-in |
+| **Downloads** | Your usual quality and format, subtitle language, how many at once, a speed limit, the sign-in from your browser |
 | **Tools** | Versions of the download tools, reinstalling, nightly builds |
 | **About** | Version, links and the uninstall button |
 
-**Use my sign-in from** lets yt-dlp use the sign-in of a browser on this Mac for videos that need an account. Leave it off when you don't need it, because YouTube may limit accounts that download a lot. Safari also needs **Full Disk Access** for Encore, in System Settings under Privacy & Security.
+**Sign-in** lets yt-dlp use the sign-in of a browser on this Mac for videos that need an account. There's one choice for Instagram and one for YouTube and other sites, and each site only sees its own. Leave them off when you don't need them, because YouTube and Instagram may limit accounts that download a lot. Safari also needs **Full Disk Access** for Encore, in System Settings under Privacy & Security.
 
 ## Updates
 
@@ -277,6 +297,8 @@ Encore says what happened and what to do next. The usual ones:
 | --- | --- |
 | YouTube wants proof you're a person | Wait a while. A VPN or a shared connection often causes this. The browser's sign-in helps too |
 | This one only plays when you're signed in | Turn on the browser's sign-in in Settings |
+| Instagram won't show this one | If it opens in your browser, use [your sign-in from there](#instagram). Otherwise it's gone or private |
+| Instagram wants a pause | Wait a while before you open more links. The browser's sign-in helps too |
 | YouTube refused this download | Try again in a moment. Encore has already tried another way |
 | YouTube changed something | Settings, Tools, **Check for updates**. If the newest tools don't help yet, turn on nightly builds |
 | A download tool is missing or damaged | Settings, Tools, **Reinstall** |

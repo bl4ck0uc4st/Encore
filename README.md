@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/hero.jpg" alt="Encore's home page at sunset: a field for a link, five things to do, and what was saved last">
+  <img src="docs/images/hero.jpg" alt="Encore's home page at sunset: a field for a link, six things to do, and what was saved last">
 </p>
 
-<h3 align="center">Pick a moment on a YouTube timeline. Save just that clip.<br>Or keep the whole video, extract the audio, or match a Spotify playlist.</h3>
+<h3 align="center">Pick a moment on a YouTube timeline. Save just that clip.<br>Or keep the whole video, an Instagram reel, just the audio, or a Spotify playlist.</h3>
 
 <p align="center">One native Mac app. Free, with no ads and no account.</p>
 
@@ -22,6 +22,7 @@
   <a href="#install">Install</a>&nbsp;&nbsp;&nbsp;
   <a href="#homebrew">Homebrew</a>&nbsp;&nbsp;&nbsp;
   <a href="#only-the-part-you-want">Trim</a>&nbsp;&nbsp;&nbsp;
+  <a href="#reels-from-instagram">Instagram</a>&nbsp;&nbsp;&nbsp;
   <a href="#your-first-download">First download</a>&nbsp;&nbsp;&nbsp;
   <a href="#every-format">Formats</a>&nbsp;&nbsp;&nbsp;
   <a href="#shortcuts">Shortcuts</a>&nbsp;&nbsp;&nbsp;
@@ -80,6 +81,29 @@ Paste a link, and **Trim** lays the whole video out on a timeline with its pictu
     </td>
   </tr>
 </table>
+
+### Reels from Instagram
+
+<p><img src="docs/images/instagram.webp" alt="The Instagram screen: an upright reel on the left, its caption and three sizes on the right"></p>
+
+Paste the link of a reel, or of a post with videos, and choose **Video** or **Only the sound**. Public posts work without signing in. The full 1080p comes as an MP4 that opens on your Mac, your phone and everywhere else, because Encore converts what Instagram only has in a newer format.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/instagram-sound.webp" alt="The same reel with Only the sound chosen, and eight formats to pick from">
+      <h3>Only the sound</h3>
+      The original M4A, an MP3 or any other format, with the cover and the name filled in. Heard your next ringtone? Pick up to 40 seconds of it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/instagram-post.webp" alt="A post with four videos, three of them ticked">
+      <h3>Posts with several videos</h3>
+      Tick the ones you want, or take them all. They land in a folder of their own, in their order. Open one to trim it or make a GIF.
+    </td>
+  </tr>
+</table>
+
+Found one on your phone? Copy its link there and [send it to your Mac](#send-links-from-your-phone).
 
 ### Press play, and the moon comes up
 
@@ -193,9 +217,9 @@ Drag **Encore** from the build folder into **Applications**. To make your own di
 
 **Set up downloads when you're ready.** Click **Set up downloads** or open a link. Choose **Get the tools** for a one-time download of about 130 MB. Click **Continue in background** to keep exploring while they install.
 
-1. Copy the address of a YouTube video.
+1. Copy the address of a YouTube video or an Instagram reel.
 2. Click **Paste** at the top of Encore, or press <kbd>⌘</kbd> <kbd>V</kbd>. You can also drop a link anywhere in the window, or type words to search.
-3. Pick a quality in **Video** or a format in **Audio**. For a clip, choose **Trim** and drag the two ends of the selection.
+3. Pick a quality for the video or a format for the sound. For a clip, choose **Trim** and drag the two ends of the selection.
 4. Press <kbd>Return</kbd>. The file lands in **Movies / Encore** or **Music / Encore**, and you can change both folders.
 
 ## Every format
@@ -224,7 +248,7 @@ YouTube's sound is already compressed. A bigger file never sounds better than M4
 | --- | --- |
 | <kbd>⌘</kbd> <kbd>V</kbd> | Open the copied link |
 | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd> | Download the copied link from any app |
-| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>6</kbd> | Home, Video, Audio, Trim, Spotify, Downloads |
+| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>7</kbd> | Home, Video, Audio, Trim, Spotify, Instagram, Downloads |
 | <kbd>⌘</kbd> <kbd>L</kbd> | Type a link or search |
 | <kbd>Return</kbd> | Download |
 | <kbd>⌘</kbd> <kbd>.</kbd> | Pause or resume everything |
@@ -242,7 +266,7 @@ Spotify's public pages list the first 100 songs of a playlist. For a longer one,
 
 ## Privacy
 
-Encore has no account, no analytics and no server of its own. It talks to YouTube, YouTube Music and Spotify's public pages when you open a link, to SponsorBlock when you ask it to leave out sponsors, and to GitHub for its tools and its own updates. Your history, covers and settings stay on your Mac.
+Encore has no account, no analytics and no server of its own. It talks to YouTube, YouTube Music, Instagram and Spotify's public pages when you open a link, to SponsorBlock when you ask it to leave out sponsors, and to GitHub for its tools and its own updates. Your history, covers and settings stay on your Mac.
 
 ## Update or uninstall
 
@@ -258,6 +282,7 @@ Encore has no account, no analytics and no server of its own. It talks to YouTub
 | --- | --- |
 | **YouTube wants proof you're a person** | Wait a while, or turn on your browser's sign-in under **Settings → Downloads**. |
 | **This one only plays when you're signed in** | The same setting helps with age limits and channel memberships. Safari also needs Full Disk Access for Encore. |
+| **Instagram won't show this one** | Some posts are only for people who are signed in. If it opens in your browser, click **Use my sign-in from a browser** and pick that browser. |
 | **YouTube changed something** | Encore updates its tools and tries again by itself. If that doesn't help, try the next day. |
 | **QuickTime can't open a 4K video** | Tick **Convert it for QuickTime and Photos** before you download, or open the file in IINA or VLC. |
 | **A song didn't match** | Click **Paste a link** or **Check match** next to it and choose the right one. |
@@ -279,7 +304,7 @@ swift test --disable-xctest
 
 Encore stands on the work of [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) in the build by [Jellyfin](https://github.com/jellyfin/jellyfin-ffmpeg), [Deno](https://deno.com) and [SponsorBlock](https://sponsor.ajay.app). They are free software with their own licences, and Encore downloads them from their makers. The typeface is [DM Sans](https://github.com/googlefonts/dm-fonts).
 
-Encore isn't connected with YouTube, Google, Spotify or Apple. Only download what you made yourself, what its licence allows, or what you have permission to keep, and support the artists you like.
+Encore isn't connected with YouTube, Google, Instagram, Meta, Spotify or Apple. Only download what you made yourself, what its licence allows, or what you have permission to keep, and support the artists you like.
 
 ---
 

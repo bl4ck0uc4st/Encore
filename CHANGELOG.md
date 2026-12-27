@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+- **Reels from Instagram.** Paste a link to a reel and save the video in full 1080p, or only its sound.
+- **Posts with several videos.** Tick the ones you want, or take them all at once.
+- **Trim a reel, too.** Put it on the timeline for a shorter part, a square one or a GIF.
+- **Straight from your phone.** Copy a link in the Instagram app and send it to your Mac.
+- **Better in small windows.** Names and sizes of the audio formats always have room.
+
+For macOS 14 or later on Apple silicon and Intel. [Download Encore.dmg](https://github.com/bl4ck0uc4st/Encore/releases/download/v1.3.0/Encore.dmg) or [see the installation guide](https://github.com/bl4ck0uc4st/Encore/blob/v1.3.0/README.md#install). If you already have Encore, it gets this version by itself.
+
 ## 1.2.2
 
 - **Install with Homebrew.** Prefer Terminal? Homebrew can now build Encore on your Mac and put it in Applications. Encore still handles its own updates.

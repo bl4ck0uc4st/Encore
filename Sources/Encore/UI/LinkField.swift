@@ -6,7 +6,7 @@ extension Notification.Name {
 
 enum AppInfo {
     /// Only programs that weren't put into an app have none, which is how the pictures are taken.
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.2" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.0" }
     static let repository = URL(string: "https://github.com/bl4ck0uc4st/Encore")!
 }
 
@@ -142,6 +142,7 @@ struct DropZone: View {
             VStack(spacing: 16) {
                 HStack(spacing: 10) {
                     SignInMenu(retry: retry)
+                    if problem.kind == .cookies { DiskAccessButton() }
                     Button("Try again", action: retry).buttonStyle(LineButton())
                     if let back { Button("Back", action: back).buttonStyle(LineButton()) }
                     if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton()) }
@@ -158,9 +159,20 @@ struct DropZone: View {
             if problem.canRetry, let retry { Button("Try again", action: retry).buttonStyle(MainButton()) }
             if let back { Button("Back to the results", action: back).buttonStyle(LineButton()) }
             if [.age, .signIn, .members, .cookies].contains(problem.kind) { Button("Open Settings") { SettingsWindow.shared.show(.downloads) }.buttonStyle(LineButton()) }
+            if problem.kind == .cookies { DiskAccessButton() }
             if problem.kind == .toolMissing { Button("Open Settings") { SettingsWindow.shared.show(.tools) }.buttonStyle(LineButton()) }
             if !problem.details.isEmpty { CopyDetailsButton(problem: problem).buttonStyle(LineButton()) }
         }
+    }
+}
+
+/// Safari's sign-in is out of reach until someone turns on Full Disk Access, deep inside System Settings.
+private struct DiskAccessButton: View {
+    var body: some View {
+        Button("Open System Settings") {
+            if let place = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") { NSWorkspace.shared.open(place) }
+        }
+        .buttonStyle(LineButton())
     }
 }
 

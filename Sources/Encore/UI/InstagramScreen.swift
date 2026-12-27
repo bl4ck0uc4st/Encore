@@ -196,7 +196,7 @@ private struct ReelPage: View {
                 }
                 if rows.isEmpty { ChoiceRow(name: "Video", note: "The only version there is", size: "", isSelected: true) {} }
             }
-            Text(media.needsConversion(desk.quality) ? "Instagram keeps this size in a format few apps can open. Encore converts it, so it plays everywhere." : "An MP4 that plays everywhere.")
+            Text(media.needsConversion(desk.quality) ? "Encore converts this size so it plays everywhere. That takes a little longer." : "An MP4 that plays everywhere.")
                 .font(.app(13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 13).padding(.top, 10).padding(.bottom, 5)
         }

@@ -174,7 +174,7 @@ private struct Studio {
         await shootSheet("phone", light, PhoneSheet().environmentObject(ready).environmentObject(demo.phone))
         await shootSheet("phone-shortcut", dark, PhoneSheet(page: .shortcut).environmentObject(ready).environmentObject(demo.phone))
         await shootSheet("phone-off", light, PhoneSheet().environmentObject(ready).environmentObject(PhoneDesk()))
-        ready.updater.pretend(.ready, demo.news)
+        ready.updater.pretend(.ready, demo.news, from: "1.2.2")
         await shootSheet("update", light, UpdateSheet().environmentObject(ready).environmentObject(ready.updater).environmentObject(ready.queue))
         await shootSheet("move", light, MoveSheet().environmentObject(ready))
         await shootSheet("update-dark", dark, UpdateSheet().environmentObject(ready).environmentObject(ready.updater).environmentObject(ready.queue))
@@ -440,8 +440,9 @@ private struct Demo {
     }
 
     var news: AppRelease {
-        AppRelease(tag: "v1.2.0", notes: [.init(title: "Faster playlists", text: "Songs from Spotify are matched twice as fast."), .init(title: "Subtitles in two languages", text: "Pick a second one in Settings."),
-                                          .init(title: "Fewer clicks", text: "Drop a link on the Dock icon and it opens.")], bytes: 7_100_000)
+        AppRelease(tag: "v1.3.0", notes: [.init(title: "Reels from Instagram", text: "Paste a link to a reel and save the video in full 1080p, or only its sound."),
+                                          .init(title: "Posts with several videos", text: "Tick the ones you want, or take them all at once."),
+                                          .init(title: "Trim a reel, too", text: "Put it on the timeline for a shorter part, a square one or a GIF.")], bytes: 8_100_000)
     }
 
     func concert(_ scene: StageModel.Scene) -> StageModel {
