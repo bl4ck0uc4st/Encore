@@ -1,0 +1,28 @@
+# Development only: this file never reaches main.
+name: Development look
+on:
+  push:
+    branches: [reels]
+permissions:
+  contents: read
+jobs:
+  instagram:
+    name: Ask Instagram from ${{ matrix.os }}
+    if: contains(github.event.head_commit.message, '(ask)')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ask
+        run: |
+          name=$([ "$RUNNER_OS" = macOS ] && echo yt-dlp_macos || echo yt-dlp_linux)
+          curl -sSL -o "$RUNNER_TEMP/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$name"
+          chmod +x "$RUNNER_TEMP/yt-dlp"
+          "$RUNNER_TEMP/yt-dlp" --version
+          "$RUNNER_TEMP/yt-dlp" --list-impersonate-targets | head -5
+          python3 .github/dev/ask_instagram.py "$RUNNER_TEMP/yt-dlp"
