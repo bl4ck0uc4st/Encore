@@ -512,6 +512,38 @@ struct PhoneBrowserTests {
         let field = await read("document.getElementById('link').value")
         #expect(field.isEmpty)
 
+        // Two posts arrive together. Each phone row must still open its own picker on the Mac.
+        tools.pretend(.ready, rows: [:], versions: [:], paths: .imaginary)
+        let posts = (1...2).map { _ in InstagramPost(kind: .post, id: UUID().uuidString) }
+        let cache = PageStore.instagram
+        for post in posts {
+            let entries: [[String: Any]] = (1...2).map { index in
+                let page = InstagramPost(kind: .post, id: post.id, item: index).page
+                return ["id": "\(post.id)-\(index)", "webpage_url": page.absoluteString, "title": "Clip \(index)", "duration": 12]
+            }
+            let request = try cache.begin(post, browser: .off, session: cache.session)
+            try cache.finish(request, with: ["id": post.id, "entries": entries])
+        }
+        let links = posts.map { $0.page.absoluteString }.joined(separator: " ")
+        _ = await read("(document.getElementById('link').value = '\(links)', document.querySelector('[value=audio]').click(), document.getElementById('form').requestSubmit(), 1)")
+        let buttons = "document.querySelectorAll('.item.opened .retry')"
+        let labels = "Array.from(\(buttons)).filter(b => !b.hidden && b.getClientRects().length).map(b => b.innerText.trim()).join('|')"
+        let both = "Open on Mac|Open on Mac"
+        let shown = await wait(for: both, labels)
+        try #require(shown == both)
+        let ids = desk.items.map(\.id)
+        #expect(ids.count == 3)
+        // The last submitted link is at the top, regardless of which read finished first.
+        for (index, post) in posts.reversed().enumerated() {
+            model.section = .home
+            _ = await read("(\(buttons)[\(index)].click(), 1)")
+            #expect(await eventually { model.section == .instagram && model.instagram.list?.page == post.page })
+            #expect(model.instagram.wantsSound)
+            #expect(model.queue.items.isEmpty)
+            #expect(desk.items.map(\.id) == ids)
+            #expect(await wait(for: both, labels) == both)
+        }
+
         // With a new code this page is out, and says so.
         server.update(secret: PhoneSecret.make(), names: ["127.0.0.1"])
         let farewell = await wait(for: "New code needed", "document.getElementById('title').textContent")

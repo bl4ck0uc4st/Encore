@@ -197,6 +197,15 @@ h3 { font-size: 16px; line-height: 1.27; font-weight: 650; display: -webkit-box;
 .failed .state { color: var(--warning) }
 .saved .state { color: var(--good) }
 .retry { height: 44px; margin-top: 9px; padding: 0 17px; border-radius: 12px; background: var(--soft); color: var(--soft-ink); font-size: 15px; font-weight: 680 }
+.picker-icon { display: none }
+.item.picker { grid-template-columns: 44px minmax(0, 1fr); gap: 11px; padding: 16px 0 }
+.picker .art { aspect-ratio: 1 }
+.picker .picker-icon { display: block; position: absolute; inset: 9px; color: #391228 }
+.picker .words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px }
+.picker .state { display: none }
+.picker .note { margin-top: 1px }
+.picker .retry { grid-column: 2; grid-row: 1 / 3; margin: 0; padding: 0 12px; font-size: 14px }
+@media (max-width: 360px) { .picker .words { display: block } .picker .retry { margin: 7px 0 0 } }
 
 .tips { margin-top: 26px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: hidden }
 details + details { border-top: 1px solid var(--line) }
@@ -282,6 +291,9 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
     <div class="art" role="progressbar" aria-valuemin="0" aria-valuemax="100">
       <i class="glow"></i>
       <div class="film"><span class="dark bare"><img alt=""></span><span class="lit bare"><img alt=""></span><i class="edge"></i></div>
+      <svg class="picker-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M6 3h12"/><rect x="2.5" y="6.5" width="19" height="14" rx="3.5"/><path d="M10 10l6 3.5-6 3.5z" fill="currentColor" stroke="none"/>
+      </svg>
     </div>
     <div class="words"><h3></h3><p class="note"></p><p class="state"></p><button type="button" class="retry" hidden>Try again</button></div>
   </li>
@@ -436,7 +448,13 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
     });
     row.retry.addEventListener('click', async () => {
       row.retry.hidden = true;
-      try { draw((await ask('again', { id: row.id })).items); } catch (error) { lights(false, error.message); }
+      try {
+        const answer = await ask('again', { id: row.id });
+        draw(answer.items);
+        if (answer.items?.some(item => item.id === row.id && item.state === 'opened')) {
+          say('Opening ' + row.title.textContent + ' on your Mac.');
+        }
+      } catch (error) { lights(false, error.message); }
       refresh();
     });
     return row;
@@ -452,7 +470,8 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
       const row = rows.get(item.id) || make();
       rows.set(item.id, row);
       row.id = item.id;
-      row.box.className = 'item ' + item.state + (index === 0 ? ' big' : '');
+      const picker = item.state === 'opened' && item.again;
+      row.box.className = 'item ' + item.state + (picker ? ' picker' : index === 0 ? ' big' : '');
       row.art.style.setProperty('--at', item.percent + '%');
       row.art.setAttribute('aria-valuenow', item.percent);
       row.art.setAttribute('aria-valuetext', item.line);
@@ -462,6 +481,8 @@ summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 
       // The newest one keeps the line free, so nothing jumps when the details arrive.
       row.note.hidden = !item.note && index > 0;
       row.state.textContent = item.line;
+      row.retry.textContent = item.state === 'opened' ? 'Open on Mac' : 'Try again';
+      row.retry.setAttribute('aria-label', row.retry.textContent + ', ' + item.title);
       row.retry.hidden = !item.again;
       if (item.art) row.pictures.forEach(picture => { if (!picture.src) picture.src = base + item.art; });
       if (item.state === 'saved' && row.was && row.was !== 'saved') get('news').textContent = item.title + ' is saved on your Mac.';

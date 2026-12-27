@@ -3,6 +3,7 @@
 ## 1.3.1
 
 - **Pick the right video.** A shortcut or phone link to a photo or a missing item no longer saves other videos from the post. The phone's Video or Audio choice carries over to the Mac.
+- **Reopen posts from your phone.** Send several Instagram posts together and tap Open on Mac beside the one you want to choose from.
 - **See what you'll save.** Look for Best picture or Saves faster. A post shows the estimated size of your picks, keeps your quality limit and has an Open button on each video. Posts with matching captions get separate folders.
 - **Refresh a reel.** Press Command R to reload Instagram's links and timing. Encore keeps your picks and your edits when the same videos are still there. Silent videos can be previewed and trimmed without offering an empty audio file.
 - **Switch sign-ins.** Changing the browser for Instagram clears the previous sign-in's cached answers. If a post won't open, you can get to sign-in settings directly.

@@ -18,9 +18,11 @@ struct InstagramFlowTests {
     }
 
     /// A post containing photos in slots 1 and 3.
-    private func prime(_ numbers: [Int] = [2, 4]) throws {
+    private func prime(_ numbers: [Int] = [2, 4], for target: InstagramPost? = nil) throws {
+        let post = target ?? self.post
         let videos: [[String: Any]] = numbers.map { n in
-            ["id": "video-\(n)", "webpage_url": item(n).page.absoluteString, "title": "Clip \(n)", "duration": 12]
+            let page = InstagramPost(kind: .post, id: post.id, item: n).page
+            return ["id": "video-\(n)", "webpage_url": page.absoluteString, "title": "Clip \(n)", "duration": 12]
         }
         let cache = PageStore.instagram
         let request = try cache.begin(post, browser: .off, session: cache.session)
@@ -74,6 +76,33 @@ struct InstagramFlowTests {
                 #expect(!app.showPhone && app.queue.items.isEmpty)
             }
         }
+    }
+
+    @Test func everyPhonePostCanReopenWithoutStartingADownload() async throws {
+        let app = model()
+        let posts = [post] + (1...9).map { _ in InstagramPost(kind: .post, id: UUID().uuidString) }
+        for entry in posts { try prime(for: entry) }
+        let links = posts.map { $0.page.absoluteString }.joined(separator: " ")
+        #expect(app.phone.take(links, asAudio: false).isFine)
+        #expect(await eventually { app.phone.items.count == 10 && app.phone.items.allSatisfy(\.canReopen) })
+        let visible = JSON(app.phone.status)["items"].array
+        #expect(visible.count == 10)
+        #expect(visible.allSatisfy { $0["again"].bool == true && $0["note"].string == "Video" })
+        #expect(Set(visible.compactMap { $0["title"].string }).count == 10)
+        let first = try #require(app.phone.items.last)
+        let request = PhoneRequest(method: "POST", path: "again",
+                                   headers: ["x-encore": "1", "content-type": "application/json"],
+                                   body: Data("{\"id\":\"\(first.id)\"}".utf8))
+
+        // The original carousel now has only one video. Open is still not a download action.
+        app.instagram.reset()
+        app.instagram.wantsSound = true
+        try prime([4])
+        let response = await app.phone.answer(request)
+        #expect(response.status == 200)
+        #expect(await eventually { app.instagram.media?.page == self.item(4).page })
+        #expect(!app.instagram.wantsSound)
+        #expect(app.phone.items.count == 10 && app.queue.items.isEmpty)
     }
 
     @Test func trimFollowsAnIncomingPostAndItsListInsteadOfAnOldVideo() async throws {

@@ -26,6 +26,7 @@ final class PhoneDesk: ObservableObject {
         var note = ""
         var stage = Stage.reading
         var picture: Data?
+        var canReopen: Bool { stage == .opened && link.isInstagram }
     }
 
     @Published private(set) var isOn = false
@@ -42,6 +43,8 @@ final class PhoneDesk: ObservableObject {
     /// The title of what just arrived, for a few seconds.
     @Published private(set) var arrival: String?
     private(set) var items: [Item] = []
+    /// Keep the order sent, regardless of which post finishes loading first.
+    private var instagramNumber = 0
 
     private weak var model: AppModel?
     private var secret = ""
@@ -201,6 +204,7 @@ final class PhoneDesk: ObservableObject {
     func makeNewCode() {
         keep(PhoneSecret.make())
         items = []
+        instagramNumber = 0
         isVisited = false
         server?.update(secret: secret, names: names)
     }
@@ -310,13 +314,24 @@ final class PhoneDesk: ObservableObject {
 
     // MARK: Status
 
-    var status: [String: Any] { ["items": items.prefix(Self.shown).map(describe)] }
+    var status: [String: Any] {
+        // A single message can contain more pickers than the usual eight recent links.
+        let recent = items.prefix(Self.most).enumerated().compactMap { index, item in
+            index < Self.shown || item.canReopen ? describe(item) : nil
+        }
+        return ["items": recent]
+    }
 
     private func describe(_ item: Item) -> [String: Any] {
         var state = "reading", line = "Reading the link", percent = 0.0, again = false
         switch item.stage {
         case .reading: break
-        case .opened: (state, line, percent) = ("opened", "Open on your Mac. Pick what to save there.", 1)
+        case .opened:
+            (state, line, percent) = ("opened", "Open on your Mac. Pick what to save there.", 1)
+            if item.canReopen {
+                line = "Pick what to save on your Mac."
+                again = true
+            }
         case .saved(let text): (state, line, percent) = ("saved", text, 1)
         case .failed(let problem): (state, line, again) = ("failed", problem.message, problem.canRetry)
         case .queued(let id):
@@ -365,7 +380,11 @@ final class PhoneDesk: ObservableObject {
             return (false, "Your Mac is still reading the last ones. Try again in a minute.")
         }
         for link in links {
-            let item = Item(link: link, asAudio: asAudio, title: link.shortName)
+            var item = Item(link: link, asAudio: asAudio, title: link.shortName)
+            if link.isInstagram {
+                instagramNumber += 1
+                item.title += " \(instagramNumber)"
+            }
             items.insert(item, at: 0)
             begin(item)
         }
@@ -377,6 +396,10 @@ final class PhoneDesk: ObservableObject {
     private func again(_ id: UUID?) -> PhoneResponse {
         guard let id, let index = items.firstIndex(where: { $0.id == id }) else { return .json(status) }
         switch items[index].stage {
+        case .opened where items[index].canReopen:
+            // Reopening must never auto-save, even if the post now contains only one video.
+            let item = items[index]
+            openOnMac(item.link, item)
         case .failed:
             items[index].stage = .reading
             begin(items[index])
@@ -506,20 +529,35 @@ final class PhoneDesk: ObservableObject {
 
     private func openOnMac(_ link: Link, _ item: Item, post: PlaylistInfo? = nil) {
         guard let model, items.contains(where: { $0.id == item.id }) else { return }
+        let asAudio = item.asAudio ?? UsualChoice.wantsAudio(link)
         change(item.id) { found in
-            found.title = link.shortName
+            if let post {
+                // Keep the canonical link and mode, never the signed media URLs or private caption.
+                found.link = Link(page: post.page)
+                found.asAudio = asAudio
+                found.note = asAudio ? "Only the sound" : "Video"
+            } else if !link.isInstagram {
+                found.title = link.shortName
+            }
             found.stage = .opened
         }
         // The sheet with the code would hide what there is to pick from.
         model.showPhone = false
         AppDelegate.shared?.showMain()
         // Someone may be watching a film on the stage. The list waits behind it.
-        if let post {
+        if link.isInstagram {
             model.section = .instagram
-            model.instagram.open(post, forSound: item.asAudio ?? UsualChoice.wantsAudio(link))
+            if let post {
+                model.instagram.open(post, forSound: asAudio)
+            } else if model.instagram.list?.page == link.url {
+                model.instagram.wantsSound = asAudio
+            } else {
+                model.instagram.open(link, forSound: asAudio)
+            }
         } else {
             model.open(text: link.url.absoluteString, interrupting: false)
         }
-        model.show(Toast(text: "From your phone: \(link.shortName)", symbol: "iphone"))
+        let title = link.isInstagram ? item.title : link.shortName
+        model.show(Toast(text: "From your phone: \(title)", symbol: "iphone"))
     }
 }

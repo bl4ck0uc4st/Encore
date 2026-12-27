@@ -10,6 +10,8 @@ Find something on your phone, send it to your Mac, and watch it download.
 
 Paste a link from YouTube, Instagram or Spotify there, choose Video or Audio, and tap Send. Encore saves it with your usual quality, format and folder. Playlists, albums, channels and posts with several videos open in Encore's window so you can pick what to save. An Instagram post opens with your Video or Audio choice. A link to a specific photo or a missing item won't start a download. Send the whole post to pick a video from it.
 
+Send several Instagram posts together and Encore numbers them in the order sent. Tap **Open on Mac** beside any recent multi-video post to choose from it again. This opens the post with the original Video or Audio choice. It won't start a download.
+
 Your Mac has to be awake, with Encore open and on the same Wi-Fi as your phone. A Mac on a cable to the same router is fine too. Away from home, connect the Mac to your phone's hotspot and scan the code again.
 
 ## Send from the iPhone's Share menu
