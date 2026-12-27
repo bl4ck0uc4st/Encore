@@ -269,7 +269,7 @@ private struct DownloadSettings: View {
                     Text("Best there is").tag(0)
                     ForEach([4320, 2160, 1440, 1080, 720, 480, 360, 240, 144], id: \.self) { Text(VideoQuality.name(for: $0)).tag($0) }
                 }
-                Picker("Audio format", selection: $audioFormat) {
+                Picker("Audio format", selection: Binding(get: { AudioFormat.forSongs(audioFormat).rawValue }, set: { audioFormat = $0 })) {
                     ForEach(AudioFormat.songFormats) { Text($0.label).tag($0.rawValue) }
                 }
                 Picker("MP3 quality", selection: $bitrate) {

@@ -19,7 +19,7 @@ struct PlaylistScreen: View {
     }
     private var available: [String] { list.entries.filter(\.isAvailable).map(\.id) }
     private var picked: [PlaylistEntry] { list.entries.filter { desk.chosen.contains($0.id) } }
-    private var format: AudioFormat { AudioFormat(rawValue: formatName).flatMap { $0 == .ringtone ? nil : $0 } ?? .m4a }
+    private var format: AudioFormat { .forSongs(formatName) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -52,7 +52,7 @@ struct PlaylistScreen: View {
         ActionBar(summary: "\(picked.count) of \(available.count) picked") {
             FolderButton(isMusic: isAudio)
             if isAudio {
-                ChoiceMenu(options: AudioFormat.songFormats.map { ($0.rawValue, $0.label) }, selection: $formatName, label: "Format")
+                ChoiceMenu(options: AudioFormat.songFormats.map { ($0.rawValue, $0.label) }, selection: Binding(get: { format.rawValue }, set: { formatName = $0 }), label: "Format")
                 if format == .mp3 { ChoiceMenu(options: AudioFormat.bitrates.map { ($0, "\($0) kbit/s") }, selection: $bitrate, label: "MP3 quality") }
             } else {
                 ChoiceMenu(options: VideoQuality.usual, selection: $quality, label: "Quality")

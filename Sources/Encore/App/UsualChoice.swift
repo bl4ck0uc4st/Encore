@@ -8,8 +8,7 @@ enum UsualChoice {
         let work: DownloadRequest.Work
         if asAudio {
             var options = AudioOptions()
-            let saved = AudioFormat(rawValue: defaults.string(forKey: Pref.audioFormat) ?? "") ?? .m4a
-            options.format = saved == .ringtone ? .m4a : saved
+            options.format = .forSongs(defaults.string(forKey: Pref.audioFormat))
             options.bitrate = defaults.integer(forKey: Pref.bitrate)
             options.extras = defaults.bool(forKey: Pref.extras)
             work = .audio(options)

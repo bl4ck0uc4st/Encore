@@ -75,10 +75,7 @@ extension UsualChoice {
     /// "1080p" or "M4A"
     static func name(asAudio: Bool) -> String {
         let defaults = UserDefaults.standard
-        if asAudio {
-            let format = AudioFormat(rawValue: defaults.string(forKey: Pref.audioFormat) ?? "") ?? .m4a
-            return (format == .ringtone ? .m4a : format).label
-        }
+        if asAudio { return AudioFormat.forSongs(defaults.string(forKey: Pref.audioFormat)).label }
         let lines = defaults.integer(forKey: Pref.quality)
         return lines > 0 ? VideoQuality.name(for: lines) : "the best quality"
     }

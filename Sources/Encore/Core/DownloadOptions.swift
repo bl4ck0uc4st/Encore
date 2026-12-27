@@ -71,6 +71,11 @@ enum AudioFormat: String, Codable, Hashable, CaseIterable, Identifiable {
 
     /// Formats that make sense for a whole song or playlist.
     static let songFormats: [AudioFormat] = [.m4a, .mp3, .opus, .flac, .alac, .wav, .ogg]
+
+    /// The saved choice, where whole songs are saved. Whoever made a ringtone last doesn't want a list full of them.
+    static func forSongs(_ saved: String?) -> AudioFormat {
+        saved.flatMap(AudioFormat.init(rawValue:)).flatMap { songFormats.contains($0) ? $0 : nil } ?? .m4a
+    }
     static let bitrates = [128, 192, 256, 320]
     static let ringtoneLimit = 40.0
 

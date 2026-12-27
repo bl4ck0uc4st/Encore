@@ -295,6 +295,7 @@ private struct PostPage: View {
     private var usable: [PlaylistEntry] { post.entries.filter { !desk.wantsSound || $0.media?.isSilent == false } }
     private var picked: [PlaylistEntry] { usable.filter { desk.chosen.contains($0.id) } }
     private var quality: Int { lines ?? (Self.sizes.contains { $0.0 == usual } ? usual : 0) }
+    private var format: AudioFormat { .forSongs(formatName) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -347,8 +348,8 @@ private struct PostPage: View {
         ActionBar(summary: "\(picked.count) of \(usable.count) picked") {
             FolderButton(isMusic: desk.wantsSound)
             if desk.wantsSound {
-                ChoiceMenu(options: AudioFormat.songFormats.map { ($0.rawValue, $0.label) }, selection: $formatName, label: "Format")
-                if formatName == AudioFormat.mp3.rawValue { ChoiceMenu(options: AudioFormat.bitrates.map { ($0, "\($0) kbit/s") }, selection: $bitrate, label: "MP3 quality") }
+                ChoiceMenu(options: AudioFormat.songFormats.map { ($0.rawValue, $0.label) }, selection: Binding(get: { format.rawValue }, set: { formatName = $0 }), label: "Format")
+                if format == .mp3 { ChoiceMenu(options: AudioFormat.bitrates.map { ($0, "\($0) kbit/s") }, selection: $bitrate, label: "MP3 quality") }
             } else {
                 ChoiceMenu(options: Self.sizes, selection: Binding(get: { quality }, set: { lines = $0 }), label: "Quality")
             }
